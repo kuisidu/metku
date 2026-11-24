@@ -94,6 +94,24 @@ class ISection(SteelSection):
     def robot(self):
         # Format name of the profile according to Robot Structural Analysis
         return self.__repr__()
+
+    def abaqus(self, filename, matname='Steel', setname='Set-1', open_type='w'):
+        """ Writes the section as an ABAQUS I beam section (units: m).
+
+            The origin is at mid-height; local axis 1 points along global y as in RHS.abaqus.
+        """
+        unit_conv = 1e-3
+        H, B = self.h * unit_conv, self.b * unit_conv
+        tf, tw = self.tf * unit_conv, self.tw * unit_conv
+        with open(filename, open_type) as file:
+            file.write("** Cross-section dimensions \n")
+            file.write(f"** HEIGHT = {H}\n** WIDTH = {B}\n")
+            file.write(f"** FLANGE THICKNESS = {tf}\n** WEB THICKNESS = {tw}\n**\n")
+            file.write(f"*Beam Section, elset={setname}, material={matname}_Mat, "
+                       "temperature=GRADIENTS, section=I\n")
+            file.write(f"{0.5 * H:8.6f}, {H:8.6f}, {B:8.6f}, {B:8.6f}, {tf:8.6f}, {tf:8.6f}, "
+                       f"{tw:8.6f}\n")
+            file.write("0.,1.,0.\n")
     
     def info(self,latex=False):
         """ Prints a bunch of section properties """

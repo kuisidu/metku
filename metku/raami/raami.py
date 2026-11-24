@@ -1018,7 +1018,7 @@ class Raami:
             """
             f.write("END")
                     
-    def to_abaqus(self,target_dir='C:/Users/kmela/Data/',filename="Raami",partname='Frame',options=AbaqusOptions()):
+    def to_abaqus(self,target_dir='C:/Users/kmela/Data/',filename="Raami",partname='Frame',options=None):
         """ Writes the finite element model to ABAQUS 
         
             1. Create folder for the files
@@ -1026,6 +1026,8 @@ class Raami:
             3. Write data to main file
             4. For each member, write a file for cross-sectional data        
         """
+        if options is None:
+            options = AbaqusOptions()
         
         path = os.path.join(target_dir,filename + '_ABAQUS')
         
@@ -1073,8 +1075,8 @@ class Raami:
                 sec_name = mem.cross_section.__repr__().replace('.','_')
                 sec_name = sec_name.replace(' ','_')
                 sec_name += '_' + mem.material.__repr__()
-                secfile = partname + '_' + mem_name + '_' + sec_name + '.txt'
-                matfile = partname + '_' + mem_name + '_' + sec_name + '_Mat.txt'
+                secfile = partname + '_' + str(mem_name) + '_' + sec_name + '.txt'
+                matfile = partname + '_' + str(mem_name) + '_' + sec_name + '_Mat.txt'
                 secfile_path = path + '/' + secfile
                 
                 #mem.cross_section.abaqus(secfile_path,matname=mem_name,setname=mem_name)

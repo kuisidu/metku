@@ -107,15 +107,42 @@ class TestFrameToAbaqus:
             f.to_abaqus(target_dir=str(tmp_path), filename="P", partname="Port", options=AbaqusOptions())
         assert "already exists" in capsys.readouterr().out
 
-    @pytest.mark.xfail(strict=True, raises=TypeError, reason=(
-        "BUG: Raami.to_abaqus builds file names with 'partname + _ + mem_name' but Raami members are keyed by "
-        "int ids (str + int TypeError) as soon as options.included_members selects a member; "
-        "string-keyed truss members work"))
     def test_included_members_with_int_keys(self, tmp_path):
+        """Bug B9 fixed: int member names no longer break the file names, and I sections
+        (portal frame columns/beam) are exported as Abaqus I beam sections."""
         f, ns, mems = portal_frame()
         solve(f)
         f.to_abaqus(target_dir=str(tmp_path), filename="P", partname="Port",
                     options=AbaqusOptions(included_members=[0, 1, 2]))
+        folder = tmp_path / "P_ABAQUS"
+        text = (folder / "P_Sections.txt").read_text()
+        assert text.count("section=I") == 3 and "elset=0," in text.replace("elset=0, ", "elset=0,")
+
+    def test_i_section_abaqus_data_is_in_metres(self, tmp_path):
+        from metku.sections.steel.ISection import IPE
+        path = tmp_path / "s.txt"
+        sec = IPE(300)
+        sec.abaqus(str(path), matname="M", setname="S")
+        lines = path.read_text().splitlines()
+        i = next(k for k, l in enumerate(lines) if l.startswith("*Beam Section"))
+        assert "elset=S" in lines[i] and "material=M_Mat" in lines[i] and "section=I" in lines[i]
+        l, h, b1, b2, t1, t2, t3 = (float(v) for v in lines[i + 1].split(","))
+        assert (l, h, b1, b2) == pytest.approx((0.15, 0.30, sec.b / 1e3, sec.b / 1e3))
+        assert (t1, t2, t3) == pytest.approx((sec.tf / 1e3, sec.tf / 1e3, sec.tw / 1e3))
+
+    def test_sections_without_abaqus_export_say_so(self, tmp_path):
+        from metku.sections.steel.CHS import CHS
+        with pytest.raises(NotImplementedError, match="Abaqus"):
+            CHS(100, 5).abaqus(str(tmp_path / "x.txt"))
+
+    def test_default_options_are_not_shared_between_calls(self):
+        """Bug B9 fixed: no mutable default argument (AbaqusOptions() built per call)."""
+        import inspect
+        from metku.raami.raami import Raami
+        from metku.raami.raami_plane_truss import PlaneTruss
+        from metku.raami.raami_portal_truss import PortalTruss
+        for cls in (Raami, PlaneTruss, PortalTruss):
+            assert inspect.signature(cls.to_abaqus).parameters["options"].default is None
 
 
 class TestTrussToAbaqus:
@@ -155,20 +182,17 @@ class TestTrussToAbaqus:
         sections = (d / "T_Sections.txt").read_text()
         assert len(sections) > 1000
 
-    def test_default_options_object_is_shared_between_calls(self, tmp_path):
-        """Characterizes the mutable default argument ``options=AbaqusOptions()`` of to_abaqus: state
-        written into the default instance (elsets, included_members) leaks between calls."""
+    def test_default_options_are_not_shared_between_calls(self, tmp_path):
+        """Bug B9 fixed: ``options`` defaults to None and an AbaqusOptions is built per call, so
+        state written during one export (elsets, included_members) no longer leaks."""
         import inspect
         t = self.make()
-        default = inspect.signature(t.to_abaqus).parameters["options"].default
-        assert isinstance(default, AbaqusOptions)
-        try:
-            before = len(default.included_members)
-            os.makedirs(tmp_path / "a")
-            quiet(t.to_abaqus, target_dir=str(tmp_path / "a"), filename="T")
-            assert len(default.included_members) == before + 16
-        finally:
-            default.__init__()  # restore the shared default to a pristine state
+        assert inspect.signature(t.to_abaqus).parameters["options"].default is None
+        for name in ("a", "b"):
+            os.makedirs(tmp_path / name)
+            quiet(t.to_abaqus, target_dir=str(tmp_path / name), filename="T")
+        sizes = [sum(p.stat().st_size for p in (tmp_path / n / "T_ABAQUS").iterdir()) for n in "ab"]
+        assert sizes[0] == sizes[1]
 
 
 class TestToRobot:

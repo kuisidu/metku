@@ -417,9 +417,11 @@ class SteelSection(metaclass=ABCMeta):
         # returns the name of the section that Robot Structural Analysis can identify.
         pass
 
-    def abaqus(self):
-        # writes cross-section data to a file that abaqus can read
-        pass
+    def abaqus(self, filename, matname='Steel', setname='Set-1', open_type='w'):
+        """ Writes cross-section data for ABAQUS (implemented per section type). """
+        raise NotImplementedError(
+            f"Abaqus section export is not implemented for {type(self).__name__} "
+            "(available for RHS/SHS and I sections)")
 
     def weight(self):
         """ Weight per unit length kg/mm """
