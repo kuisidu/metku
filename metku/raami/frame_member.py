@@ -167,7 +167,7 @@ class FrameMember:
         
         # Flags for stating whether or not the member ends are hinged.
         
-        self.hinges = hinges
+        self.hinges = list(hinges)  # own copy: the default argument list must not be shared
         
         # Flag stating whether or not the member can buckle in sway mode
         self.sway = sway
@@ -216,10 +216,10 @@ class FrameMember:
     
     @lcr.setter
     def lcr(self,val):
-        self.__lcr = val
+        self.__lcr = np.array(val, dtype=float)  # own copy; SteelMember expects an ndarray
         
         if not self.member is None:
-            self.member.lcr = val
+            self.member.lcr = self.__lcr.copy()
     
     def coords(self):
         """ Return nodal coordinates """
@@ -923,7 +923,7 @@ class MultiSpanMember:
         
         # Flags for stating whether or not the member ends are hinged.
         
-        self.hinges = hinges
+        self.hinges = list(hinges)  # own copy: the default argument list must not be shared
         
         self.sway = sway
         

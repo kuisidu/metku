@@ -266,14 +266,25 @@ def test_buckling_length_euler_load():
     assert m.member.slenderness() == pytest.approx(2 * np.asarray(lam), rel=1e-9)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason=(
-    "BUG: FrameMember.lcr setter passes a plain list to SteelMember.lcr, which expects an ndarray "
-    "(constructor converts with np.array); ncrit/slenderness then raise TypeError"))
 def test_lcr_setter_accepts_list():
+    """Bug B7 fixed: the setter converts to an ndarray; the member's own list is not aliased."""
     n1, n2 = FrameNode(0, 0), FrameNode(0, 4000)
     m = SteelFrameMember([n1, n2], HEA(200), "column")
-    m.lcr = [0.7, 0.5]
-    m.member.slenderness()
+    values = [0.7, 0.5]
+    m.lcr = values
+    values[0] = 99.0
+    assert isinstance(m.lcr, np.ndarray) and list(m.lcr) == [0.7, 0.5]
+    assert list(m.member.lcr) == [0.7, 0.5]
+    assert np.all(np.isfinite(m.member.slenderness()))
+
+
+def test_default_hinge_and_lcr_lists_are_not_shared_between_members():
+    a = SteelFrameMember([FrameNode(0, 0), FrameNode(4000, 0)], HEA(200), "beam")
+    b = SteelFrameMember([FrameNode(0, 0), FrameNode(4000, 0)], HEA(200), "beam")
+    a.add_hinge(0)
+    a.lcr[0] = 2.0
+    assert b.hinges == [False, False] and a.hinges == [True, False]
+    assert list(b.lcr) == [1.0, 1.0]
 
 
 def test_self_weight_reaction():
