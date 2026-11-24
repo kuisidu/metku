@@ -16,7 +16,7 @@ from timeit import default_timer as timer
 from metku.raami.raami import Raami
 from metku.raami.frame_node import FrameNode
 from metku.raami.frame_member import FrameMember, SteelFrameMember
-from metku.raami.frame_loads import PointLoad
+from metku.raami.frame_loads import PointLoad, LoadIDs
 from metku.raami.frame_supports import XYHingedSupport
 
 from metku.sections.steel.RHS import RHS
@@ -112,8 +112,12 @@ class SimpleTrussMember(FrameMember):
     def __init__(self, nodes, section, mtype='bar', mem_id="", nel=1):
 
         super().__init__(nodes, section, mtype, mem_id, nel)
-    
-    
+
+    def design(self, load_id=LoadIDs['ULS']):
+        """Generic profiles carry no resistance model, so there is nothing to check."""
+        self.resistance_check = True
+
+
 class SimpleTrussSteelMember(SteelFrameMember):
     """ Class for simple truss members. These are a subclass of FrameMember,
         but with less functionalities, because only axial forces are carried.

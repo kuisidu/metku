@@ -76,10 +76,6 @@ class TestSimpleTruss:
                                        -409270.02500524494, 390729.9749947545, 169353.12325681277,
                                        -113489.61007652058], rtol=FEM_RTOL)
 
-    @pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-        "BUG: ten_bar_truss() calls calculate() with design=True, but SimpleTrussMember has no "
-        "SteelMember (member.member is None) -> AttributeError in FrameMember.design; "
-        "three_bar_truss avoids this with design=False"))
     def test_ten_bar_truss_example_function(self):
         ten_bar_truss()
 
