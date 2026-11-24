@@ -1,0 +1,23 @@
+{
+  "_comment": "TEMPLATE ONLY - placeholders, no real values. Copy to robot_<name>.json, fill in from a real Robot run, set verified_by. See README.md.",
+  "name": "<short case name>",
+  "description": "<what this case checks>",
+  "source": {
+    "tool": "Autodesk Robot Structural Analysis Professional",
+    "version": "<Robot version>",
+    "model_file": "<Robot model file name>",
+    "exported_on": "<YYYY-MM-DD>",
+    "notes": "<analysis settings, unit conversion, sign conventions applied>"
+  },
+  "verified_by": "<your name>",
+  "analysis": "linear",
+  "model": "<FEMModel JSON, SI units: nodes, materials, sections, elements, supports, load_cases, combinations>",
+  "load_id": 1,
+  "tolerance": {"rel": 0.001, "abs_translation": 1e-9, "abs_rotation": 1e-9, "abs_force": 0.001, "abs_moment": 0.001},
+  "expected": {
+    "displacements": {"<node id>": {"ux": null, "uy": null, "uz": null, "rx": null, "ry": null, "rz": null}},
+    "reactions": {"<supported node id>": {"fx": null, "fy": null, "fz": null, "mx": null, "my": null, "mz": null}},
+    "member_forces": {"<element id>": {"N": [null, null], "V": [null, null], "M": [null, null], "Vz": null, "T": null, "My": null}},
+    "critical_factors": null
+  }
+}

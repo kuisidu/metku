@@ -1,0 +1,976 @@
+{
+  "$defs": {
+    "CombinationTerm": {
+      "additionalProperties": false,
+      "properties": {
+        "load_case": {
+          "title": "Load Case",
+          "type": "integer"
+        },
+        "factor": {
+          "title": "Factor",
+          "type": "number"
+        }
+      },
+      "required": [
+        "load_case",
+        "factor"
+      ],
+      "title": "CombinationTerm",
+      "type": "object"
+    },
+    "CoordinateSystem": {
+      "enum": [
+        "global",
+        "local"
+      ],
+      "title": "CoordinateSystem",
+      "type": "string"
+    },
+    "Displacement": {
+      "additionalProperties": false,
+      "properties": {
+        "ux": {
+          "default": 0.0,
+          "title": "Ux",
+          "type": "number"
+        },
+        "uy": {
+          "default": 0.0,
+          "title": "Uy",
+          "type": "number"
+        },
+        "uz": {
+          "default": 0.0,
+          "title": "Uz",
+          "type": "number"
+        },
+        "rx": {
+          "default": 0.0,
+          "title": "Rx",
+          "type": "number"
+        },
+        "ry": {
+          "default": 0.0,
+          "title": "Ry",
+          "type": "number"
+        },
+        "rz": {
+          "default": 0.0,
+          "title": "Rz",
+          "type": "number"
+        }
+      },
+      "title": "Displacement",
+      "type": "object"
+    },
+    "Dof": {
+      "description": "Node degrees of freedom. 2D models use only UX, UY, RZ.",
+      "enum": [
+        "ux",
+        "uy",
+        "uz",
+        "rx",
+        "ry",
+        "rz"
+      ],
+      "title": "Dof",
+      "type": "string"
+    },
+    "Element": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/ElementKind"
+        },
+        "node_i": {
+          "title": "Node I",
+          "type": "integer"
+        },
+        "node_j": {
+          "title": "Node J",
+          "type": "integer"
+        },
+        "section": {
+          "title": "Section",
+          "type": "integer"
+        },
+        "material": {
+          "title": "Material",
+          "type": "integer"
+        },
+        "end_rotational_stiffness": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Rotational Stiffness"
+        },
+        "end_springs": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/EndSprings"
+                },
+                {
+                  "$ref": "#/$defs/EndSprings"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Springs"
+        },
+        "orientation": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Orientation"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "node_i",
+        "node_j",
+        "section",
+        "material"
+      ],
+      "title": "Element",
+      "type": "object"
+    },
+    "ElementKind": {
+      "enum": [
+        "beam",
+        "truss"
+      ],
+      "title": "ElementKind",
+      "type": "string"
+    },
+    "EndSprings": {
+      "additionalProperties": false,
+      "description": "Rotational springs [N*m/rad] at one beam end about the local x, y, z axes.\n\n``None`` = rigid (rotation follows the node), ``0`` = hinge (released).",
+      "properties": {
+        "rx": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rx"
+        },
+        "ry": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ry"
+        },
+        "rz": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rz"
+        }
+      },
+      "title": "EndSprings",
+      "type": "object"
+    },
+    "Expected": {
+      "additionalProperties": false,
+      "properties": {
+        "displacements": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/Displacement"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Displacements"
+        },
+        "reactions": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/Reaction"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reactions"
+        },
+        "member_forces": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/MemberForces"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Member Forces"
+        },
+        "critical_factors": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Critical Factors"
+        }
+      },
+      "title": "Expected",
+      "type": "object"
+    },
+    "FEMModel": {
+      "additionalProperties": false,
+      "description": "Complete, immutable description of a 2D or 3D frame/truss analysis model.\n\nLoad cases and combinations share one id namespace: that id is the key of the\ncorresponding entry in the results. A combination is analysed as one load\n(superposition for linear analysis; the combined load for second-order and\nbuckling analysis).",
+      "properties": {
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "title": "Nodes",
+          "type": "array"
+        },
+        "materials": {
+          "items": {
+            "$ref": "#/$defs/Material"
+          },
+          "title": "Materials",
+          "type": "array"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/Section"
+          },
+          "title": "Sections",
+          "type": "array"
+        },
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/Element"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "supports": {
+          "items": {
+            "$ref": "#/$defs/Support"
+          },
+          "title": "Supports",
+          "type": "array"
+        },
+        "load_cases": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LoadCase"
+          },
+          "title": "Load Cases",
+          "type": "array"
+        },
+        "combinations": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LoadCombination"
+          },
+          "title": "Combinations",
+          "type": "array"
+        },
+        "metku_version": {
+          "default": "1.0.0.dev0",
+          "title": "Metku Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nodes",
+        "materials",
+        "sections",
+        "elements",
+        "supports"
+      ],
+      "title": "FEMModel",
+      "type": "object"
+    },
+    "LineLoad": {
+      "additionalProperties": false,
+      "description": "Linearly varying load over the full element length (values in N/m).",
+      "properties": {
+        "element": {
+          "title": "Element",
+          "type": "integer"
+        },
+        "q_start": {
+          "title": "Q Start",
+          "type": "number"
+        },
+        "q_end": {
+          "title": "Q End",
+          "type": "number"
+        },
+        "direction": {
+          "$ref": "#/$defs/LoadDirection",
+          "default": "y"
+        },
+        "coords": {
+          "$ref": "#/$defs/CoordinateSystem",
+          "default": "global"
+        }
+      },
+      "required": [
+        "element",
+        "q_start",
+        "q_end"
+      ],
+      "title": "LineLoad",
+      "type": "object"
+    },
+    "LoadCase": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
+        "nodal_loads": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/NodalLoad"
+          },
+          "title": "Nodal Loads",
+          "type": "array"
+        },
+        "line_loads": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LineLoad"
+          },
+          "title": "Line Loads",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "LoadCase",
+      "type": "object"
+    },
+    "LoadCombination": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        },
+        "terms": {
+          "items": {
+            "$ref": "#/$defs/CombinationTerm"
+          },
+          "minItems": 1,
+          "title": "Terms",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "terms"
+      ],
+      "title": "LoadCombination",
+      "type": "object"
+    },
+    "LoadDirection": {
+      "enum": [
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "LoadDirection",
+      "type": "string"
+    },
+    "Material": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "youngs_modulus": {
+          "exclusiveMinimum": 0,
+          "title": "Youngs Modulus",
+          "type": "number"
+        },
+        "poisson_ratio": {
+          "default": 0.3,
+          "title": "Poisson Ratio",
+          "type": "number"
+        },
+        "density": {
+          "default": 0.0,
+          "title": "Density",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "youngs_modulus"
+      ],
+      "title": "Material",
+      "type": "object"
+    },
+    "MemberForces": {
+      "additionalProperties": false,
+      "description": "Member end forces, each as (start, end).\n\n2D quantities are those of the local x-y plane: ``V`` is the shear along local y\n(V_y) and ``M`` the moment about local z (M_z). 3D adds ``Vz``, ``T`` (torsion)\nand ``My``; they are ``None`` in 2D.",
+      "properties": {
+        "N": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "N",
+          "type": "array"
+        },
+        "V": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "V",
+          "type": "array"
+        },
+        "M": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "M",
+          "type": "array"
+        },
+        "Vz": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vz"
+        },
+        "T": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "T"
+        },
+        "My": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "My"
+        }
+      },
+      "required": [
+        "N",
+        "V",
+        "M"
+      ],
+      "title": "MemberForces",
+      "type": "object"
+    },
+    "NodalLoad": {
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "title": "Node",
+          "type": "integer"
+        },
+        "fx": {
+          "default": 0.0,
+          "title": "Fx",
+          "type": "number"
+        },
+        "fy": {
+          "default": 0.0,
+          "title": "Fy",
+          "type": "number"
+        },
+        "fz": {
+          "default": 0.0,
+          "title": "Fz",
+          "type": "number"
+        },
+        "mx": {
+          "default": 0.0,
+          "title": "Mx",
+          "type": "number"
+        },
+        "my": {
+          "default": 0.0,
+          "title": "My",
+          "type": "number"
+        },
+        "mz": {
+          "default": 0.0,
+          "title": "Mz",
+          "type": "number"
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "title": "NodalLoad",
+      "type": "object"
+    },
+    "Node": {
+      "additionalProperties": false,
+      "description": "A node. A model is 3D iff its nodes carry a z-coordinate (then all of them must).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        },
+        "z": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Z"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y"
+      ],
+      "title": "Node",
+      "type": "object"
+    },
+    "Reaction": {
+      "additionalProperties": false,
+      "properties": {
+        "fx": {
+          "default": 0.0,
+          "title": "Fx",
+          "type": "number"
+        },
+        "fy": {
+          "default": 0.0,
+          "title": "Fy",
+          "type": "number"
+        },
+        "fz": {
+          "default": 0.0,
+          "title": "Fz",
+          "type": "number"
+        },
+        "mx": {
+          "default": 0.0,
+          "title": "Mx",
+          "type": "number"
+        },
+        "my": {
+          "default": 0.0,
+          "title": "My",
+          "type": "number"
+        },
+        "mz": {
+          "default": 0.0,
+          "title": "Mz",
+          "type": "number"
+        }
+      },
+      "title": "Reaction",
+      "type": "object"
+    },
+    "RobotSource": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "model_file": {
+          "title": "Model File",
+          "type": "string"
+        },
+        "exported_on": {
+          "title": "Exported On",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "version",
+        "model_file",
+        "exported_on"
+      ],
+      "title": "RobotSource",
+      "type": "object"
+    },
+    "Section": {
+      "additionalProperties": false,
+      "description": "Beam cross-section properties.\n\n``inertia`` is the second moment of area for bending in the member's local\nx-y plane (I_z in 3D notation; the only bending in 2D). 3D beams also need\n``inertia_y`` (bending in the local x-z plane) and ``torsion_constant``.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "area": {
+          "exclusiveMinimum": 0,
+          "title": "Area",
+          "type": "number"
+        },
+        "inertia": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Inertia",
+          "type": "number"
+        },
+        "inertia_y": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inertia Y"
+        },
+        "torsion_constant": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Torsion Constant"
+        }
+      },
+      "required": [
+        "id",
+        "area"
+      ],
+      "title": "Section",
+      "type": "object"
+    },
+    "Support": {
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "title": "Node",
+          "type": "integer"
+        },
+        "fixed": {
+          "items": {
+            "$ref": "#/$defs/Dof"
+          },
+          "minItems": 1,
+          "title": "Fixed",
+          "type": "array"
+        }
+      },
+      "required": [
+        "node",
+        "fixed"
+      ],
+      "title": "Support",
+      "type": "object"
+    },
+    "Tolerance": {
+      "additionalProperties": false,
+      "properties": {
+        "rel": {
+          "default": 0.001,
+          "exclusiveMinimum": 0,
+          "title": "Rel",
+          "type": "number"
+        },
+        "abs_translation": {
+          "default": 1e-09,
+          "minimum": 0,
+          "title": "Abs Translation",
+          "type": "number"
+        },
+        "abs_rotation": {
+          "default": 1e-09,
+          "minimum": 0,
+          "title": "Abs Rotation",
+          "type": "number"
+        },
+        "abs_force": {
+          "default": 0.001,
+          "minimum": 0,
+          "title": "Abs Force",
+          "type": "number"
+        },
+        "abs_moment": {
+          "default": 0.001,
+          "minimum": 0,
+          "title": "Abs Moment",
+          "type": "number"
+        }
+      },
+      "title": "Tolerance",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/RobotSource"
+    },
+    "verified_by": {
+      "minLength": 1,
+      "title": "Verified By",
+      "type": "string"
+    },
+    "analysis": {
+      "enum": [
+        "linear",
+        "second_order",
+        "buckling"
+      ],
+      "title": "Analysis",
+      "type": "string"
+    },
+    "model": {
+      "$ref": "#/$defs/FEMModel"
+    },
+    "load_id": {
+      "title": "Load Id",
+      "type": "integer"
+    },
+    "tolerance": {
+      "$ref": "#/$defs/Tolerance",
+      "default": {
+        "rel": 0.001,
+        "abs_translation": 1e-09,
+        "abs_rotation": 1e-09,
+        "abs_force": 0.001,
+        "abs_moment": 0.001
+      }
+    },
+    "expected": {
+      "$ref": "#/$defs/Expected"
+    }
+  },
+  "required": [
+    "name",
+    "description",
+    "source",
+    "verified_by",
+    "analysis",
+    "model",
+    "load_id",
+    "expected"
+  ],
+  "title": "RobotReference",
+  "type": "object"
+}
