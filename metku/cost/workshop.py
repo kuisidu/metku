@@ -31,7 +31,15 @@ TODO:
 """
 
 import copy
-from colorama import Fore
+
+try:
+    from colorama import Fore
+except ImportError:  # optional (extra 'experimental'): plain, uncoloured output
+
+    class Fore:  # type: ignore[no-redef]
+        GREEN = RESET = ""
+
+
 from metku.cost.cost_data import BASIC_STEEL_PRICE
 
 NOT_IMPLEMENTED = "NOT IMPLEMENTED YET! Add this feature: "

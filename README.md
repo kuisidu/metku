@@ -53,27 +53,60 @@ The code on this branch is a mid-refactoring snapshot, so package names differ f
 
 ## Installation
 
-Requires Python >= 3.12. There is no release on PyPI yet; install from a clone:
+Requires Python >= 3.12 (3.12 and 3.13 are tested; the core install is pure pip, no compiler).
+There is no release on PyPI yet; install from a clone into a fresh virtual environment.
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/kuisidu/metku.git
+cd metku
+git checkout metku-refactoring-v1.0
+python -m venv .venv
+.venv\Scripts\python -m pip install -e .
+.venv\Scripts\python examples/demo_portal_frame.py --no-plot   # check the install (tables only)
+```
+
+**Linux / macOS:**
 
 ```bash
 git clone https://github.com/kuisidu/metku.git
 cd metku
 git checkout metku-refactoring-v1.0
-pip install -e .
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python examples/demo_portal_frame.py --no-plot
 ```
 
-Core dependencies are numpy, scipy, pandas, matplotlib, pydantic and pint. Optional extras
-(defined in `pyproject.toml`):
+`pip install -e .` (or `pip install .`) with **no extras** is all that raami, the FEM layer
+(native solver, 2D/3D, P-delta, buckling), the Eurocode member checks, the sections and the
+demo need. Core dependencies: numpy, scipy, pandas, matplotlib, pydantic and pint. Drop
+`--no-plot` to open the plots (needs a GUI-capable matplotlib backend), or use `--save out`
+to write `out_2d.png` / `out_3d.png`.
 
-| Extra | Contents |
-|---|---|
-| `experimental` | Legacy/optimization code: deap, ortools, treelib, colorama, openpyxl, xlsxwriter, sympy, pygame, pyautocad |
-| `gurobi` | gurobipy |
-| `opensees` | openseespy |
-| `docs` | mkdocs, mkdocs-material, mkdocstrings |
-| `dev` | pytest, ruff, mypy, import-linter, build and type stubs |
+Optional extras (defined in `pyproject.toml`), installed with e.g. `pip install -e ".[opensees]"`:
 
-Example: `pip install -e ".[experimental,dev]"`.
+| Extra | Contents | Needed for |
+|---|---|---|
+| `experimental` | deap, ortools, treelib, colorama, openpyxl, xlsxwriter, sympy, pygame, pyautocad, plotly | GA/PSO/VNS/BnB/SLP solvers, the legacy `frame2d`, `optimization_problems` (Excel/plot/render output); `colorama` only colours a cost printout |
+| `gurobi` | gurobipy | Gurobi LP backend |
+| `opensees` | openseespy | `metku.framefem.opensees.OpenSeesSolver` cross-check (wheels exist only for some Python versions, e.g. CPython 3.12 on Windows) |
+| `docs` | mkdocs, mkdocs-material, mkdocstrings | building the documentation |
+| `dev` | pytest, ruff, mypy, import-linter, build and type stubs | development |
+
+Using a solver whose package is missing raises an `ImportError` that names the extra.
+Example for developers: `pip install -e ".[experimental,dev]"`.
+
+## Demo
+
+`examples/demo_portal_frame.py` builds a 2D and a 3D portal frame with the raami API, applies
+loads and a ULS combination, runs linear, second-order (P-delta) and buckling analysis,
+prints displacement, reaction and member-force tables and timings, runs the member check and
+plots the deformed shape:
+
+```powershell
+.venv\Scripts\python examples/demo_portal_frame.py
+```
 
 ## Quick start
 

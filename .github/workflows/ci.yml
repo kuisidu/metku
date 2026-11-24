@@ -38,6 +38,39 @@ jobs:
       - name: Pytest
         run: python -m pytest tests -q
 
+  clean-install:
+    name: clean install py${{ matrix.python }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # Core install only (no extras) in a fresh venv; the demo runs from outside the repository
+      # so that the installed package is the one being tested.
+      - name: Fresh venv and pip install .
+        run: |
+          python -m venv "${{ runner.temp }}/venv"
+          "${{ runner.temp }}/venv/${{ runner.os == 'Windows' && 'Scripts' || 'bin' }}/python" -m pip install .
+        shell: bash
+      - name: Run the demo headless
+        run: |
+          cd "${{ runner.temp }}"
+          "${{ runner.temp }}/venv/${{ runner.os == 'Windows' && 'Scripts' || 'bin' }}/python" "${{ github.workspace }}/examples/demo_portal_frame.py" --no-plot
+        shell: bash
+        env:
+          MPLBACKEND: Agg
+      - name: Import raami trusses and member checks
+        run: |
+          cd "${{ runner.temp }}"
+          "${{ runner.temp }}/venv/${{ runner.os == 'Windows' && 'Scripts' || 'bin' }}/python" -c "import metku.raami.raami_plane_truss, metku.raami.raami_portal_truss, metku.raami.raami_vierendeel, metku.structures.steel.end_plate_joint"
+        shell: bash
+
   docs:
     name: docs build
     runs-on: ubuntu-latest

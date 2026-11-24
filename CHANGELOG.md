@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - framefem: `support_method='ZERO'` (AttributeError), `EBSemiRigidBeam` `transformation_matrix`/`equivalent_nodal_loads` signatures (and load factor), missing `FEMNode` import in `EBBeam3D`.
 - raami: several line loads on one element no longer corrupt internal forces (B2); `PortalTruss` no longer applies truss line loads twice (B1); `FrameNode` coordinate setter after FEM generation works (B6). Legacy FEM rounded element lengths to 3 decimals; raami results now differ from older ones by up to ~2e-6.
+- Core install is enough for raami (incl. trusses and joints), the FEM layer, member checks and the demo: `colorama` (cost printout) is now optional, `metku.optimization.solvers` loads GA/PSO/VNS/BnB/SLP lazily with an error naming the `experimental` extra, and the undeclared `plotly` was added to that extra. Clean-install checks: `tests/packaging` and the `clean-install` CI job.
 
 ### Changed
 

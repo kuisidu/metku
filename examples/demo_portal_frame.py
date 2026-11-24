@@ -1,10 +1,15 @@
 """Demo: portal frame in raami (2D and 3D), solved through the FEMSolver interface.
 
-Run from the repository root (no installation needed):
+Install once (Windows PowerShell; Python 3.12 or newer), from the repository root:
 
-    python examples/demo_portal_frame.py            # tables + plot windows
-    python examples/demo_portal_frame.py --save out # also write out_2d.png / out_3d.png
-    python examples/demo_portal_frame.py --no-plot  # tables only
+    python -m venv .venv
+    .venv\\Scripts\\python -m pip install -e .
+
+Then run (the core install is enough, no extras):
+
+    .venv\\Scripts\\python examples/demo_portal_frame.py            # tables + plot windows
+    .venv\\Scripts\\python examples/demo_portal_frame.py --save out # also out_2d.png / out_3d.png
+    .venv\\Scripts\\python examples/demo_portal_frame.py --no-plot  # tables only
 
 Raami units: mm, N, MPa (line loads N/mm). Tables are printed in kN, kNm and mm.
 """
@@ -12,25 +17,17 @@ Raami units: mm, N, MPa (line loads N/mm). Tables are printed in kN, kNm and mm.
 import argparse
 import contextlib
 import io
-import os
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
+import matplotlib
 
-# Import order matters until the circular imports between these packages are resolved.
-import metku.eurocodes.gen1.en1993  # noqa: E402,F401
-import metku.materials  # noqa: E402,F401
-import metku.sections  # noqa: E402,F401
-import metku.structures  # noqa: E402,F401
-import matplotlib  # noqa: E402
-
-from metku.raami.frame_loads import LineLoad, LoadCase, LoadCombination, PointLoad  # noqa: E402
-from metku.raami.frame_member import SteelFrameMember as Member  # noqa: E402
-from metku.raami.frame_node import FrameNode  # noqa: E402
-from metku.raami.frame_supports import FixedSupport, Support  # noqa: E402
-from metku.raami.raami import Raami  # noqa: E402
-from metku.sections.steel.ISection import HEA, IPE  # noqa: E402
+from metku.raami.frame_loads import LineLoad, LoadCase, LoadCombination, PointLoad
+from metku.raami.frame_member import SteelFrameMember as Member
+from metku.raami.frame_node import FrameNode
+from metku.raami.frame_supports import FixedSupport, Support
+from metku.raami.raami import Raami
+from metku.sections.steel.ISection import HEA, IPE
 
 H, L, ULS = 4000.0, 8000.0, 10  # column height, span [mm]; id of the ULS combination
 NAMES = ("left column", "right column", "beam")
@@ -59,9 +56,9 @@ def build(dim):
     ns = [FrameNode(*((x, y) if dim == 2 else (x, 0.0, y))) for x, y in pts]
     for n in ns:
         f.add(n)
-    members = [Member([ns[0], ns[1]], HEA(240), "column", nel=4),
-               Member([ns[3], ns[2]], HEA(240), "column", nel=4),
-               Member([ns[1], ns[2]], IPE(360), "beam", nel=8)]  # fmt: skip
+    members = [Member([ns[0], ns[1]], HEA(240), "column", nel=10),
+               Member([ns[3], ns[2]], HEA(240), "column", nel=10),
+               Member([ns[1], ns[2]], IPE(360), "beam", nel=10)]  # fmt: skip
     for m in members:
         f.add(m)
     for n in (ns[0], ns[3]):

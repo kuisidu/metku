@@ -47,6 +47,7 @@ experimental = [
     "sympy>=1.12",
     "pygame>=2.5",
     "pyautocad",
+    "plotly>=5",
 ]
 gurobi = ["gurobipy>=11"]
 opensees = ["openseespy"]
