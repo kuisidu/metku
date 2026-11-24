@@ -1,0 +1,292 @@
+[build-system]
+# hatchling: no setup.py, includes all files inside the package (catalogue .txt data) by default.
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "metku"
+version = "1.0.0.dev0"
+description = "Python library for structural analysis, design and optimization (steel frames and trusses, Eurocodes)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Kristo Mela" },
+    { name = "Jaakko Huusko" },
+    { name = "Viktor Haimi" },
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "pandas>=2.2",
+    "matplotlib>=3.9",
+    "pydantic>=2.0",
+    "pint>=0.24",
+]
+
+[project.optional-dependencies]
+# Legacy/optimization code: solvers, Excel/AutoCAD/visualisation helpers, frame2d (to be deleted).
+experimental = [
+    "deap>=1.3.3",
+    "ortools>=9.10",
+    "treelib>=1.6.1",
+    "colorama>=0.4.6",
+    "openpyxl>=3.1",
+    "xlsxwriter>=3.2",
+    "sympy>=1.12",
+    "pygame>=2.5",
+    "pyautocad",
+]
+gurobi = ["gurobipy>=11"]
+opensees = ["openseespy"]
+docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=5",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pandas-stubs",
+    "scipy-stubs",
+    "import-linter>=2.0",
+    "build>=1.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/kuisidu/metku"
+Issues = "https://github.com/kuisidu/metku/issues"
+Changelog = "https://github.com/kuisidu/metku/blob/master/CHANGELOG.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["metku"]
+
+[tool.hatch.build.targets.sdist]
+include = ["metku", "tests", "README.md", "LICENSE", "CHANGELOG.md"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "slow: long-running tests (deselect with -m 'not slow')",
+    "verified: calculation checked against a public worked example / manufacturer table",
+    "optional_dep: requires an optional extra (experimental, opensees, gurobi)",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["doc", "docs", "build_package.py", "upload_package.py"]
+
+[tool.ruff.lint]
+# Lenient baseline; tighten (add I, UP, B, SIM, ...) as legacy code is cleaned up.
+select = ["E4", "E7", "E9", "F", "W6"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+# Legacy code: star imports are being removed in WP-2/WP-3 (see docs/refactoring/03-plan.md).
+"metku/frame2d/**" = ["F403", "F405"]
+"metku/truss2d/**" = ["F403", "F405"]
+"metku/optimization_problems/**" = ["F403", "F405", "E402"]
+"**/__init__.py" = ["F401", "F403"]
+"tests/**" = ["E402", "F403", "F405"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+files = ["metku"]
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = true
+show_error_codes = true
+exclude = ["^metku/frame2d/", "^metku/truss2d/"]
+
+# Strict allowlist: new, fully typed modules only. Extend as modules are rewritten.
+[[tool.mypy.overrides]]
+module = ["metku.eurocodes.common", "metku.eurocodes.common.*"]
+strict = true
+ignore_missing_imports = false
+
+# ---------------------------------------------------------------- import-linter
+# Layering follows docs/refactoring/02-spec.md section 3. Run: `lint-imports`.
+# `ignore_imports` lists are KNOWN VIOLATIONS: they may only shrink, never grow. Each
+# entry group names the work package (docs/refactoring/03-plan.md) that removes it;
+# delete the entries in that WP. Contracts use CURRENT package names.
+# TODO(WP-6): framefem -> fem.   TODO(WP-10a): structures -> members/joints.
+# TODO(WP-15): optimization_problems -> problems.   TODO(WP-5): add reports; WP-17: plotting.
+[tool.importlinter]
+root_package = "metku"
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Domain layering (spec section 3)"
+type = "layers"
+# Top to bottom; '|' marks independent siblings. Foundation (units, models, log, progress,
+# settings, helpers) is checked by the next contract. framefem and optimization are
+# standalone (see their own contracts). cost is optional and sits outside the stack.
+layers = [
+    "metku.optimization_problems",
+    "metku.truss2d",
+    "metku.frame2d | metku.raami",
+    "metku.structures",
+    "metku.sections | metku.eurocodes",
+    "metku.materials",
+]
+ignore_imports = [
+    # sections -> eurocodes: WP-9 (sections must not import eurocodes; checks move to members/eurocodes)
+    "metku.sections.composite.composite_beam -> metku.eurocodes.gen1.en1993.constants",
+    "metku.sections.composite.composite_beam -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.composite.composite_beam -> metku.eurocodes.gen1.en1993.en1993_1_5",
+    "metku.sections.composite.composite_beam -> metku.eurocodes.gen1.en1994.en1994_1_1",
+    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1992.constants",
+    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1992.en1992_1_1",
+    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1993.constants",
+    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1993.en1993_1_5",
+    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1994.en1994_1_1",
+    "metku.sections.steel.CHS -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.steel.ISection -> metku.eurocodes.gen1.en1993.constants",
+    "metku.sections.steel.ISection -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.steel.RHS -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.steel.steel_section -> metku.eurocodes.common.edition",
+    "metku.sections.steel.steel_section -> metku.eurocodes.gen1.en1993.constants",
+    "metku.sections.steel.steel_section -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.steel.wbox -> metku.eurocodes.gen1.en1993.constants",
+    "metku.sections.steel.wbox -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.steel.wbox -> metku.eurocodes.gen1.en1993.en1993_1_5",
+    "metku.sections.steel.wi -> metku.eurocodes.gen1.en1993.constants",
+    "metku.sections.steel.wi -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.steel.wi -> metku.eurocodes.gen1.en1993.en1993_1_5",
+    "metku.sections.steel.wq -> metku.eurocodes.gen1.en1993.constants",
+    "metku.sections.steel.wq -> metku.eurocodes.gen1.en1993.en1993_1_1",
+    "metku.sections.steel.wq -> metku.eurocodes.gen1.en1993.en1993_1_5",
+    "metku.sections.timber.timber_section -> metku.eurocodes.common.edition",
+    "metku.sections.timber.timber_section -> metku.eurocodes.gen1.en1995.en1995_1_1",
+    "metku.sections.timber.timber_section -> metku.eurocodes.gen1.en1995.en1995_1_2",
+    "metku.sections.timber.timber_section -> metku.eurocodes.gen1.en1995.fire_protection",
+    # eurocodes -> structures: WP-4 (remove upward import from eurocodes into members/joints)
+    "metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints -> metku.structures.steel.steel_member",
+    # materials -> eurocodes: WP-4 (materials stop importing eurocodes)
+    "metku.materials.steel_data -> metku.eurocodes.gen1.en1993.en1993_1_2",
+]
+
+[[tool.importlinter.contracts]]
+name = "Foundation imports no domain code"
+type = "forbidden"
+source_modules = [
+    "metku.units", "metku.models", "metku.progress", "metku.log", "metku.log_to_file",
+    "metku.settings", "metku.helpers", "metku._version",
+]
+forbidden_modules = [
+    "metku.materials", "metku.sections", "metku.eurocodes", "metku.structures",
+    "metku.framefem", "metku.frame2d", "metku.truss2d", "metku.raami", "metku.optimization",
+    "metku.optimization_problems", "metku.cost", "metku.design", "metku.profiles",
+    "metku.sandwich", "metku.examples",
+]
+
+[[tool.importlinter.contracts]]
+name = "Materials, sections and eurocodes are independent of FEM, frameworks and optimization"
+type = "forbidden"
+source_modules = ["metku.materials", "metku.sections", "metku.eurocodes"]
+forbidden_modules = [
+    "metku.framefem", "metku.frame2d", "metku.truss2d", "metku.raami", "metku.optimization",
+    "metku.optimization_problems", "metku.cost", "metku.examples",
+]
+
+[[tool.importlinter.contracts]]
+name = "FEM solver depends on base only"
+type = "forbidden"
+# TODO(WP-6): rename framefem -> fem.
+source_modules = ["metku.framefem"]
+forbidden_modules = [
+    "metku.sections", "metku.eurocodes", "metku.structures", "metku.frame2d",
+    "metku.truss2d", "metku.raami", "metku.optimization", "metku.optimization_problems",
+    "metku.cost", "metku.examples",
+]
+ignore_imports = [
+    # framefem -> materials: WP-6 (FEM solver depends on base only)
+    "metku.framefem.framefem -> metku.materials.base",
+]
+
+[[tool.importlinter.contracts]]
+name = "Optimization core is generic (no domain code)"
+type = "forbidden"
+source_modules = ["metku.optimization"]
+forbidden_modules = [
+    "metku.materials", "metku.sections", "metku.eurocodes", "metku.structures",
+    "metku.framefem", "metku.frame2d", "metku.truss2d", "metku.raami",
+    "metku.optimization_problems", "metku.cost", "metku.examples",
+]
+
+[[tool.importlinter.contracts]]
+name = "Cost depends on base only"
+type = "forbidden"
+source_modules = ["metku.cost"]
+forbidden_modules = [
+    "metku.sections", "metku.eurocodes", "metku.structures", "metku.framefem",
+    "metku.frame2d", "metku.truss2d", "metku.raami", "metku.optimization",
+    "metku.optimization_problems", "metku.examples",
+]
+ignore_imports = [
+    # cost -> eurocodes: WP-16 (cost depends on base only)
+    "metku.cost.cost_data -> metku.eurocodes.gen1.en1993.en1993_1_8.bolt_cost_data",
+]
+
+[[tool.importlinter.contracts]]
+name = "Members and joints have no FEM, framework or optimization dependency"
+type = "forbidden"
+# TODO(WP-10a): rename structures -> members/joints.
+source_modules = ["metku.structures"]
+forbidden_modules = [
+    "metku.framefem", "metku.frame2d", "metku.truss2d", "metku.raami",
+    "metku.optimization", "metku.optimization_problems", "metku.examples",
+]
+ignore_imports = [
+    # structures -> framefem: WP-10a (members/joints have no FEM dependency)
+    "metku.structures.timber.timber_member -> metku.framefem.elements",
+    "metku.structures.timber.timber_member -> metku.framefem.framefem",
+]
+
+[[tool.importlinter.contracts]]
+name = "Raami does not use legacy frameworks or optimization"
+type = "forbidden"
+source_modules = ["metku.raami"]
+forbidden_modules = [
+    "metku.frame2d", "metku.truss2d", "metku.optimization",
+    "metku.optimization_problems", "metku.examples",
+]
+ignore_imports = [
+    # raami -> optimization: WP-15 (remove raami <-> optimization coupling)
+    "metku.raami.raami_truss_opt -> metku.optimization.constraints",
+    "metku.raami.raami_truss_opt -> metku.optimization.objective",
+    "metku.raami.raami_truss_opt -> metku.optimization.solvers.slsqp",
+    "metku.raami.raami_truss_opt -> metku.optimization.solvers.trust_region",
+    "metku.raami.raami_truss_opt -> metku.optimization.structopt",
+    "metku.raami.raami_truss_opt -> metku.optimization.variables",
+]
+
+[[tool.importlinter.contracts]]
+name = "Nothing imports examples"
+type = "forbidden"
+source_modules = [
+    "metku.units", "metku.models", "metku.progress", "metku.log", "metku.settings",
+    "metku.helpers", "metku.materials", "metku.sections", "metku.eurocodes",
+    "metku.structures", "metku.framefem", "metku.frame2d", "metku.truss2d", "metku.raami",
+    "metku.optimization", "metku.optimization_problems", "metku.cost", "metku.design",
+    "metku.profiles", "metku.sandwich",
+]
+forbidden_modules = ["metku.examples"]
