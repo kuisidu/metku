@@ -453,9 +453,17 @@ class TestSteelFrameMember:
         assert m.is_section(IPE(300))
         assert not m.is_section(IPE(330))
 
-    @pytest.mark.xfail(strict=True, raises=TypeError, reason=(
-        "BUG: SteelFrameMember.optimum_design -> catalogue.make_section defaults to the string "
-        "material 'S355', which ISection compares numerically as fy (TypeError)"))
+    def test_make_section_accepts_steel_grade_names(self):
+        """Bug B8: make_section's default material is the grade name 'S355', which the section
+        constructors (numeric fy) rejected."""
+        from metku.sections.steel.catalogue import make_section
+        assert make_section("IPE 300").fy == 355
+        assert make_section("IPE 300", "S420").fy == 420
+        assert make_section("HE 200 A", 275.0).fy == 275
+        assert make_section("RHS 200x200x10", "S355J2H").fy == 355
+        with pytest.raises(ValueError, match="steel grade"):
+            make_section("IPE 300", "timber")
+
     def test_optimum_design_selects_smaller_section_for_light_load(self):
         f, m = simply_supported_beam(q=-2.0, profile=IPE(500))
         f.generate_fem()

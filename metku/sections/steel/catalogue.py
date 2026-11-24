@@ -1284,6 +1284,16 @@ chs_profiles = {'CHS 26.9X2.0': {'d': 26.9, 't': 2.0},
                  'CHS 323.9X10.0': {'d': 323.9, 't': 10.0},
                  'CHS 323.9X12.5': {'d': 323.9, 't': 12.5}}
 
+def yield_strength(material):
+    """ Yield strength [MPa] of a steel grade name (e.g. 'S355', 'S355J2H') or a number """
+    import re
+    if isinstance(material, (int, float)):
+        return material
+    m = re.fullmatch(r'\s*S\s*(\d{3})\w*\s*', str(material), flags=re.IGNORECASE)
+    if m is None:
+        raise ValueError(f"Unknown steel grade {material!r}: give a steel grade like 'S355' or fy in MPa")
+    return float(m.group(1))
+
 def make_ipe(key,material="S355"):
     """ Makes an IPE section out of the 'key' used """
     from metku.sections.steel.ISection import IPE
@@ -1292,7 +1302,7 @@ def make_ipe(key,material="S355"):
     # Find height of the profile from 'key'
     h = int(re.findall('\d+',key)[0])
     
-    return IPE(h,fy=material,catalogue=True)
+    return IPE(h,fy=yield_strength(material),catalogue=True)
 
 def make_hea(key,material="S355"):
     """ Makes an HEA section out of the 'key' used """
@@ -1302,7 +1312,7 @@ def make_hea(key,material="S355"):
     # Find height of the profile from 'key'
     h = int(re.findall('\d+',key)[0])
             
-    return HEA(h,fy=material,catalogue=True)
+    return HEA(h,fy=yield_strength(material),catalogue=True)
 
 def make_heb(key,material="S355"):
     """ Makes an HEB section out of the 'key' used """
@@ -1312,7 +1322,7 @@ def make_heb(key,material="S355"):
     # Find height of the profile from 'key'
     h = int(re.findall('\d+',key)[0])
             
-    return HEB(h,fy=material,catalogue=True)
+    return HEB(h,fy=yield_strength(material),catalogue=True)
 
 
 def make_rhs(key,material="S355"):
@@ -1323,7 +1333,7 @@ def make_rhs(key,material="S355"):
     # Find height of the profile from 'key'
     p = [float(a) for a in re.findall('(\d+\.?\d)+',key)]
     
-    return RHS(p[0],p[1],p[2],fy=material)    
+    return RHS(p[0],p[1],p[2],fy=yield_strength(material))    
 
 def make_section(key,material="S355"):
     """ Makes a steel section out of key """
