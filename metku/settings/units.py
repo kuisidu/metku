@@ -5,7 +5,7 @@
 #  All rights reserved.
 
 from dataclasses import dataclass
-import numpy as np
+from typing import ClassVar
 
 
 """
@@ -45,7 +45,7 @@ class SIBaseUnit:
         return self.value * self.as_array()
 """
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class Unit:
     name: str
     quantity: str
@@ -71,29 +71,13 @@ class Length:
     m: float = SIBaseUnit(name="millimeter", symbol="mm", m=1)
 """
 
-@dataclass
 class Force:
-    N: float = Unit("Newton", "force", "N", 1)
-    kN: float = Unit("kiloNewton", "force", "kN", 1e3)
-    MN: float = Unit("megaNewton", "force", "MN", 1e6)
+    N: ClassVar[Unit] = Unit("Newton", "force", "N", 1)
+    kN: ClassVar[Unit] = Unit("kiloNewton", "force", "kN", 1e3)
+    MN: ClassVar[Unit] = Unit("megaNewton", "force", "MN", 1e6)
 
-"""
-@dataclass
+
 class Mass:
-    g: float = Unit("gram", "mass", "g", 1e-3)
-    kg: float = Unit("kilogram", "mass", "kg", 1)
+    g: ClassVar[Unit] = Unit("gram", "mass", "g", 1e-3)
+    kg: ClassVar[Unit] = Unit("kilogram", "mass", "kg", 1)
 
-
-@dataclass
-class Parameters:
-    length: Length = Length.mm
-    force: Force = Force.N
-    mass: Mass = Mass.kg
-"""
-
-Settings = Parameters()
-
-if __name__ == '__main__':
-    mass = 100 * Length.m
-    mass2 = 1000 * Length.mm
-    print(mass)

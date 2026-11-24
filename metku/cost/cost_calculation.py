@@ -2,8 +2,19 @@
 # Copyright 2022 Kristo Mela
 # This source code is licensed under the MIT license. See LICENSE in the repository root directory.
 # Author(s): Kristo Mela
-from tables_and_tuples import *
-from cost_data import *
+from metku.cost.cost_data import (
+    BASIC_STEEL_PRICE as c_SMBPl,
+    Diaz,
+    bolt_unit_cost_full_thread,
+    bolt_unit_cost_part_thread,
+    nut_unit_cost,
+    steel_grade_add_on as c_SMG,
+    thickness_add_on as c_SMT,
+    washer_unit_cost,
+)
+
+# TODO: `mat` (steel material table, was in the non-existent `tables_and_tuples`) is still unresolved.
+bolt_sizes = sorted(nut_unit_cost)
 
 # Cost calculations according to thesis:
 # Feature-Based Costing Method for Skeletal Steel
