@@ -2,7 +2,10 @@
 
 ``model_from_framefem`` snapshots a legacy model (no unit conversion: the legacy
 model must already use SI-consistent values for the result to be SI);
-``framefem_from_model`` builds a legacy ``FrameFEM`` for one load id.
+``framefem_from_model`` builds a legacy ``FrameFEM`` for one load id (2D only: the
+legacy 3D elements cannot be analysed, so a 3D legacy model is converted one way).
+Legacy 3D conventions: ``BeamSection.I = [Iy, Iz]`` map to ``inertia_y``/``inertia``;
+the reference node ``nref`` becomes ``Element.orientation = nref - node_i``.
 """
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ from typing import Any
 import numpy as np
 
 from .elements.eb_semi_rigid_beam import EBSemiRigidBeam, kRigid
-from .elements.ebbeam import EBBeam
+from .elements.ebbeam import EBBeam, EBBeam3D
 from .elements.rod import Rod
 from .framefem import BeamSection, FrameFEM
 from .framefem import LineLoad as LegacyLineLoad
@@ -33,6 +36,23 @@ from .interface import (
 )
 
 _DOFS = (Dof.UX, Dof.UY, Dof.RZ)
+_DOFS_3D = (Dof.UX, Dof.UY, Dof.UZ, Dof.RX, Dof.RY, Dof.RZ)
+
+
+def _section(k: int, s: Any, three_d: bool) -> Section:
+    """Legacy ``BeamSection``: I[0] = Iy (major axis), I[1] = Iz, J = torsion constant."""
+    if not isinstance(s, BeamSection):
+        return Section(id=k, area=s.A)
+    if not three_d:
+        return Section(id=k, area=s.A, inertia=float(s.I[0]))
+    iy, iz = float(s.I[0]), float(s.I[1])
+    return Section(
+        id=k,
+        area=s.A,
+        inertia=iz,
+        inertia_y=iy or None,
+        torsion_constant=float(s.J) if s.J else None,
+    )
 
 
 def model_from_framefem(fem: FrameFEM, support_id: int | None = None) -> FEMModel:
@@ -41,8 +61,10 @@ def model_from_framefem(fem: FrameFEM, support_id: int | None = None) -> FEMMode
     Legacy load ids become load case ids. ``support_id`` selects the support set
     (default: the one used by the load cases, which must all agree).
     """
-    if fem.dim != 2:
-        raise ValueError("only 2D legacy models can be converted")
+    if fem.dim not in (2, 3):
+        raise ValueError("unsupported legacy model dimension")
+    three_d = fem.dim == 3
+    dofs = _DOFS_3D if three_d else _DOFS
     if support_id is None:
         used = {lc.support for lc in fem.loadcases.values()} or {s.sid for s in fem.supports}
         if len(used) != 1:
@@ -58,20 +80,32 @@ def model_from_framefem(fem: FrameFEM, support_id: int | None = None) -> FEMMode
         Material(id=k, youngs_modulus=m.young, poisson_ratio=m.nu or 0.0, density=m.density)
         for k, m in enumerate(fem.materials)
     )
-    sections = tuple(
-        Section(id=k, area=s.A, inertia=float(s.I[0]) if isinstance(s, BeamSection) else 0.0)
-        for k, s in enumerate(fem.sections)
-    )
+    sections = tuple(_section(k, s, three_d) for k, s in enumerate(fem.sections))
     nodes = tuple(
-        Node(id=k, x=float(n.coord[0]), y=float(n.coord[1])) for k, n in enumerate(fem.nodes)
+        Node(
+            id=k,
+            x=float(n.coord[0]),
+            y=float(n.coord[1]),
+            z=float(n.coord[2]) if three_d else None,
+        )
+        for k, n in enumerate(fem.nodes)
     )
 
     elements = []
     for k, el in enumerate(fem.elements):
         springs: tuple[float | None, float | None] | None = None
+        orientation: tuple[float, float, float] | None = None
         if isinstance(el, Rod):
             kind = ElementKind.TRUSS
+        elif isinstance(el, EBBeam3D):
+            kind = ElementKind.BEAM
+            ref = np.asarray(el.nref.coord, dtype=float) - np.asarray(
+                el.nodes[0].coord, dtype=float
+            )
+            orientation = (float(ref[0]), float(ref[1]), float(ref[2]))
         elif isinstance(el, EBSemiRigidBeam):
+            if three_d:
+                raise ValueError("semi-rigid legacy beams are 2D only")
             kind = ElementKind.BEAM
             springs = (
                 None if el.rot_stiff[0] >= kRigid else float(el.rot_stiff[0]),
@@ -90,6 +124,7 @@ def model_from_framefem(fem: FrameFEM, support_id: int | None = None) -> FEMMode
                 section=sec_idx[id(el.section)],
                 material=mat_idx[id(el.material)],
                 end_rotational_stiffness=springs,
+                orientation=orientation,
             )
         )
 
@@ -97,18 +132,22 @@ def model_from_framefem(fem: FrameFEM, support_id: int | None = None) -> FEMMode
     for s in fem.supports:
         if s.sid == support_id:
             supports.append(
-                Support(node=node_idx[id(s.node)], fixed=tuple(_DOFS[int(d)] for d in s.dof))
+                Support(node=node_idx[id(s.node)], fixed=tuple(dofs[int(d)] for d in s.dof))
             )
 
     nodal: dict[int, list[NodalLoad]] = {}
     lines: dict[int, list[LineLoad]] = {}
     for load in fem.loads:
         if isinstance(load, LegacyPointLoad):
-            v = np.asarray(load.v, dtype=float) * load.f
+            v = np.zeros(6 if three_d else 3)
+            v[: len(load.v)] = np.asarray(load.v, dtype=float) * load.f
+            components = (
+                dict(fx=v[0], fy=v[1], fz=v[2], mx=v[3], my=v[4], mz=v[5])
+                if three_d
+                else dict(fx=v[0], fy=v[1], mz=v[2])
+            )
             nodal.setdefault(load.sid, []).append(
-                NodalLoad(
-                    node=node_idx[id(load.node)], fx=v[0], fy=v[1], mz=v[2] if len(v) > 2 else 0.0
-                )
+                NodalLoad(node=node_idx[id(load.node)], **components)
             )
         elif isinstance(load, LegacyLineLoad):
             if tuple(load.xloc) != (0, 1):
@@ -147,6 +186,11 @@ def framefem_from_model(model: FEMModel, load_id: int) -> tuple[FrameFEM, dict[i
     """
     if load_id not in model.load_ids:
         raise ValueError(f"unknown load id {load_id}")
+    if model.dimension == 3:
+        raise NotImplementedError(
+            "building a legacy FrameFEM from a 3D model is not supported: the legacy 3D "
+            "elements cannot be analysed (use NativeSolver)"
+        )
     fem = FrameFEM()
     node_index = {}
     for n in model.nodes:

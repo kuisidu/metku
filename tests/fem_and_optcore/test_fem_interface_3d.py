@@ -112,9 +112,7 @@ def test_3d_beam_needs_full_section_data():
         cantilever_x(sections=(Section(id=1, area=A, inertia=IZ),))
 
 
-def test_3d_rejects_end_springs_and_bad_orientation():
-    with pytest.raises(ValidationError):
-        cantilever_x(el=dict(end_rotational_stiffness=(1e6, None)))
+def test_3d_rejects_bad_orientation():
     with pytest.raises(ValidationError):
         cantilever_x(el=dict(orientation=(1.0, 0.0, 0.0)))  # parallel to member axis
     with pytest.raises(ValidationError):
@@ -350,14 +348,6 @@ def test_3d_unsupported_structure_raises():
     )
     with pytest.raises(FEMSolverError):  # free to rotate about its own axis and ends
         solve(m)
-
-
-def test_second_order_and_buckling_not_available_in_3d():
-    m = cantilever_x(loads=[NodalLoad(node=1, fz=-P)])
-    with pytest.raises(FEMSolverError, match="3D"):
-        NativeSolver().solve_second_order(m)
-    with pytest.raises(FEMSolverError, match="3D"):
-        NativeSolver().buckling(m, 1)
 
 
 def test_3d_json_round_trip():

@@ -1,26 +1,28 @@
-"""Native 3D linear analysis (Euler-Bernoulli beams and truss bars, 6 DOF per node).
+"""Native 3D system (Euler-Bernoulli beams and truss bars, 6 DOF per node).
 
-Used by :class:`metku.framefem.native.NativeSolver` for models whose nodes have
-z-coordinates. See :mod:`metku.framefem.interface` for axes and sign conventions.
-Nodes that carry only truss bars (or no element) have their rotations removed.
+Counterpart of the 2D ``_System`` in :mod:`metku.framefem.native` with the same
+interface, so that linear, second-order and buckling algorithms are shared. See
+:mod:`metku.framefem.interface` for axes and sign conventions.
+
+Rotations without stiffness (truss nodes, hinged beam ends, unconnected nodes) are
+removed automatically. Beam end springs/releases are handled by static condensation.
+The geometric stiffness accounts for the axial force only (bending in both planes and
+uniform torsion), i.e. no lateral-torsional coupling from bending moments.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Sequence
+from dataclasses import dataclass, field
 
 import numpy as np
 from numpy.typing import NDArray
 
 from .interface import (
-    AnalysisType,
     CoordinateSystem,
     Displacement,
     Dof,
     ElementKind,
     FEMModel,
-    FEMResults,
     FEMSolverError,
     LoadDirection,
     LoadResult,
@@ -49,6 +51,32 @@ def _local_axes(d: Vec, orientation: tuple[float, float, float] | None) -> Mat:
     return np.vstack([x, y, z])
 
 
+def _bending(L: float, sign: float) -> Mat:
+    """Cubic Hermite bending stiffness pattern (x EI/L^3); sign = -1 for the x-z plane."""
+    s = sign
+    return np.array(
+        [
+            [12, 6 * s * L, -12, 6 * s * L],
+            [6 * s * L, 4 * L**2, -6 * s * L, 2 * L**2],
+            [-12, -6 * s * L, 12, -6 * s * L],
+            [6 * s * L, 2 * L**2, -6 * s * L, 4 * L**2],
+        ]
+    )
+
+
+def _geometric(L: float, sign: float) -> Mat:
+    """Consistent geometric stiffness pattern (x N/(30 L)); sign = -1 for the x-z plane."""
+    s = sign
+    return np.array(
+        [
+            [36, 3 * s * L, -36, 3 * s * L],
+            [3 * s * L, 4 * L**2, -3 * s * L, -(L**2)],
+            [-36, -3 * s * L, 36, -3 * s * L],
+            [3 * s * L, -(L**2), -3 * s * L, 4 * L**2],
+        ]
+    )
+
+
 @dataclass(slots=True)
 class _Bar:
     id: int
@@ -64,45 +92,54 @@ class _Bar:
     L: float
     T: Mat
     dofs: NDArray[np.int64]
+    springs: list[tuple[int, int, float]] = field(default_factory=list)  # (end, axis, k)
 
-    def k_local(self) -> Mat:
+    def _matrix(self, N: float) -> Mat:
         L = self.L
         k = np.zeros((12, 12))
-        ea = self.E * self.A / L
-        k[np.ix_([0, 6], [0, 6])] = ea * np.array([[1.0, -1.0], [-1.0, 1.0]])
+        k[np.ix_([0, 6], [0, 6])] = self.E * self.A / L * np.array([[1.0, -1.0], [-1.0, 1.0]])
+        pair = np.array([[1.0, -1.0], [-1.0, 1.0]])
         if self.kind is ElementKind.TRUSS:
+            g = N / L * pair
+            k[np.ix_([1, 7], [1, 7])] = g
+            k[np.ix_([2, 8], [2, 8])] = g
             return k
-        gj = self.G * self.J / L
-        k[np.ix_([3, 9], [3, 9])] = gj * np.array([[1.0, -1.0], [-1.0, 1.0]])
-        bz = (
-            self.E
-            * self.Iz
-            / L**3
-            * np.array(
-                [
-                    [12, 6 * L, -12, 6 * L],
-                    [6 * L, 4 * L**2, -6 * L, 2 * L**2],
-                    [-12, -6 * L, 12, -6 * L],
-                    [6 * L, 2 * L**2, -6 * L, 4 * L**2],
-                ]
-            )
-        )
-        by = (
-            self.E
-            * self.Iy
-            / L**3
-            * np.array(
-                [
-                    [12, -6 * L, -12, -6 * L],
-                    [-6 * L, 4 * L**2, 6 * L, 2 * L**2],
-                    [-12, 6 * L, 12, 6 * L],
-                    [-6 * L, 2 * L**2, 6 * L, 4 * L**2],
-                ]
-            )
-        )
-        k[np.ix_([1, 5, 7, 11], [1, 5, 7, 11])] = bz
-        k[np.ix_([2, 4, 8, 10], [2, 4, 8, 10])] = by
+        k[np.ix_([3, 9], [3, 9])] = (
+            self.G * self.J / L + N * (self.Iy + self.Iz) / (self.A * L)
+        ) * pair
+        z_idx, y_idx = [1, 5, 7, 11], [2, 4, 8, 10]
+        k[np.ix_(z_idx, z_idx)] = self.E * self.Iz / L**3 * _bending(L, 1.0) + N / (
+            30 * L
+        ) * _geometric(L, 1.0)
+        k[np.ix_(y_idx, y_idx)] = self.E * self.Iy / L**3 * _bending(L, -1.0) + N / (
+            30 * L
+        ) * _geometric(L, -1.0)
         return k
+
+    def reduce(self, N: float, f12: Vec) -> tuple[Mat, Vec]:
+        """Local 12x12 stiffness (with geometric part for axial force N) and load vector."""
+        kb = self._matrix(N)
+        if not self.springs:
+            return kb, f12
+        m = len(self.springs)
+        sel = np.zeros((12, 12 + m))
+        sel[:, :12] = np.eye(12)
+        rows = [6 * end + 3 + axis for end, axis, _ in self.springs]
+        for a, row in enumerate(rows):
+            sel[row, row] = 0.0
+            sel[row, 12 + a] = 1.0
+        K = sel.T @ kb @ sel
+        for a, (row, (_, _, k)) in enumerate(zip(rows, self.springs)):
+            d = np.zeros(12 + m)
+            d[row] = 1.0
+            d[12 + a] = -1.0
+            K += k * np.outer(d, d)
+        f = sel.T @ f12
+        kaa, kab, kbb = K[:12, :12], K[:12, 12:], K[12:, 12:]
+        return (
+            kaa - kab @ np.linalg.solve(kbb, kab.T),
+            f[:12] - kab @ np.linalg.solve(kbb, f[12:]),
+        )
 
     def line_load_vector(
         self, q1: float, q2: float, direction: LoadDirection, coords: CoordinateSystem
@@ -127,7 +164,9 @@ class _Bar:
         return f
 
 
-class _System3D:
+class System3D:
+    """Assembled 3D model: DOF numbering, bars, loads, assembly and results."""
+
     def __init__(self, model: FEMModel):
         self.model = model
         self.node_index = {n.id: k for k, n in enumerate(model.nodes)}
@@ -136,7 +175,7 @@ class _System3D:
         secs = {s.id: s for s in model.sections}
         pos = {n.id: np.array([n.x, n.y, n.z]) for n in model.nodes}
         self.bars: list[_Bar] = []
-        has_beam = np.zeros(len(model.nodes), dtype=bool)
+        has_rot = np.zeros((len(model.nodes), 3), dtype=bool)
         connected = np.zeros(len(model.nodes), dtype=bool)
         for el in model.elements:
             d = pos[el.node_j] - pos[el.node_i]
@@ -149,8 +188,13 @@ class _System3D:
                 T[3 * b : 3 * b + 3, 3 * b : 3 * b + 3] = r
             i, j = self.node_index[el.node_i], self.node_index[el.node_j]
             connected[[i, j]] = True
+            springs: list[tuple[int, int, float]] = []
             if el.kind is ElementKind.BEAM:
-                has_beam[[i, j]] = True
+                for end, node in enumerate((i, j)):
+                    for axis, k in enumerate(el.springs()[end]):
+                        has_rot[node, axis] |= k is None or k > 0.0
+                        if k is not None:
+                            springs.append((end, axis, k))
             mat, sec = mats[el.material], secs[el.section]
             self.bars.append(
                 _Bar(
@@ -167,14 +211,15 @@ class _System3D:
                     length,
                     T,
                     np.r_[6 * i + np.arange(6), 6 * j + np.arange(6)],
+                    springs,
                 )
             )
         fixed = np.zeros(self.ndof, dtype=bool)
         for k in range(len(model.nodes)):
             if not connected[k]:
                 fixed[6 * k : 6 * k + 6] = True
-            elif not has_beam[k]:
-                fixed[6 * k + 3 : 6 * k + 6] = True
+            else:
+                fixed[6 * k + 3 : 6 * k + 6] = ~has_rot[k]
         self.inactive = fixed.copy()
         self.support_dofs: dict[int, set[int]] = {}
         for sup in model.supports:
@@ -185,6 +230,7 @@ class _System3D:
         self.free = np.flatnonzero(~fixed)
         self._cases: dict[int, tuple[Vec, dict[int, Vec]]] = {}
 
+    # ---------------------------------------------------------------- loads
     def _case_loads(self, case_id: int) -> tuple[Vec, dict[int, Vec]]:
         if case_id not in self._cases:
             case = next(c for c in self.model.load_cases if c.id == case_id)
@@ -192,6 +238,11 @@ class _System3D:
             for nl in case.nodal_loads:
                 k = self.node_index[nl.node]
                 p[6 * k : 6 * k + 6] += (nl.fx, nl.fy, nl.fz, nl.mx, nl.my, nl.mz)
+            if np.any(p[self.inactive]):
+                raise FEMSolverError(
+                    "nodal load on a DOF without stiffness (hinged end, truss node rotation "
+                    "or unconnected node)"
+                )
             bars = {b.id: n for n, b in enumerate(self.bars)}
             fe: dict[int, Vec] = {}
             for ll in case.line_loads:
@@ -202,9 +253,12 @@ class _System3D:
         return self._cases[case_id]
 
     def load(self, load_id: int) -> tuple[Vec, dict[int, Vec]]:
+        """Nodal load vector and local equivalent element loads of a case or combination."""
         if load_id in {c.id for c in self.model.load_cases}:
             return self._case_loads(load_id)
-        combo = next(c for c in self.model.combinations if c.id == load_id)
+        combo = next((c for c in self.model.combinations if c.id == load_id), None)
+        if combo is None:
+            raise FEMSolverError(f"unknown load id {load_id}")
         p = np.zeros(self.ndof)
         fe: dict[int, Vec] = {}
         for term in combo.terms:
@@ -214,18 +268,24 @@ class _System3D:
                 fe[n] = fe.get(n, np.zeros(12)) + term.factor * f
         return p, fe
 
-    def stiffness(self) -> Mat:
+    # ------------------------------------------------------------- assembly
+    def assemble(self, N: Vec, p_nodal: Vec, fe: dict[int, Vec]) -> tuple[Mat, Vec]:
+        """Global tangent stiffness for axial forces N and the total load vector."""
         K = np.zeros((self.ndof, self.ndof))
-        for bar in self.bars:
-            K[np.ix_(bar.dofs, bar.dofs)] += bar.T.T @ bar.k_local() @ bar.T
-        return K
+        p = p_nodal.copy()
+        zero = np.zeros(12)
+        for n, bar in enumerate(self.bars):
+            kc, fc = bar.reduce(N[n], fe.get(n, zero))
+            K[np.ix_(bar.dofs, bar.dofs)] += bar.T.T @ kc @ bar.T
+            p[bar.dofs] += bar.T.T @ fc
+        return K, p
 
     def solve(self, K: Mat, p: Vec) -> Vec:
         u = np.zeros(self.ndof)
         if self.free.size == 0:
             return u
         kff = K[np.ix_(self.free, self.free)]
-        if np.linalg.cond(kff) > _COND_LIMIT:
+        if not np.all(np.isfinite(kff)) or np.linalg.cond(kff) > _COND_LIMIT:
             raise FEMSolverError(
                 "stiffness matrix is singular: the structure is a mechanism "
                 "or insufficiently supported"
@@ -233,23 +293,42 @@ class _System3D:
         u[self.free] = np.linalg.solve(kff, p[self.free])
         return u
 
-    def result(self, load_id: int, K: Mat, p0: Vec, fe: dict[int, Vec]) -> LoadResult:
-        p = p0.copy()
+    def check_stable(self, K: Mat) -> None:
+        if self.free.size == 0:
+            return
+        try:
+            np.linalg.cholesky(K[np.ix_(self.free, self.free)])
+        except np.linalg.LinAlgError:
+            raise FEMSolverError(
+                "structure is unstable under the given load "
+                "(axial load at or above the critical load)"
+            ) from None
+
+    def end_forces(self, N: Vec, u: Vec, fe: dict[int, Vec]) -> tuple[Vec, list[Vec]]:
+        """Local end force vectors per bar and the axial force (mean of both ends)."""
         zero = np.zeros(12)
+        forces, axial = [], np.zeros(len(self.bars))
         for n, bar in enumerate(self.bars):
-            p[bar.dofs] += bar.T.T @ fe.get(n, zero)
-        u = self.solve(K, p)
-        disp = {
-            n.id: Displacement(
-                ux=u[6 * k],
-                uy=u[6 * k + 1],
-                uz=u[6 * k + 2],
-                rx=u[6 * k + 3],
-                ry=u[6 * k + 4],
-                rz=u[6 * k + 5],
-            )
-            for k, n in enumerate(self.model.nodes)
-        }
+            kc, fc = bar.reduce(N[n], fe.get(n, zero))
+            r = kc @ (bar.T @ u[bar.dofs]) - fc
+            forces.append(r)
+            axial[n] = 0.5 * (-r[0] + r[6])
+        return axial, forces
+
+    # -------------------------------------------------------------- results
+    @staticmethod
+    def _displacement(u: Vec, k: int) -> Displacement:
+        return Displacement(
+            ux=u[6 * k],
+            uy=u[6 * k + 1],
+            uz=u[6 * k + 2],
+            rx=u[6 * k + 3],
+            ry=u[6 * k + 4],
+            rz=u[6 * k + 5],
+        )
+
+    def result(self, load_id: int, u: Vec, K: Mat, p: Vec, forces: list[Vec]) -> LoadResult:
+        disp = {n.id: self._displacement(u, k) for k, n in enumerate(self.model.nodes)}
         r = K @ u - p
         reactions = {}
         for node_id, dofs in self.support_dofs.items():
@@ -259,10 +338,8 @@ class _System3D:
                 for d in range(6)
             ]
             reactions[node_id] = Reaction(fx=c[0], fy=c[1], fz=c[2], mx=c[3], my=c[4], mz=c[5])
-        members = {}
-        for n, bar in enumerate(self.bars):
-            f = bar.k_local() @ (bar.T @ u[bar.dofs]) - fe.get(n, zero)
-            members[bar.id] = MemberForces(
+        members = {
+            bar.id: MemberForces(
                 N=(-f[0], f[6]),
                 V=(f[1], -f[7]),
                 M=(-f[5], f[11]),
@@ -270,17 +347,21 @@ class _System3D:
                 T=(-f[3], f[9]),
                 My=(-f[4], f[10]),
             )
+            for bar, f in zip(self.bars, forces)
+        }
         return LoadResult(
             load_id=load_id, displacements=disp, reactions=reactions, member_forces=members
         )
 
-
-def solve_linear_3d(model: FEMModel, load_ids: Sequence[int]) -> FEMResults:
-    """First-order linear analysis of a 3D model for the given (valid) load ids."""
-    system = _System3D(model)
-    K = system.stiffness()
-    results = {}
-    for load_id in load_ids:
-        p0, fe = system.load(load_id)
-        results[load_id] = system.result(load_id, K, p0, fe)
-    return FEMResults(analysis=AnalysisType.LINEAR, results=results)
+    def mode(self, vec: Vec) -> dict[int, Displacement]:
+        """Mode shape scaled to a peak translation of 1 (peak rotation for pure torsion modes)."""
+        u = np.zeros(self.ndof)
+        u[self.free] = vec
+        nodal = u.reshape(-1, 6)
+        peak_t = float(np.max(np.abs(nodal[:, :3])))
+        peak_r = float(np.max(np.abs(nodal[:, 3:])))
+        pivot = nodal[:, :3] if peak_t > 1e-6 * peak_r else nodal[:, 3:]
+        idx = np.unravel_index(np.argmax(np.abs(pivot)), pivot.shape)
+        scale = pivot[idx]
+        u = u / scale if scale != 0.0 else u
+        return {n.id: self._displacement(u, k) for k, n in enumerate(self.model.nodes)}

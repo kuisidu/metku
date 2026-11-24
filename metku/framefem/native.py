@@ -20,7 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.linalg import eigh
 
-from .native3d import solve_linear_3d
+from .native3d import System3D
 from .interface import (
     AnalysisType,
     BucklingResult,
@@ -166,16 +166,10 @@ class _System:
             springs: list[tuple[int, float]] = []
             if el.kind is ElementKind.BEAM:
                 for end, node in enumerate((i, j)):
-                    spring = (
-                        el.end_rotational_stiffness[end] if el.end_rotational_stiffness else None
-                    )
+                    spring = el.springs()[end][2]
                     has_beam[node] |= spring is None or spring > 0.0
-                if el.end_rotational_stiffness is not None:
-                    springs = [
-                        (end, k)
-                        for end, k in enumerate(el.end_rotational_stiffness)
-                        if k is not None
-                    ]
+                    if spring is not None:
+                        springs.append((end, spring))
                 if secs[el.section].inertia <= 0.0:
                     raise FEMSolverError(f"beam element {el.id} needs a positive section inertia")
             mat, sec = mats[el.material], secs[el.section]
@@ -219,6 +213,11 @@ class _System:
             for nl in case.nodal_loads:
                 k = self.node_index[nl.node]
                 p[3 * k : 3 * k + 3] += (nl.fx, nl.fy, nl.mz)
+            if np.any(p[self.inactive]):
+                raise FEMSolverError(
+                    "nodal load on a DOF without stiffness (hinged end, truss node rotation "
+                    "or unconnected node)"
+                )
             fe: dict[int, Vec] = {}
             bars = {b.id: n for n, b in enumerate(self.bars)}
             for ll in case.line_loads:
@@ -328,9 +327,8 @@ class _System:
         }
 
 
-def _require_2d(model: FEMModel, what: str) -> None:
-    if model.dimension != 2:
-        raise FEMSolverError(f"{what} is not yet available for 3D models in the native solver")
+def make_system(model: FEMModel) -> _System | System3D:
+    return System3D(model) if model.dimension == 3 else _System(model)
 
 
 def _resolve(model: FEMModel, load_ids: Sequence[int] | None) -> list[int]:
@@ -346,9 +344,7 @@ class NativeSolver:
 
     def solve_linear(self, model: FEMModel, load_ids: Sequence[int] | None = None) -> FEMResults:
         ids = _resolve(model, load_ids)
-        if model.dimension == 3:
-            return solve_linear_3d(model, ids)
-        system = _System(model)
+        system = make_system(model)
         zeros = np.zeros(len(system.bars))
         results = {}
         for load_id in ids:
@@ -366,9 +362,8 @@ class NativeSolver:
         options: SecondOrderOptions | None = None,
     ) -> FEMResults:
         opts = options or SecondOrderOptions()
-        _require_2d(model, "second-order analysis")
         ids = _resolve(model, load_ids)
-        system = _System(model)
+        system = make_system(model)
         zeros = np.zeros(len(system.bars))
         results = {}
         for load_id in ids:
@@ -398,9 +393,8 @@ class NativeSolver:
     def buckling(self, model: FEMModel, load_id: int, n_modes: int = 4) -> BucklingResult:
         if n_modes < 1:
             raise ValueError("n_modes must be at least 1")
-        _require_2d(model, "buckling analysis")
         _resolve(model, [load_id])
-        system = _System(model)
+        system = make_system(model)
         zeros = np.zeros(len(system.bars))
         p0, fe = system.load(load_id)
         K, p = system.assemble(zeros, p0, fe)

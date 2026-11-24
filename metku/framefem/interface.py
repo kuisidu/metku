@@ -25,8 +25,9 @@ Sign conventions (all backends must follow them):
   positive, positive shear = upward on the start face / downward on the end
   face, and positive moment = sagging.
 
-Analysis support: the 2D case supports linear, second-order and buckling
-analysis; 3D currently supports linear analysis only.
+Analysis support: linear, second-order (P-delta) and buckling analysis in 2D and
+3D. The geometric stiffness accounts for the axial force only (no lateral-torsional
+coupling from bending moments).
 
 This module must not import any backend implementation.
 """
@@ -148,6 +149,17 @@ class Section(_Frozen):
     torsion_constant: float | None = Field(default=None, gt=0)  # J [m^4], 3D beams
 
 
+class EndSprings(_Frozen):
+    """Rotational springs [N*m/rad] at one beam end about the local x, y, z axes.
+
+    ``None`` = rigid (rotation follows the node), ``0`` = hinge (released).
+    """
+
+    rx: float | None = Field(default=None, ge=0)
+    ry: float | None = Field(default=None, ge=0)
+    rz: float | None = Field(default=None, ge=0)
+
+
 class Element(_Frozen):
     id: int
     kind: ElementKind
@@ -155,12 +167,25 @@ class Element(_Frozen):
     node_j: int
     section: int  # Section.id
     material: int  # Material.id
-    # Rotational end springs [N*m/rad] for BEAM (2D only): None = rigid, 0 = hinge.
+    # Beam-end rotational springs/releases. ``end_rotational_stiffness`` = (start, end)
+    # springs about local z (the in-plane rotation in 2D); ``end_springs`` = per-end
+    # (rx, ry, rz) springs, valid in 3D (in 2D only rz). Set at most one of them.
     end_rotational_stiffness: tuple[float | None, float | None] | None = None
+    end_springs: tuple[EndSprings, EndSprings] | None = None
     # 3D beams: vector in the local x-z plane pointing towards local +z. Default: global Z
     # (global X for vertical members), so a horizontal member in the x-y plane has local
     # axes (x along the member, y = global y, z = global Z), the 2D convention.
     orientation: tuple[float, float, float] | None = None
+
+    def springs(self) -> tuple[tuple[float | None, ...], tuple[float | None, ...]]:
+        """Per-end (rx, ry, rz) springs with None = rigid, whichever form was used."""
+        if self.end_springs is not None:
+            a, b = self.end_springs
+            return (a.rx, a.ry, a.rz), (b.rx, b.ry, b.rz)
+        if self.end_rotational_stiffness is not None:
+            kz_i, kz_j = self.end_rotational_stiffness
+            return (None, None, kz_i), (None, None, kz_j)
+        return (None, None, None), (None, None, None)
 
 
 class Support(_Frozen):
@@ -254,6 +279,20 @@ class FEMModel(_Frozen):
                 raise ValueError(f"element {e.id} has identical end nodes")
             if e.section not in sections or e.material not in materials:
                 raise ValueError(f"element {e.id} refers to an unknown section or material")
+            if e.end_rotational_stiffness is not None and e.end_springs is not None:
+                raise ValueError(
+                    f"element {e.id}: set only one of end_rotational_stiffness and end_springs"
+                )
+            if (e.end_rotational_stiffness is not None or e.end_springs is not None) and (
+                e.kind is not ElementKind.BEAM
+            ):
+                raise ValueError(f"element {e.id}: end springs are only valid for beams")
+            if not three_d and any(s is not None for end in e.springs() for s in end[:2]):
+                raise ValueError(f"element {e.id}: 2D model allows only rz end springs")
+            if e.end_rotational_stiffness is not None and any(
+                k is not None and k < 0 for k in e.end_rotational_stiffness
+            ):
+                raise ValueError(f"element {e.id}: negative end spring stiffness")
         for s in self.supports:
             if s.node not in nodes:
                 raise ValueError(f"support refers to unknown node {s.node}")
@@ -285,10 +324,6 @@ class FEMModel(_Frozen):
             for e in self.elements:
                 if e.kind is not ElementKind.BEAM:
                     continue
-                if e.end_rotational_stiffness is not None:
-                    raise ValueError(
-                        f"element {e.id}: end_rotational_stiffness is not supported in 3D models"
-                    )
                 sec = sec_by_id[e.section]
                 if sec.inertia <= 0 or sec.inertia_y is None or sec.torsion_constant is None:
                     raise ValueError(
