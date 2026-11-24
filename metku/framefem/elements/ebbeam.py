@@ -20,7 +20,7 @@ CACHE_BOUND = 2**10
 #except:
 #    from framefem import Element, LineLoad
 
-from ..framefem import Element, LineLoad
+from ..framefem import Element, FEMNode, LineLoad
 
 class EBBeam(Element):
     """ Euler-Bernoulli beam element

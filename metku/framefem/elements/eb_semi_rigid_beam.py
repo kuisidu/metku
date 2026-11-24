@@ -72,9 +72,9 @@ class EBSemiRigidBeam(EBBeam):
         # print(rot_stiff)
         self.rot_stiff = rot_stiff
 
-    def transformation_matrix(self):
+    def transformation_matrix(self, initial=True):
         """ From local to global coordinates """
-        c = self.direction_cosines()
+        c = self.direction_cosines(initial)
         L = np.zeros((6, 6))
         L[0, 0:2] = c[0:2]
         L[1, 0] = -L[0, 1]
@@ -228,7 +228,7 @@ class EBSemiRigidBeam(EBBeam):
 
         return kG
 
-    def equivalent_nodal_loads(self, load):
+    def equivalent_nodal_loads(self, load, order=1, initial=True):
         """ Equivalent nodal loads for a load
 
             'load' is a Load type object. By default, it is assumed that
@@ -241,12 +241,12 @@ class EBSemiRigidBeam(EBBeam):
         """
         floc = np.zeros(6)
 
-        T = self.transformation_matrix()
-        L = self.length()
+        T = self.transformation_matrix(initial)
+        L = self.length(initial)
 
         if isinstance(load, LineLoad):
-            q1 = load.qval[0]
-            q2 = load.qval[1]
+            q1 = load.f * load.qval[0]
+            q2 = load.f * load.qval[1]
             # print(q1,q2)
             if load.coords == 'local':
                 # print('local coordinates')

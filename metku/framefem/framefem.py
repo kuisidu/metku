@@ -14,6 +14,9 @@ from copy import deepcopy
 from abc import ABCMeta, abstractclassmethod
 from scipy.sparse.linalg import eigsh
 
+from .interface import (AnalysisResults, CoordinateSystem, LoadDirection,
+                        MemberEndForces, SupportMethod)
+
 
 class FrameFEM:
     """ Class for frame analysis by finite element method
@@ -537,7 +540,7 @@ class FrameFEM:
         
         self.supp_dofs = supp_dofs
 
-    def linear_statics(self, lcase=0, support_method='ZERO'):
+    def linear_statics(self, lcase=0, support_method=SupportMethod.ZERO):
         """ Perform linear elastic static analysis for a given load case
 
         Parameters:
@@ -554,6 +557,7 @@ class FrameFEM:
         :type lcase: int
         
         """
+        support_method = SupportMethod.coerce(support_method)
         if not self.dofs:
             self.nodal_dofs()
 
@@ -609,19 +613,22 @@ class FrameFEM:
                     i = node_dofs[dof]
                     #  print(i)
                     if i > -1:
-                        if support_method == 'ZERO':
+                        if support_method == SupportMethod.ZERO:
                             K[i,:] = 0
                             K[:,i] = 0
                             K[i,i] = 1
                             for p in loads:
                                 p[i] = 0
-                        elif support_method == 'REM':
+                        elif support_method == SupportMethod.REM:
                             rem_dofs.append(i)
         
         self.supp_dofs = rem_dofs
         
+        if support_method == SupportMethod.ZERO:
+            self.K = K
+            self.p = np.column_stack(loads)
         
-        if support_method == 'REM':
+        if support_method == SupportMethod.REM:
             rem_dofs = np.array(rem_dofs,dtype=int)
             
             K = np.delete(K,rem_dofs,0)
@@ -652,24 +659,15 @@ class FrameFEM:
         #print(u)
 
         """ Substitute obtained displacements to nodes """
-        if support_method == 'ZERO':
+        if support_method == SupportMethod.ZERO:
             """ Distribute displacements to nodes """
-            for node in self.nodes:
-                # Get nodal dofs
-                dofs = np.array(node.dofs)
-    
-                # Find free dofs
-                free_dofs = dofs >= 0
-                # Substitute free dofs from global displacement vector                        
-                for i, free_dof in enumerate(free_dofs):
-                    if free_dof:
-                        node.u[lcase][i] = u[dofs[i]]
-
-            """
-            This substition did not work !!!
-            node.u[free_dofs] = u[dofs[free_dofs]]
-            """
-        elif support_method == 'REM':
+            for j, lc in enumerate(lcase):
+                for node in self.nodes:
+                    dofs = np.asarray(node.dofs, dtype=int)
+                    for i, d in enumerate(dofs):
+                        if d >= 0:
+                            node.u[lc][i] = u[d, j]
+        elif support_method == SupportMethod.REM:
             for i, lc in enumerate(lcase):                
                 for ui, d in zip(u[:,i],self.glob_dofs):                
                     for node in self.nodes:
@@ -687,9 +685,10 @@ class FrameFEM:
         # print("FRAMEFEM TIME: ", end - start)
         return u, K
     
-    def second_order_analysis(self, lcase=0, support_method="ZERO"):
+    def second_order_analysis(self, lcase=0, support_method=SupportMethod.ZERO):
         """ Performs second order elastic analysis """
         
+        support_method = SupportMethod.coerce(support_method)
         # Linear statics is first carried out to calculate the axial force
         # which is needed in second order analysis
         u, K = self.linear_statics(lcase,support_method)
@@ -703,7 +702,7 @@ class FrameFEM:
         supp_id = self.loadcases[lcase].support
         
         # Supports        
-        if support_method == 'ZERO':
+        if support_method == SupportMethod.ZERO:
             for i in self.supp_dofs:
                 KII[i,:] = 0
                 KII[i,:] = 0
@@ -727,7 +726,7 @@ class FrameFEM:
         self.u2 = u2
         
         """ Substitute obtained displacements to nodes """
-        if support_method == 'ZERO':
+        if support_method == SupportMethod.ZERO:
             """ Distribute displacements to nodes """
             for node in self.nodes:
                 # Get nodal dofs
@@ -744,7 +743,7 @@ class FrameFEM:
             This substition did not work !!!
             node.u[free_dofs] = u[dofs[free_dofs]]
             """
-        elif support_method == 'REM':
+        elif support_method == SupportMethod.REM:
             for ui, d in zip(u2,self.glob_dofs):                
                 for node in self.nodes:
                     try:
@@ -762,7 +761,7 @@ class FrameFEM:
                 
         def tangent_stiffness(fem,lcase):
             """ Evaluate tangent stiffness matrix """
-            u, Ke = fem.linear_statics(lcase,support_method="REM")
+            u, Ke = fem.linear_statics(lcase,support_method=SupportMethod.REM)
             Kg = fem.global_geometric_stiffness_matrix(lcase)
             Kg = np.delete(Kg,fem.supp_dofs,0)
             Kg = np.delete(Kg,fem.supp_dofs,1)
@@ -827,7 +826,7 @@ class FrameFEM:
         """ Solve internal forces of members 
             and return stiffness matrix
         """
-        u, K = self.linear_statics(lcase,support_method="REM")
+        u, K = self.linear_statics(lcase,support_method=SupportMethod.REM)
         KG = self.global_geometric_stiffness_matrix(lcase)
         
         """
@@ -840,14 +839,14 @@ class FrameFEM:
                     i = node_dofs[dof]
                     #  print(i)
                     if i > -1:
-                        if support_method == 'ZERO':
+                        if support_method == SupportMethod.ZERO:
                             KG[i,:] = 0
                             KG[:,i] = 0
                             KG[i,i] = 1                            
-                        elif support_method == 'REM':
+                        elif support_method == SupportMethod.REM:
                             rem_dofs.append(i)
         
-        if support_method == 'REM':
+        if support_method == SupportMethod.REM:
             KG = np.delete(K,rem_dofs,0)
             KG = np.delete(K,rem_dofs,1)            
             glob_dofs = np.delete(glob_dofs,rem_dofs)
@@ -902,6 +901,43 @@ class FrameFEM:
                         pass
         
         return w, buckling_modes, KG
+
+    def displacements(self, load_id):
+        """Nodal displacement vectors of a load case, keyed by node index."""
+        return {i: np.array(n.u[load_id], dtype=float) for i, n in enumerate(self.nodes)}
+
+    def member_end_forces(self, load_id):
+        """End forces (N, V, M at both ends) of each element, keyed by element index."""
+        out = {}
+        for i, el in enumerate(self.elements):
+            f = el.fint[load_id]
+            out[i] = MemberEndForces(N=tuple(f['fx']), V=tuple(f['fz']), M=tuple(f['my']))
+        return out
+
+    def reactions(self, load_id):
+        """Support reactions of a load case at supported nodes, keyed by node index."""
+        u = np.zeros(self.dofs)
+        for node in self.nodes:
+            for i, d in enumerate(np.asarray(node.dofs, dtype=int)):
+                if d >= 0:
+                    u[d] = node.u[load_id][i]
+        r = self.global_stiffness_matrix() @ u - self.global_load_vector(load_id)
+        sid = self.loadcases[load_id].support
+        out = {}
+        for supp in self.supports:
+            if supp.sid != sid:
+                continue
+            idx = self.nodes.index(supp.node)
+            vec = out.setdefault(idx, np.zeros(len(supp.node.dofs)))
+            for dof in supp.dof:
+                d = int(supp.node.dofs[dof])
+                if d >= 0:
+                    vec[dof] = r[d]
+        return out
+
+    def results(self, load_id):
+        return AnalysisResults(self.displacements(load_id), self.reactions(load_id),
+                               self.member_end_forces(load_id))
 
     def statics_matrix(self):
         """ Creates the statix matrix. This applicable for instances that
@@ -1041,52 +1077,7 @@ class FrameFEM:
             print('phi = {0:5.4f} rad'.format(node.u[2]))
 
 
-class Material:
-    """ Class for material data
-       
-        For now, only linear elastic material is included.
-
-
-        Parameters:
-        -----------
-        :param E: Young's modulus [MPa]
-        :param nu: Poisson's ratio
-        :param rho: density [kg / mm^3]
-        :param G: shear modulus. If it is not given, it is calculated from
-                    E and nu
-
-        :type E: float
-        :type nu: float
-        :type rho: float
-        :type G: float
-
-        Variables:
-        ----------
-        :ivar young: Young's modulus [MPa]
-        :ivar nu: Poisson's ratio
-        :ivar density: density [kg / mm^3]
-        :ivar shear_modulus: Shear modulus [MPa]
-
-        :vartype young: float
-        :vartype nu: float
-        :vartype density: float
-        :vartype shear_modulus: float
-    """
-
-    def __init__(self, E, rho, nu=None, G=None):
-        """ Young's modulus """
-        self.young = E
-        """ Poisson ratio """
-        self.nu = nu
-        """ Density """
-        self.density = rho
-        
-        """ Shear modulus """
-        if G == None:
-            G = 0.5*E/(1+nu)
-        
-        self.shear_modulus = G
-        
+from metku.materials.base import Material  # re-exported for backward compatibility
 
 
 class Section:
@@ -1351,9 +1342,9 @@ class LineLoad(Load):
         """ Starting and ending locations of the load in local coordinates"""
         self.qval = qval
         """ Values of the load at the coordinates xloc"""
-        self.dir = direction
+        self.dir = LoadDirection.coerce(direction)
         """ Direction of the load, 0: x, 1: y"""
-        self.coords = coords
+        self.coords = CoordinateSystem.coerce(coords)
         """ Coordinates used, 0: local, 1: global (Default=1)"""
 
     def load_and_dofs(self, order=1):
