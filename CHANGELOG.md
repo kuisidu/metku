@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `pyproject.toml` (hatchling) as the single packaging source; CI, CONTRIBUTING, CODE_OF_CONDUCT, PR template.
-- Declarative FEM interface `metku.framefem.interface`: immutable Pydantic `FEMModel` in, typed `FEMResults`/`BucklingResult` out; `FEMSolver` Protocol with `solve_linear`, `solve_second_order` (P-delta) and `buckling` (SI units, JSON round-trip).
+- Declarative FEM interface `metku.framefem.interface`: immutable Pydantic `FEMModel` in, typed `FEMResults`/`BucklingResult` out; `FEMSolver` Protocol with `solve_linear`, `solve_second_order` (P-delta) and `buckling` (SI units, JSON round-trip). 2D and 3D (nodes with `z`, 6 DOF, `Section.inertia_y`/`torsion_constant`, `Element.orientation`, 3D loads/results); the native solver does 3D linear analysis (second-order and buckling are 2D only).
 - `metku.framefem.native.NativeSolver` (default backend) and `metku.framefem.adapter` (legacy `FrameFEM` <-> `FEMModel`).
 - `StrEnum`s `SupportMethod`, `LoadDirection`, `CoordinateSystem` (legacy strings still accepted).
 

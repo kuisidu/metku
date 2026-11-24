@@ -20,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.linalg import eigh
 
+from .native3d import solve_linear_3d
 from .interface import (
     AnalysisType,
     BucklingResult,
@@ -327,6 +328,11 @@ class _System:
         }
 
 
+def _require_2d(model: FEMModel, what: str) -> None:
+    if model.dimension != 2:
+        raise FEMSolverError(f"{what} is not yet available for 3D models in the native solver")
+
+
 def _resolve(model: FEMModel, load_ids: Sequence[int] | None) -> list[int]:
     ids = list(model.load_ids if load_ids is None else load_ids)
     unknown = [i for i in ids if i not in model.load_ids]
@@ -340,6 +346,8 @@ class NativeSolver:
 
     def solve_linear(self, model: FEMModel, load_ids: Sequence[int] | None = None) -> FEMResults:
         ids = _resolve(model, load_ids)
+        if model.dimension == 3:
+            return solve_linear_3d(model, ids)
         system = _System(model)
         zeros = np.zeros(len(system.bars))
         results = {}
@@ -358,6 +366,7 @@ class NativeSolver:
         options: SecondOrderOptions | None = None,
     ) -> FEMResults:
         opts = options or SecondOrderOptions()
+        _require_2d(model, "second-order analysis")
         ids = _resolve(model, load_ids)
         system = _System(model)
         zeros = np.zeros(len(system.bars))
@@ -389,6 +398,7 @@ class NativeSolver:
     def buckling(self, model: FEMModel, load_id: int, n_modes: int = 4) -> BucklingResult:
         if n_modes < 1:
             raise ValueError("n_modes must be at least 1")
+        _require_2d(model, "buckling analysis")
         _resolve(model, [load_id])
         system = _System(model)
         zeros = np.zeros(len(system.bars))

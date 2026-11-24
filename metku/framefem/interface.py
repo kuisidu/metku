@@ -1,21 +1,32 @@
-"""Backend-neutral, declarative FEM interface (2D frames and trusses).
+"""Backend-neutral, declarative FEM interface (2D and 3D frames and trusses).
 
 A framework layer (e.g. ``raami``) describes a structure as an immutable
 :class:`FEMModel` and hands it to any object implementing :class:`FEMSolver`;
 the solver returns typed, JSON-serialisable results. No mutation API is part of
 the contract, so backends (native, OpenSees, ...) are interchangeable.
 
+A model is 3D iff its nodes have a z-coordinate; the 2D case is the subset of
+the 3D case restricted to the x-y plane (only ux, uy, rz; local y bending).
+
 Units are SI at this boundary: m, N, Pa, N*m, kg/m^3, rad.
 
 Sign conventions (all backends must follow them):
 
-* Global axes: x to the right, y up, rotation ``rz`` counter-clockwise positive.
-* Displacements ``(ux, uy, rz)``; reactions ``(fx, fy, mz)`` are the forces the
-  support exerts on the structure (they oppose the applied loads).
-* Member end forces are in the member's local axes (x from ``node_i`` to
-  ``node_j``): ``N`` tension positive; ``V`` and ``M`` follow the usual beam
-  convention (positive shear = upward on the start face / downward on the end
-  face; positive moment = sagging). Values are ``(start, end)``.
+* Global axes right-handed (2D: x to the right, y up); rotations follow the
+  right-hand rule (2D: ``rz`` counter-clockwise positive).
+* Reactions are the forces/moments the support exerts on the structure (they
+  oppose the applied loads).
+* Local member axes: x from ``node_i`` to ``node_j``. In 3D, y = z_ref x x
+  (normalised) and z = x x y, where z_ref is ``Element.orientation`` or the
+  default (global Z, global X for vertical members).
+* Member end forces ``(start, end)`` follow from the local end-force vector R of
+  the element: ``N``, ``T``, ``M`` (=Mz) and ``My`` are ``(-R_start, +R_end)``;
+  ``V`` (=Vy) and ``Vz`` are ``(+R_start, -R_end)``. In 2D this gives N tension
+  positive, positive shear = upward on the start face / downward on the end
+  face, and positive moment = sagging.
+
+Analysis support: the 2D case supports linear, second-order and buckling
+analysis; 3D currently supports linear analysis only.
 
 This module must not import any backend implementation.
 """
@@ -73,11 +84,18 @@ class CoordinateSystem(_CoercingStrEnum):
 
 
 class Dof(_CoercingStrEnum):
-    """Degrees of freedom of a 2D node."""
+    """Node degrees of freedom. 2D models use only UX, UY, RZ."""
 
     UX = "ux"
     UY = "uy"
+    UZ = "uz"
+    RX = "rx"
+    RY = "ry"
     RZ = "rz"
+
+    @property
+    def is_2d(self) -> bool:
+        return self in (Dof.UX, Dof.UY, Dof.RZ)
 
 
 class ElementKind(_CoercingStrEnum):
@@ -100,9 +118,12 @@ class _Frozen(BaseModel):
 
 # --------------------------------------------------------------------------- model
 class Node(_Frozen):
+    """A node. A model is 3D iff its nodes carry a z-coordinate (then all of them must)."""
+
     id: int
     x: float  # [m]
     y: float  # [m]
+    z: float | None = None  # [m]
 
 
 class Material(_Frozen):
@@ -113,9 +134,18 @@ class Material(_Frozen):
 
 
 class Section(_Frozen):
+    """Beam cross-section properties.
+
+    ``inertia`` is the second moment of area for bending in the member's local
+    x-y plane (I_z in 3D notation; the only bending in 2D). 3D beams also need
+    ``inertia_y`` (bending in the local x-z plane) and ``torsion_constant``.
+    """
+
     id: int
     area: float = Field(gt=0)  # [m^2]
-    inertia: float = Field(default=0.0, ge=0)  # second moment of area about the bending axis [m^4]
+    inertia: float = Field(default=0.0, ge=0)  # I_z [m^4]
+    inertia_y: float | None = Field(default=None, gt=0)  # I_y [m^4], 3D beams
+    torsion_constant: float | None = Field(default=None, gt=0)  # J [m^4], 3D beams
 
 
 class Element(_Frozen):
@@ -125,8 +155,12 @@ class Element(_Frozen):
     node_j: int
     section: int  # Section.id
     material: int  # Material.id
-    # Rotational end springs [N*m/rad] for BEAM: None = rigid, 0 = hinge.
+    # Rotational end springs [N*m/rad] for BEAM (2D only): None = rigid, 0 = hinge.
     end_rotational_stiffness: tuple[float | None, float | None] | None = None
+    # 3D beams: vector in the local x-z plane pointing towards local +z. Default: global Z
+    # (global X for vertical members), so a horizontal member in the x-y plane has local
+    # axes (x along the member, y = global y, z = global Z), the 2D convention.
+    orientation: tuple[float, float, float] | None = None
 
 
 class Support(_Frozen):
@@ -138,6 +172,9 @@ class NodalLoad(_Frozen):
     node: int
     fx: float = 0.0  # [N]
     fy: float = 0.0  # [N]
+    fz: float = 0.0  # [N], 3D only
+    mx: float = 0.0  # [N*m], 3D only
+    my: float = 0.0  # [N*m], 3D only
     mz: float = 0.0  # [N*m]
 
 
@@ -175,7 +212,7 @@ def _check_unique(kind: str, ids: Sequence[int]) -> None:
 
 
 class FEMModel(_Frozen):
-    """Complete, immutable description of a 2D frame/truss analysis model.
+    """Complete, immutable description of a 2D or 3D frame/truss analysis model.
 
     Load cases and combinations share one id namespace: that id is the key of the
     corresponding entry in the results. A combination is analysed as one load
@@ -202,6 +239,10 @@ class FEMModel(_Frozen):
             "load case / combination",
             [*(c.id for c in self.load_cases), *(c.id for c in self.combinations)],
         )
+        has_z = [n.z is not None for n in self.nodes]
+        if any(has_z) and not all(has_z):
+            raise ValueError("either all nodes or no node may have a z-coordinate")
+        three_d = bool(has_z) and all(has_z)
         nodes = {n.id for n in self.nodes}
         sections = {s.id for s in self.sections}
         materials = {m.id for m in self.materials}
@@ -228,14 +269,58 @@ class FEMModel(_Frozen):
                     raise ValueError(
                         f"load case {case.id}: line load on non-beam element {ll.element}"
                     )
-                if ll.direction is LoadDirection.Z:
+                if ll.direction is LoadDirection.Z and not three_d:
                     raise ValueError("2D model: line load direction must be 'x' or 'y'")
+        if not three_d:
+            for s in self.supports:
+                if not all(d.is_2d for d in s.fixed):
+                    raise ValueError("2D model: supports may fix only ux, uy and rz")
+            for case in self.load_cases:
+                for nl in case.nodal_loads:
+                    if nl.fz or nl.mx or nl.my:
+                        raise ValueError("2D model: nodal loads may only have fx, fy and mz")
+        else:
+            sec_by_id = {s.id: s for s in self.sections}
+            coord = {n.id: (n.x, n.y, n.z or 0.0) for n in self.nodes}
+            for e in self.elements:
+                if e.kind is not ElementKind.BEAM:
+                    continue
+                if e.end_rotational_stiffness is not None:
+                    raise ValueError(
+                        f"element {e.id}: end_rotational_stiffness is not supported in 3D models"
+                    )
+                sec = sec_by_id[e.section]
+                if sec.inertia <= 0 or sec.inertia_y is None or sec.torsion_constant is None:
+                    raise ValueError(
+                        f"3D beam element {e.id}: section {sec.id} needs inertia, inertia_y "
+                        "and torsion_constant"
+                    )
+                if e.orientation is not None:
+                    a, b = coord[e.node_i], coord[e.node_j]
+                    axis = tuple(q - p for p, q in zip(a, b, strict=True))
+                    o = e.orientation
+                    cross = (
+                        axis[1] * o[2] - axis[2] * o[1],
+                        axis[2] * o[0] - axis[0] * o[2],
+                        axis[0] * o[1] - axis[1] * o[0],
+                    )
+                    if sum(c * c for c in cross) <= 1e-18 * sum(q * q for q in axis) * sum(
+                        q * q for q in o
+                    ):
+                        raise ValueError(
+                            f"element {e.id}: orientation is zero or parallel to the member axis"
+                        )
         case_ids = {c.id for c in self.load_cases}
         for combo in self.combinations:
             for term in combo.terms:
                 if term.load_case not in case_ids:
                     raise ValueError(f"combination {combo.id}: unknown load case {term.load_case}")
         return self
+
+    @property
+    def dimension(self) -> int:
+        """3 if the nodes have z-coordinates, otherwise 2."""
+        return 3 if self.nodes and self.nodes[0].z is not None else 2
 
     @property
     def load_ids(self) -> tuple[int, ...]:
@@ -247,21 +332,35 @@ class FEMModel(_Frozen):
 class Displacement(_Frozen):
     ux: float = 0.0  # [m]
     uy: float = 0.0  # [m]
+    uz: float = 0.0  # [m], 3D only
+    rx: float = 0.0  # [rad], 3D only
+    ry: float = 0.0  # [rad], 3D only
     rz: float = 0.0  # [rad]
 
 
 class Reaction(_Frozen):
     fx: float = 0.0  # [N]
     fy: float = 0.0  # [N]
+    fz: float = 0.0  # [N], 3D only
+    mx: float = 0.0  # [N*m], 3D only
+    my: float = 0.0  # [N*m], 3D only
     mz: float = 0.0  # [N*m]
 
 
 class MemberForces(_Frozen):
-    """Member end forces, each as (start, end)."""
+    """Member end forces, each as (start, end).
+
+    2D quantities are those of the local x-y plane: ``V`` is the shear along local y
+    (V_y) and ``M`` the moment about local z (M_z). 3D adds ``Vz``, ``T`` (torsion)
+    and ``My``; they are ``None`` in 2D.
+    """
 
     N: tuple[float, float]  # [N]
     V: tuple[float, float]  # [N]
     M: tuple[float, float]  # [N*m]
+    Vz: tuple[float, float] | None = None  # [N]
+    T: tuple[float, float] | None = None  # [N*m]
+    My: tuple[float, float] | None = None  # [N*m]
 
 
 class LoadResult(_Frozen):
