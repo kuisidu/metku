@@ -21,7 +21,7 @@ from datetime import datetime
 #import ..framefem.framefem as fem
 from .fem_bridge import FEMModelBuilder
 from metku.raami.frame_node import FrameNode
-from metku.raami.frame_member import FrameMember, SteelFrameMember
+from metku.raami.frame_member import FrameMember, SteelFrameMember, MultiSpanMember
 from metku.raami.frame_loads import PointLoad, LineLoad, PWLineLoad, LoadIDs, LoadCase, LoadCombination
 from metku.raami.frame_supports import Support, FixedSupport, XYHingedSupport, XHingedSupport, YHingedSupport
 from metku.raami.exports import AbaqusOptions, write_elset, write_nset
@@ -231,6 +231,10 @@ class Raami:
         # MEMBER
         elif isinstance(this, FrameMember):
             self.add_member(this)
+        elif isinstance(this, MultiSpanMember):
+            self.add_member(this)
+            for sub in this.members:
+                sub.frame = self
         # LOADCASE
         elif isinstance(this,LoadCase):
             self.add_loadcase(this)

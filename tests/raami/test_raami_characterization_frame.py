@@ -560,15 +560,23 @@ class TestMultiSpanSteelMember:
     def test_robot_releases(self):
         assert self.make().robot_releases() is None
 
-    @pytest.mark.xfail(strict=True, raises=ValueError, reason=(
-        "BUG: MultiSpanMember is not a FrameMember, so Raami.add() rejects it (only PortalTruss.add "
-        "handles MultiSpanSteelMember); also its sub-members never get frame set"))
-    def test_cannot_be_added_to_raami_frame(self):
+    def test_can_be_added_to_raami_frame(self):
+        """Bug B3: Raami.add rejected MultiSpanMember; sub-members never got the frame."""
         g = Raami("ms")
         nn = [FrameNode(0, 0), FrameNode(5000, 0), FrameNode(10000, 0)]
         for n in nn:
             g.add(n)
-        g.add(MultiSpanSteelMember(nn, IPE(300), "beam", mem_id="M", nel=4))
+        ms = MultiSpanSteelMember(nn, IPE(300), "beam", mem_id="M", nel=4)
+        g.add(ms)
+        assert all(sub.frame is g for sub in ms.members) and ms.frame is g
+        g.add(XYHingedSupport(nn[0]))
+        g.add(YHingedSupport(nn[1]))
+        g.add(YHingedSupport(nn[2]))
+        g.add(LineLoad(ms.members[0], [-1.0, -1.0], "y", load_id=1))
+        g.generate_fem()
+        assert len(g.fem.elements) == 8
+        g.structural_analysis("ALL", "REM", True)
+        assert sum(r[1] for r in g.fem.reactions(1).values()) == pytest.approx(5000.0, rel=1e-6)
 
 
 # --------------------------------------------------------- functions/enums ----
