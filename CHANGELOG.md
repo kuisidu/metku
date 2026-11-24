@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `pyproject.toml` (hatchling) as the single packaging source; CI, CONTRIBUTING, CODE_OF_CONDUCT, PR template.
+- Declarative FEM interface `metku.framefem.interface`: immutable Pydantic `FEMModel` in, typed `FEMResults`/`BucklingResult` out; `FEMSolver` Protocol with `solve_linear`, `solve_second_order` (P-delta) and `buckling` (SI units, JSON round-trip).
+- `metku.framefem.native.NativeSolver` (default backend) and `metku.framefem.adapter` (legacy `FrameFEM` <-> `FEMModel`).
+- `StrEnum`s `SupportMethod`, `LoadDirection`, `CoordinateSystem` (legacy strings still accepted).
+
+### Fixed
+
+- framefem: `support_method='ZERO'` (AttributeError), `EBSemiRigidBeam` `transformation_matrix`/`equivalent_nodal_loads` signatures (and load factor), missing `FEMNode` import in `EBBeam3D`.
 
 ### Changed
 

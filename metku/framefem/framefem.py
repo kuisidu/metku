@@ -14,8 +14,7 @@ from copy import deepcopy
 from abc import ABCMeta, abstractclassmethod
 from scipy.sparse.linalg import eigsh
 
-from .interface import (AnalysisResults, CoordinateSystem, LoadDirection,
-                        MemberEndForces, SupportMethod)
+from .interface import CoordinateSystem, LoadDirection, SupportMethod
 
 
 class FrameFEM:
@@ -902,20 +901,8 @@ class FrameFEM:
         
         return w, buckling_modes, KG
 
-    def displacements(self, load_id):
-        """Nodal displacement vectors of a load case, keyed by node index."""
-        return {i: np.array(n.u[load_id], dtype=float) for i, n in enumerate(self.nodes)}
-
-    def member_end_forces(self, load_id):
-        """End forces (N, V, M at both ends) of each element, keyed by element index."""
-        out = {}
-        for i, el in enumerate(self.elements):
-            f = el.fint[load_id]
-            out[i] = MemberEndForces(N=tuple(f['fx']), V=tuple(f['fz']), M=tuple(f['my']))
-        return out
-
     def reactions(self, load_id):
-        """Support reactions of a load case at supported nodes, keyed by node index."""
+        """Support reactions of a load case, keyed by index of the supported node."""
         u = np.zeros(self.dofs)
         for node in self.nodes:
             for i, d in enumerate(np.asarray(node.dofs, dtype=int)):
@@ -934,10 +921,6 @@ class FrameFEM:
                 if d >= 0:
                     vec[dof] = r[d]
         return out
-
-    def results(self, load_id):
-        return AnalysisResults(self.displacements(load_id), self.reactions(load_id),
-                               self.member_end_forces(load_id))
 
     def statics_matrix(self):
         """ Creates the statix matrix. This applicable for instances that

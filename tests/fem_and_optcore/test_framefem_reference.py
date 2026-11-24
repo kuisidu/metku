@@ -416,22 +416,6 @@ def test_3d_beam_construction_default_reference_node():
     EBBeam3D(n1, n2, fem.sections[0], fem.materials[0])
 
 
-def test_fem_solver_protocol_and_results():
-    from metku.framefem import FEMSolver
-    fem = _beam_line(2)
-    assert isinstance(fem, FEMSolver)
-    fem.add_support(1, 0, [0, 1, 2])
-    fem.add_load(ff.PointLoad(1, fem.nodes[-1], [0, -P, 0], 1.0))
-    fem.add_loadcase(1, 1)
-    fem.nodal_dofs()
-    fem.linear_statics(lcase=1)
-    res = fem.results(1)
-    assert res.displacements[2][1] == pytest.approx(-P * L**3 / (3 * E * I), rel=1e-9)
-    assert res.reactions[0][1] == pytest.approx(P, rel=1e-9)
-    assert res.reactions[0][2] == pytest.approx(P * L, rel=1e-9)
-    assert abs(res.member_forces[0].M[0]) == pytest.approx(P * L, rel=1e-9)
-
-
 @pytest.mark.parametrize("method", ["ZERO", "zero", "REM", ff.SupportMethod.REM])
 def test_support_method_accepts_legacy_strings(method):
     fem = _beam_line(2)
