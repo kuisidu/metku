@@ -1,0 +1,62 @@
+﻿site_name: metku
+site_description: Python backend library for steel (and secondary timber) structure analysis, Eurocode design and optimization.
+repo_url: https://github.com/kuisidu/metku
+repo_name: kuisidu/metku
+docs_dir: docs
+exclude_docs: |
+  refactoring/
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.details
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [.]
+          options:
+            show_source: false
+            show_root_heading: true
+            members_order: source
+            docstring_style: auto
+
+nav:
+  - Home: index.md
+  - Disclaimer: disclaimer.md
+  - Concepts:
+      - Architecture: concepts/architecture.md
+      - Eurocode editions and national annex: concepts/eurocode-editions.md
+      - Units policy: concepts/units.md
+      - Verification and validation: concepts/verification.md
+  - Tutorials:
+      - tutorials/index.md
+      - Getting started: tutorials/getting-started.md
+      - First frame: tutorials/first-frame.md
+      - First truss: tutorials/first-truss.md
+      - Design checks: tutorials/design-checks.md
+      - Optimization: tutorials/optimization.md
+      - Reports: tutorials/reports.md
+  - API reference:
+      - reference/index.md
+      - Eurocodes common: reference/eurocodes.md
+      - Materials: reference/materials.md
+      - FEM: reference/fem.md
+  - Migration to 1.0: migration.md
