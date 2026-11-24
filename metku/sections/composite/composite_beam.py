@@ -16,8 +16,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 
-from metku.eurocodes.en1993 import en1993_1_1, en1993_1_5, constants
-from metku.eurocodes.en1994 import en1994_1_1
+from metku.eurocodes.gen1.en1993 import en1993_1_1, en1993_1_5, constants
+from metku.eurocodes.gen1.en1994 import en1994_1_1
     
 
 class ConcreteSlab:
@@ -507,7 +507,7 @@ if __name__ == '__main__':
     
         
     from sections.steel.ISection import IPE
-    from eurocodes.en1992 import en1992_1_1, constants
+    from eurocodes.gen1.en1992 import en1992_1_1, constants
 
 
     """    

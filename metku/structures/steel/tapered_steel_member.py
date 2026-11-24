@@ -9,7 +9,7 @@ import math
 import numpy as np
 
     
-from metku.eurocodes.en1993 import constants, en1993_1_1
+from metku.eurocodes.common import EurocodeGen, get_code, require_same_edition
 from metku.sections.steel.wi import WISection
 
 
@@ -24,7 +24,8 @@ class WebTaperedSteelMember:
     """
 
     def __init__(self, profile0, h1, length, Lcr=[1.0, 1.0], mtype="beam",
-                 LT_buckling=False,taper_type="right"):
+                 LT_buckling=False,taper_type="right", *,
+                 code_edition: EurocodeGen):
         """ Constructor
             
             profile0 -- smaller member profile
@@ -54,6 +55,12 @@ class WebTaperedSteelMember:
             
         """
         
+        self.code_edition = EurocodeGen(code_edition)
+        require_same_edition(self.code_edition, profile0,
+                             context="WebTaperedSteelMember profile")
+        self._ec3 = get_code(self.code_edition, "en1993-1-1")
+        self._ec3_constants = get_code(self.code_edition, "en1993-constants")
+
         # create 'top profile'
         profile1 = WISection(h1,profile0.tw,profile0.b,profile0.tf,profile0.fy,profile0.weld_throat)
 
@@ -240,7 +247,7 @@ class WebTaperedSteelMember:
             
             Default units: kg/mm
         """
-        w = self.profile.A * constants.density
+        w = self.profile.A * self._ec3_constants.density
         return w
 
     def weight(self):
@@ -267,8 +274,8 @@ class WebTaperedSteelMember:
         Iw = self.profile.Iw
         It = self.profile.It
 
-        E = constants.E
-        G = constants.G
+        E = self._ec3_constants.E
+        G = self._ec3_constants.G
         L = self.length
         C1, C2, C3 = C
 
@@ -393,10 +400,10 @@ class WebTaperedSteelMember:
         UNy = abs(NEd) / NbRd[0]
         UNz = abs(NEd) / NbRd[1]
 
-        kyy = en1993_1_1.kyy(UNy, slend[0], Cmy,
+        kyy = self._ec3.kyy(UNy, slend[0], Cmy,
                              section_class=cross_section_class)
 
-        kzy = en1993_1_1.kzy(kyy, UNz, slend[1], CmLT=CmLT,
+        kzy = self._ec3.kzy(kyy, UNz, slend[1], CmLT=CmLT,
                              section_class=cross_section_class)
 
         MyEd1 = np.max(np.array(self.myed))
@@ -416,7 +423,7 @@ if __name__ == '__main__':
     
     p = WISection(200, 6.0, [140.0, 140.0], [8.0, 8.0],fy=355,weld_throat=4)
     
-    m = WebTaperedSteelMember(p, 400, 8000, Lcr=[1.0, 1.0], mtype="column",LT_buckling=True,taper_type="right")
+    m = WebTaperedSteelMember(p, 400, 8000, Lcr=[1.0, 1.0], mtype="column",LT_buckling=True,taper_type="right",code_edition=EurocodeGen.GEN1)
     
     print(m.Iymin,m.Ieq,m.Iymax)    
     

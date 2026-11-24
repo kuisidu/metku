@@ -78,3 +78,4 @@ class SteelBeam:
                 fem.add_node(x,ycoord)
 
 if __name__ == "__main__":
+    pass

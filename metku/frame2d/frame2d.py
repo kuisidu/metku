@@ -7,6 +7,8 @@
 """
 
 import os
+
+from metku.eurocodes.common.edition import EurocodeGen
 import sys
 from enum import Enum
 
@@ -1558,7 +1560,8 @@ class FrameMember:
         self.q1 = 0
         # Create SteelMember object
         self.member = SteelMember(self.cross_section, self.length,
-                                  Lcr=[1.0, 1.0], mtype=self.mtype)
+                                  Lcr=[1.0, 1.0], mtype=self.mtype,
+                                  code_edition=EurocodeGen.GEN1)
 
         self.members = [self.member]
         self.hinges = [False, False]
@@ -2987,7 +2990,8 @@ class SteelFrameMember(FrameMember):
     def __init__(self, coordinates, mem_id='', profile='IPE 100', material="S355", num_elements=4, **kwargs):
         super().__init__(coordinates, mem_id, profile, material, num_elements, **kwargs)
         self.member = SteelMember(self.cross_section, self.length,
-                                  Lcr=[1.0, 1.0], mtype=self.mtype)
+                                  Lcr=[1.0, 1.0], mtype=self.mtype,
+                                  code_edition=EurocodeGen.GEN1)
 
         self.members = [self.member]
 
@@ -3039,7 +3043,8 @@ class TimberFrameMember(FrameMember):
         self.member = TimberMember(self.cross_section, self.material, self.length,
                                    ldc, sc, mtype=mtype, varnished=varnished, Sj1=self.Sj1, Sj2=self.Sj2,
                                    nodes=self.nodes, parent=self, lateral_support_y=lateral_support_y,
-                                   lateral_support_z=lateral_support_z, edge_load=edge_load, beta=beta, k_vol=k_vol)
+                                   lateral_support_z=lateral_support_z, edge_load=edge_load, beta=beta, k_vol=k_vol,
+                                   code_edition=EurocodeGen.GEN1)
         self.members = [self.member]
         self.cross_section.timber_member = self.member
 

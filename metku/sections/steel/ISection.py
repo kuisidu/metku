@@ -11,7 +11,7 @@ Hot-rolled I- and H-section
 """
 import math
 
-from metku.eurocodes.en1993 import en1993_1_1, constants
+from metku.eurocodes.gen1.en1993 import en1993_1_1, constants
 from metku.sections.steel.steel_section import SteelSection
 from metku.sections.steel.catalogue import profile
 

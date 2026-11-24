@@ -18,7 +18,7 @@ try:
 
     from metku.framefem import FrameFEM, BeamSection
     from metku.structures.steel.steel_member import SteelMember
-    from metku.eurocodes.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, \
+    from metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, \
         RHSYJoint
 except:
     from frame2d.frame2d import Frame2D, FrameMember, PointLoad, LineLoad, \
@@ -29,11 +29,12 @@ except:
 
     from framefem import FrameFEM, BeamSection
     from structures.steel.steel_member import SteelMember
-    from eurocodes.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, RHSYJoint
+    from eurocodes.gen1.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, RHSYJoint
 
 from loadIDs import LoadIDs
 
 import numpy as np
+from metku.eurocodes.common.edition import EurocodeGen
 import matplotlib.pyplot as plt
 import math
 from matplotlib.patches import Arc
@@ -624,7 +625,7 @@ class TrussMember(FrameMember):
                     x1, y1 = j1.coordinate
                     L = np.sqrt((x0 - x1) ** 2 + (y0 - y1) ** 2)
                     steel_mem = SteelMember(self.cross_section, L,
-                                            [L_sys, L_sys])
+                                            [L_sys, L_sys], code_edition=EurocodeGen.GEN1)
                     for id in range(j0.nodes['c0'].nid, j1.nodes['c0'].nid):
                         N, V, M = self.nodal_forces[id]
                         steel_mem.add_section(ned=N, myed=M, vyed=V)

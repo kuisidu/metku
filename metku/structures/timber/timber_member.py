@@ -10,10 +10,27 @@ Timber member
 from math import log, tan, pi, sqrt, isclose, sin, cos, radians
 import numpy as np
 
-import metku.frame2d as frame2d
+from enum import StrEnum
+from typing import Protocol
+
 from metku.materials.timber_data import Timber, T
-from metku.eurocodes.en1995.en1995_1_1 import kmod, kdef, k_to_d, get_gammaM
-from metku.eurocodes.en1995.constants import k_m
+
+
+class SupportKind(StrEnum):
+    """Support types relevant for buckling length factors; raami supports map to these."""
+    FIXED = "fixed"
+    XY_HINGED = "xy_hinged"
+    X_HINGED = "x_hinged"
+    Y_HINGED = "y_hinged"
+
+
+class SupportLookup(Protocol):
+    """Parent frame member interface needed by TimberMember.Ln."""
+
+    def support_kind_at(self, coord) -> SupportKind | None:
+        """Return the support kind at the given coordinate, or None if unsupported."""
+        ...
+from metku.eurocodes.common import EurocodeGen, get_code, require_same_edition
 from metku.sections.timber.timber_section import *
 from metku.framefem.framefem import FEMNode
 from metku.framefem.elements import EBBeam, EBSemiRigidBeam, Rod
@@ -50,10 +67,13 @@ class TimberMember:
     def __init__(self, profile: (TimberSection, TaperedSection), material: Timber, length: float, ldc: str, sc: int,
                  mtype: str = 'beam', varnished: bool = False, Sj1: int = np.inf, Sj2: int = np.inf, nodes: dict = None,
                  parent=None, lateral_support_y: list = None, lateral_support_z: list = None,
-                 edge_load: str = 'compression', beta: (list, float) = None, k_vol: float=None):
+                 edge_load: str = 'compression', beta: (list, float) = None, k_vol: float=None, *,
+                 code_edition: EurocodeGen):
         """
         Initialization method for timber member
 
+        @param code_edition: required Eurocode generation (EurocodeGen) for EN 1995-1-1;
+            the profile must belong to the same generation (EditionMismatchError otherwise)
         @param profile: poikkileikkaus luokkaa TimberSection
         @param material: sauvan materiaali muodossa: C14..D70 / GL24c..GL32h
         @param length: sauvan pituus [mm]
@@ -73,6 +93,10 @@ class TimberMember:
         @param k_vol: pakotettu k_vol
         """
 
+        self.code_edition = EurocodeGen(code_edition)
+        require_same_edition(self.code_edition, profile, context="TimberMember profile")
+        self._ec5 = get_code(self.code_edition, "en1995-1-1")
+        self._k_m = get_code(self.code_edition, "en1995-constants").k_m
         self.material = material
         self.ldc = ldc
         self.sc = sc
@@ -104,13 +128,13 @@ class TimberMember:
 
         self.edge_load = edge_load
 
-        self.kmod = kmod(self.material.type, self.sc, self.ldc)
+        self.kmod = self._ec5.kmod(self.material.type, self.sc, self.ldc)
 
         self.section = profile
 
         self.R = 0
 
-        self.gammaM = get_gammaM(self.material.type)
+        self.gammaM = self._ec5.get_gammaM(self.material.type)
 
     @property
     def k_L(self):
@@ -122,7 +146,7 @@ class TimberMember:
         return k_L
 
     def get_kdef(self):
-        return kdef(self.material.type, self.sc)
+        return self._ec5.kdef(self.material.type, self.sc)
 
     @property
     def R(self) -> (int, float):
@@ -136,61 +160,61 @@ class TimberMember:
     def fmd(self) -> float:
         if self.material.type == 'lvl':
             if self.material.direction == 'flat':
-                return self.section.k_h * k_to_d(self.material.fm0flatk, self.kmod, self.gammaM)
-        return self.section.k_h * k_to_d(self.material.fmk, self.kmod, self.gammaM)
+                return self.section.k_h * self._ec5.k_to_d(self.material.fm0flatk, self.kmod, self.gammaM)
+        return self.section.k_h * self._ec5.k_to_d(self.material.fmk, self.kmod, self.gammaM)
 
     # ilman k_h kerrointa
     @property
     def unmodified_fmd(self) -> float:
-        return k_to_d(self.material.fmk, self.kmod, self.gammaM)
+        return self._ec5.k_to_d(self.material.fmk, self.kmod, self.gammaM)
 
     @property
     def ft0d(self) -> float:
         if self.material.type == 'solid_timber' or self.material.type == 'glt':
-            return self.section.k_h * k_to_d(self.material.ft0k, self.kmod, self.gammaM)
+            return self.section.k_h * self._ec5.k_to_d(self.material.ft0k, self.kmod, self.gammaM)
         elif self.material.type == 'lvl':
-            return self.k_L * k_to_d(self.material.ft0k, self.kmod, self.gammaM)
+            return self.k_L * self._ec5.k_to_d(self.material.ft0k, self.kmod, self.gammaM)
 
     # ilman k_h kerrointa
     @property
     def unmodified_ft0d(self) -> float:
-        return k_to_d(self.material.ft0k, self.kmod, self.gammaM)
+        return self._ec5.k_to_d(self.material.ft0k, self.kmod, self.gammaM)
 
     @property
     def ft90d(self) -> float:
         if self.material.type == 'lvl':
             if self.material.direction == 'edge':
-                return k_to_d(self.material.ft90edgek, self.kmod, self.gammaM)
+                return self._ec5.k_to_d(self.material.ft90edgek, self.kmod, self.gammaM)
             raise Exception('lvl does not have ft90d, try ft90edged')
-        return k_to_d(self.material.ft90k, self.kmod, self.gammaM)
+        return self._ec5.k_to_d(self.material.ft90k, self.kmod, self.gammaM)
 
     @property
     def fc0d(self) -> float:
-        return k_to_d(self.material.fc0k, self.kmod, self.gammaM)
+        return self._ec5.k_to_d(self.material.fc0k, self.kmod, self.gammaM)
 
     @property
     def fc90d(self) -> float:
         if self.material.type == 'lvl':
             if self.material.direction == 'flat':
-                return k_to_d(self.material.fc90flatk, self.kmod, self.gammaM)
-            return k_to_d(self.material.fc90edgek, self.kmod, self.gammaM)
-        return k_to_d(self.material.fc90k, self.kmod, self.gammaM)
+                return self._ec5.k_to_d(self.material.fc90flatk, self.kmod, self.gammaM)
+            return self._ec5.k_to_d(self.material.fc90edgek, self.kmod, self.gammaM)
+        return self._ec5.k_to_d(self.material.fc90k, self.kmod, self.gammaM)
 
     @property
     def fvd(self) -> float:
-        return k_to_d(self.material.fvk, self.kmod, self.gammaM)
+        return self._ec5.k_to_d(self.material.fvk, self.kmod, self.gammaM)
 
     @property
     def ft90edged(self) -> float:
         if self.material.type == 'glt' or self.material.type == 'solid_timber':
             raise Exception(f'{self.material.type} does not have ft90edged, try ft90d')
-        return k_to_d(self.material.ft90edgek, self.kmod, self.gammaM)
+        return self._ec5.k_to_d(self.material.ft90edgek, self.kmod, self.gammaM)
 
     @property
     def fr0d(self) -> float:
         if self.material.type == 'glt' or self.material.type == 'solid_timber':
             raise Exception(f'{self.material.type} does not have fr0d')
-        return k_to_d(self.material.fr0k, self.kmod, self.gammaM)
+        return self._ec5.k_to_d(self.material.fr0k, self.kmod, self.gammaM)
 
     @property
     def MEdY(self) -> float:
@@ -762,14 +786,8 @@ class TimberMember:
         beta = [[], []]
 
         def form_beta(lc: list, index: int, beam=False):
-            startsupp = None
-            endsupp = None
-            for supp in self.parent.frame2d.supports.values():
-                if list(self.parent.n1.coord) == supp.coordinate:
-                    startsupp = supp
-                elif list(self.parent.n2.coord) == supp.coordinate:
-                    endsupp = supp
-
+            startsupp = self.parent.support_kind_at(self.parent.n1.coord)
+            endsupp = self.parent.support_kind_at(self.parent.n2.coord)
             if len(lc) == 1:
                 if beam:
                     if self.Sj1 < 1e3 and self.Sj2 < 1e3:
@@ -782,26 +800,26 @@ class TimberMember:
                         beta[index] = 0.85
 
                 elif startsupp is not None and endsupp is not None:
-                    if isinstance(startsupp, frame2d.FixedSupport) and isinstance(endsupp, frame2d.FixedSupport):
+                    if startsupp is SupportKind.FIXED and endsupp is SupportKind.FIXED:
                         beta[index] = 0.7
-                    elif isinstance(startsupp, frame2d.XYHingedSupport) and isinstance(endsupp, frame2d.XYHingedSupport):
+                    elif startsupp is SupportKind.XY_HINGED and endsupp is SupportKind.XY_HINGED:
                         beta[index] = 1
-                    elif (isinstance(startsupp, frame2d.FixedSupport) or isinstance(endsupp, frame2d.FixedSupport) and
-                          isinstance(startsupp, frame2d.XYHingedSupport) or isinstance(endsupp, frame2d.XYHingedSupport)):
+                    elif (startsupp is SupportKind.FIXED or endsupp is SupportKind.FIXED and
+                          startsupp is SupportKind.XY_HINGED or endsupp is SupportKind.XY_HINGED):
                         beta[index] = 0.85
-                    elif isinstance(startsupp, frame2d.YHingedSupport) or isinstance(endsupp, frame2d.YHingedSupport):
-                        if isinstance(startsupp, frame2d.FixedSupport) or isinstance(endsupp, frame2d.FixedSupport):
+                    elif startsupp is SupportKind.Y_HINGED or endsupp is SupportKind.Y_HINGED:
+                        if startsupp is SupportKind.FIXED or endsupp is SupportKind.FIXED:
                             beta[index] = 2.2
-                        elif isinstance(startsupp, frame2d.XYHingedSupport) or isinstance(endsupp, frame2d.XYHingedSupport):
+                        elif startsupp is SupportKind.XY_HINGED or endsupp is SupportKind.XY_HINGED:
                             beta[index] = 2
-                    elif isinstance(startsupp, frame2d.XHingedSupport) or isinstance(endsupp, frame2d.XHingedSupport):
-                        if isinstance(startsupp, frame2d.FixedSupport) or isinstance(endsupp, frame2d.FixedSupport):
+                    elif startsupp is SupportKind.X_HINGED or endsupp is SupportKind.X_HINGED:
+                        if startsupp is SupportKind.FIXED or endsupp is SupportKind.FIXED:
                             beta[index] = 0.85
-                        elif isinstance(startsupp, frame2d.XYHingedSupport) or isinstance(endsupp, frame2d.XYHingedSupport):
+                        elif startsupp is SupportKind.XY_HINGED or endsupp is SupportKind.XY_HINGED:
                             beta[index] = 1
-                elif isinstance(startsupp, frame2d.FixedSupport) or isinstance(endsupp, frame2d.FixedSupport):
+                elif startsupp is SupportKind.FIXED or endsupp is SupportKind.FIXED:
                     beta[index] = 2.2
-                elif isinstance(startsupp, frame2d.XYHingedSupport) or isinstance(endsupp, frame2d.XYHingedSupport):
+                elif startsupp is SupportKind.XY_HINGED or endsupp is SupportKind.XY_HINGED:
                     beta[index] = 2
 
             else:
@@ -813,9 +831,9 @@ class TimberMember:
                     # sauvan alkupäästä ensimmäinen segmentti beta=0.8, sitä seuraavat segmentit beta=1, jne.
                     # beta arvot annetaan tukien vapausasteiden ja sauvan päiden kiertymisjäykkyyksien mukaan y- ja z-suunnissa
                     elif i == 0:
-                        if isinstance(startsupp, frame2d.FixedSupport) or self.Sj1 >= 1e15:
+                        if startsupp is SupportKind.FIXED or self.Sj1 >= 1e15:
                             beta[index].append(0.8)
-                        elif isinstance(startsupp, frame2d.XYHingedSupport) or self.Sj1 <= 1e3:
+                        elif startsupp is SupportKind.XY_HINGED or self.Sj1 <= 1e3:
                             beta[index].append(1)
                         elif 1e3 < self.Sj1 < 1e15:
                             beta[index].append(0.85)
@@ -823,9 +841,9 @@ class TimberMember:
                             beta[index].append(1)
                     elif i == len(lc) - 1:
                         # sauvan alkupäästä viimeisessä segmentissä beta=0.8, sitä seuraavat segmentit beta=1, jne.
-                        if isinstance(endsupp, frame2d.FixedSupport) or self.Sj2 >= 1e15:
+                        if endsupp is SupportKind.FIXED or self.Sj2 >= 1e15:
                             beta[index].append(0.8)
-                        elif isinstance(endsupp, frame2d.XYHingedSupport) or self.Sj2 <= 1e3:
+                        elif endsupp is SupportKind.XY_HINGED or self.Sj2 <= 1e3:
                             beta[index].append(1)
                         elif 1e3 < self.Sj2 < 1e15:
                             beta[index].append(0.85)
@@ -1108,8 +1126,8 @@ class TimberMember:
 
     def check_bending_moment(self, n: int) -> float:
         # Bending moment utilization ratio:                         SFS-EN 1995-1-1 § 6.1.6
-        UM1 = abs(self.sigma_md(n)[0] / self.fmd + k_m * self.sigma_md(n)[1] / self.fmd)
-        UM2 = abs(self.sigma_md(n)[1] / self.fmd + k_m * self.sigma_md(n)[0] / self.fmd)
+        UM1 = abs(self.sigma_md(n)[0] / self.fmd + self._k_m * self.sigma_md(n)[1] / self.fmd)
+        UM2 = abs(self.sigma_md(n)[1] / self.fmd + self._k_m * self.sigma_md(n)[0] / self.fmd)
         r = max(UM1, UM2)
         return r
 
@@ -1122,16 +1140,16 @@ class TimberMember:
     def check_bending_tension(self, n: int) -> float:
         #                                                           SFS-EN 1995-1-1 § 6.2.3
         # TODO z-suuntainen taivutusjännitys tarkistettava merkkien osalta (deplanaatiota ei ole otettu huomioon)
-        UM1 = self.sigma_t0d(n) / self.ft0d + abs(self.sigma_md(n)[0]) / self.fmd + k_m * self.sigma_md(n)[1] / self.fmd
-        UM2 = self.sigma_t0d(n) / self.ft0d + k_m * abs(self.sigma_md(n)[0]) / self.fmd + self.sigma_md(n)[1] / self.fmd
+        UM1 = self.sigma_t0d(n) / self.ft0d + abs(self.sigma_md(n)[0]) / self.fmd + self._k_m * self.sigma_md(n)[1] / self.fmd
+        UM2 = self.sigma_t0d(n) / self.ft0d + self._k_m * abs(self.sigma_md(n)[0]) / self.fmd + self.sigma_md(n)[1] / self.fmd
         r = max(UM1, UM2)
         return r
 
     def check_bending_compression(self, n: int) -> float:
         #                                                           SFS-EN 1995-1-1 § 6.2.4
         # TODO katso ylemää
-        UM1 = (self.sigma_c0d(n) / self.fc0d) ** 2 + abs(self.sigma_md(n)[0]) / self.fmd + k_m * self.sigma_md(n)[1] / self.fmd
-        UM2 = (self.sigma_c0d(n) / self.fc0d) ** 2 + k_m * abs(self.sigma_md(n)[0]) / self.fmd + self.sigma_md(n)[1] / self.fmd
+        UM1 = (self.sigma_c0d(n) / self.fc0d) ** 2 + abs(self.sigma_md(n)[0]) / self.fmd + self._k_m * self.sigma_md(n)[1] / self.fmd
+        UM2 = (self.sigma_c0d(n) / self.fc0d) ** 2 + self._k_m * abs(self.sigma_md(n)[0]) / self.fmd + self.sigma_md(n)[1] / self.fmd
         r = max(UM1, UM2)
         return r
 
@@ -1174,8 +1192,8 @@ class TimberMember:
         mz0 = np.array(sigma_mzd_list[0])
         mz1 = np.array(sigma_mzd_list[1])
 
-        UB = [(abs(sc0) / (self.k_c()[0] * self.fc0d) + abs(my0) / self.fmd + k_m * mz0 / self.fmd),
-              (abs(sc1) / (self.k_c()[1] * self.fc0d) + k_m * abs(my1) / self.fmd + mz1 / self.fmd)]
+        UB = [(abs(sc0) / (self.k_c()[0] * self.fc0d) + abs(my0) / self.fmd + self._k_m * mz0 / self.fmd),
+              (abs(sc1) / (self.k_c()[1] * self.fc0d) + self._k_m * abs(my1) / self.fmd + mz1 / self.fmd)]
         UB_fixed = [UB[0] * (sc0 < 0), UB[1] * (sc1 < 0)]
 
         return [max(UB_fixed[0]), max(UB_fixed[1])]

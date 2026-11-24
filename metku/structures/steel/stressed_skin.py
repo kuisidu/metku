@@ -12,8 +12,8 @@ Stressed skin design
 
 import numpy as np
 
-from metku.eurocodes.en1993.en1993_1_3.trapezoidal import TrapezoidalSheet
-from metku.eurocodes.en1993.en1993_1_3 import en1993_1_3
+from metku.eurocodes.gen1.en1993.en1993_1_3.trapezoidal import TrapezoidalSheet
+from metku.eurocodes.gen1.en1993.en1993_1_3 import en1993_1_3
 
 from metku.sections.steel.RHS import RHS, SHS
 from metku.structures.steel.steel_member import SteelMember

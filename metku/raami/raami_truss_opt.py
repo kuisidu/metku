@@ -13,7 +13,7 @@ Optimization tools for Trusses using Raami framework
 import numpy as np
 
 
-from metku.eurocodes.en1993.en1993_1_8.rhs_joints import RHSKGapJoint
+from metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints import RHSKGapJoint
 from metku.raami.raami_plane_truss import TubularKGapJoint
 from metku.optimization.structopt import OptimizationProblem
 from metku.optimization.variables import Variable

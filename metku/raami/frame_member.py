@@ -11,6 +11,7 @@ Class for Frame Members, to be used with Raami
 """
 
 import numpy as np
+from metku.eurocodes.common.edition import EurocodeGen
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import matplotlib.lines as mlines
@@ -1141,7 +1142,8 @@ class SteelFrameMember(FrameMember):
         
         super().__init__(nodes,section,mem_type,mem_id,nel,hinges,lcr,sway)
                 
-        self.member = SteelMember(self.cross_section, self.length(), Lcr=lcr, mtype=self.mtype)
+        self.member = SteelMember(self.cross_section, self.length(), Lcr=lcr, mtype=self.mtype,
+                                  code_edition=EurocodeGen.GEN1)
     
         self.create_sections()
     

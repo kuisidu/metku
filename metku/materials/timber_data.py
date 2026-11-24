@@ -9,10 +9,7 @@ Author: Viktor Haimi
 """
 
 from enum import Enum
-try:
-    from framefem.framefem import Material
-except:
-    from metku.framefem.framefem import Material
+from metku.materials.base import Material
 
 
 class T(Enum):

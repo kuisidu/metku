@@ -11,7 +11,12 @@ Created on Wed Aug  7 09:23:08 2019
 """
 
 from math import sqrt
-import metku.eurocodes.en1993.en1993_1_2 as en1993_1_2
+
+
+def _en1993_1_2():  # -> module
+    # Imported lazily: en1993_1_2 depends on this module (avoids circular import)
+    import metku.eurocodes.gen1.en1993.en1993_1_2 as en1993_1_2
+    return en1993_1_2
 
 steels = {"S235": {"fy": 235.0, "fu": 360.0, "E": 210000.0, "v": 0.3, "rho": 7850e-9},
        "S275": {"fy": 275.0, "fu": 430.0, "E": 210000.0, "v": 0.3, "rho": 7850e-9},
@@ -67,32 +72,32 @@ class Steel:
         """ Modification of Young's modulus according to
             EN 1993-1-2
         """
-        return en1993_1_2.EaT(t,self.E)
+        return _en1993_1_2().EaT(t,self.E)
     
     def fy_temp(self,t):
         """ Modification of yield strength according to
             EN 1993-1-2
         """
-        return en1993_1_2.fyT(t,self.fy)
+        return _en1993_1_2().fyT(t,self.fy)
     
     def fp_temp(self,t):
         """ Modification of proportional limit according to
             EN 1993-1-2
         """
-        return en1993_1_2.fpT(t,self.fy)
+        return _en1993_1_2().fpT(t,self.fy)
     
     def fu_temp(self,t):
         """ Modification of ultimate strength according to
             EN 1993-1-2
         """
-        return en1993_1_2.fuT(t,self.fy_temp(t))
+        return _en1993_1_2().fuT(t,self.fy_temp(t))
         
     
     def stress_temp(self,strain,t,hardening=False):
         """ Calculate stress in steel for given strain at temperature
             't', possiblity with hardenin effect included.
         """
-        return en1993_1_2.stress(strain,t,self.E,self.fy,hardening)
+        return _en1993_1_2().stress(strain,t,self.E,self.fy,hardening)
     
 class StainlessSteel:
     

@@ -10,15 +10,16 @@ Created on Tue Mar  3 21:22:03 2020
 
 import math
 import numpy as np
+from metku.eurocodes.common import EurocodeGen
 from metku.structures.steel.steel_member import SteelMember
 
 class CFSteelMember(SteelMember):
     """ Class for cold-formed steel members """
     
     def __init__(self, profile, length, Lcr=[1.0, 1.0], mtype="beam",
-                 LT_buckling=False):
+                 LT_buckling=False, *, code_edition: EurocodeGen):
         
-        super().__init__(profile,length,Lcr,mtype,LT_buckling)
+        super().__init__(profile,length,Lcr,mtype,LT_buckling,code_edition=code_edition)
     
     def slenderness(self, verb=False):
         """ Non-dimensional slenderness according to EN 1993-1-1 """
@@ -83,12 +84,12 @@ class CFSteelMember(SteelMember):
     
 if __name__ == '__main__':
     
-    from eurocodes.en1993.en1993_1_3 import cf_profs
-    from eurocodes.en1993.en1993_1_3.en1993_1_3 import sheeting_shear_stiffness
+    from eurocodes.gen1.en1993.en1993_1_3 import cf_profs
+    from eurocodes.gen1.en1993.en1993_1_3.en1993_1_3 import sheeting_shear_stiffness
     
     c = cf_profs.CSection(t_nom=2.0,h=120,a=60,b=60,ca=20,cb=20,r=2.0)
     z = cf_profs.ruukki_z(300,2.5)
-    m = CFSteelMember(z,length=5000)
+    m = CFSteelMember(z,length=5000,code_edition=EurocodeGen.GEN1)
     
     #print(m.kh())
     

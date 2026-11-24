@@ -12,7 +12,7 @@
 
 from dataclasses import dataclass
 
-import metku.eurocodes.en1993.en1993_1_1 as EC3_1
+import metku.eurocodes.gen1.en1993.en1993_1_1 as EC3_1
 from metku.design.cross_section import CrossSection
 
 

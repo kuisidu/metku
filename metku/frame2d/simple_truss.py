@@ -18,7 +18,7 @@ from metku.sections.steel import HEA
 
 from metku.framefem import FrameFEM, BeamSection
 from metku.structures.steel.steel_member import SteelMember
-from metku.eurocodes.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, \
+from metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, \
     RHSYJoint
 
     

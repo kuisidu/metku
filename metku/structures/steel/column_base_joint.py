@@ -18,16 +18,16 @@ import matplotlib.lines as lines
 
 
     
-from metku.eurocodes.en1993 import constants
-from metku.eurocodes.en1993 import en1993_1_1
+from metku.eurocodes.gen1.en1993 import constants
+from metku.eurocodes.gen1.en1993 import en1993_1_1
 from metku.materials import steel_data
-import metku.eurocodes.en1992.en1992_1_1 as en1992
-import metku.eurocodes.en1992.constants as en1992_const
+import metku.eurocodes.gen1.en1992.en1992_1_1 as en1992
+import metku.eurocodes.gen1.en1992.constants as en1992_const
 from metku.sections.steel.ISection import HEA
 from metku.structures.steel.plates import RectPlate
 from metku.materials.steel_data import Steel
-from metku.eurocodes.en1993.en1993_1_8.en1993_1_8 import TENSION_ROW, COMPRESSION_ROW, SHEAR_ROW, COMBI_ROW
-from metku.eurocodes.en1993.en1993_1_8.en1993_1_8 import TStubEndPlate, BoltRow
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import TENSION_ROW, COMPRESSION_ROW, SHEAR_ROW, COMBI_ROW
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import TStubEndPlate, BoltRow
 
 ROW_OUTSIDE_COLUMN_FLANGE = "Row outside column flange"
 ROW_INSIDE_COLUMN_FLANGE = "Row inside column flange"

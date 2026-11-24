@@ -12,8 +12,9 @@ from abc import ABC, abstractmethod
 import numpy as np
 from scipy import integrate
 
-from metku.eurocodes.en1995 import en1995_1_1, en1995_1_2
-from metku.eurocodes.en1995.fire_protection import *
+from metku.eurocodes.common.edition import EurocodeGen
+from metku.eurocodes.gen1.en1995 import en1995_1_1, en1995_1_2
+from metku.eurocodes.gen1.en1995.fire_protection import *
 from metku.materials.timber_data import Timber, T
 
 import matplotlib.pyplot as plt
@@ -29,6 +30,10 @@ else:
 
 
 class TimberSection:
+    """Timber cross-section (first generation Eurocodes, EN 1995-1-1/-1-2 gen1 modules)."""
+
+    code_edition = EurocodeGen.GEN1
+
     def __init__(self, B: (int, float), H: (int, float), material: T=T.GL30c,
                  fire_protection_right: FireProtection = None, fire_protection_left: FireProtection = None,
                  fire_protection_top: FireProtection = None, fire_protection_bottom: FireProtection = None,

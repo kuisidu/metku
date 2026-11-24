@@ -28,8 +28,8 @@ from metku.framefem.elements.ebbeam import EBBeam, EBBeam3D
 from metku.framefem.elements.rod import Rod
 from metku.sections.steel.RHS import RHS, SHS
 from metku.sections.steel.ISection import IPE
-from metku.eurocodes.en1993.en1993_1_8.rhs_joints import Line, RHSKGapJoint, RHSYJoint, RHSKTGapJoint
-from metku.eurocodes.en1993.en1993_1_8.en1993_1_8 import full_strength_weld_tube
+from metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints import Line, RHSKGapJoint, RHSYJoint, RHSKTGapJoint
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import full_strength_weld_tube
 
 from metku.cost.workshop import Workshop
 

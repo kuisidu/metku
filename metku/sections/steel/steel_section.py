@@ -22,8 +22,9 @@ from abc import abstractclassmethod, ABCMeta
 
 import numpy as np
 
-from metku.eurocodes.en1993 import constants
-from metku.eurocodes.en1993 import en1993_1_1
+from metku.eurocodes.common.edition import EurocodeGen
+from metku.eurocodes.gen1.en1993 import constants
+from metku.eurocodes.gen1.en1993 import en1993_1_1
 from metku.materials.steel_data import Steel
 
 
@@ -35,7 +36,8 @@ INFEASIBLE = 999
 
 
 class SteelSection(metaclass=ABCMeta):
-    """ Base class for cross-sections
+    code_edition = EurocodeGen.GEN1
+    """ Base class for cross-sections (first generation Eurocodes, EN 1993-1-1:2005+AC:2006)
     
     Specific cross sections are subclasses of this class
     

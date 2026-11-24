@@ -5,9 +5,10 @@ Created on Fri Oct 26 10:11:35 2018
 @author: huuskoj
 """
 import numpy as np
+from metku.eurocodes.common.edition import EurocodeGen
 from matplotlib.patches import Arc
 
-from metku.eurocodes.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, RHSYJoint
+from metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, RHSYJoint
 from metku.frame2d.frame2d import Frame2D, FrameMember, LoadIDs
 from metku.framefem import FrameFEM, BeamSection
 from metku.structures.steel.steel_member import SteelMember
@@ -650,7 +651,7 @@ class TrussMember(FrameMember):
                 x1, y1 = j1.coordinate
                 L = np.sqrt((x0 - x1) ** 2 + (y0 - y1) ** 2)
                 steel_mem = SteelMember(self.cross_section, L,
-                                        [L_sys, L_sys])
+                                        [L_sys, L_sys], code_edition=EurocodeGen.GEN1)
 
                 self.members.append(steel_mem)
             if load_id is not None:

@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from metku.eurocodes.en1993 import constants, en1993_1_1
+from metku.eurocodes.common import EurocodeGen, get_code, require_same_edition
 
 
 class SteelMember:
@@ -26,10 +26,14 @@ class SteelMember:
     """
 
     def __init__(self, profile, length, Lcr=[1.0, 1.0], mtype="beam",
-                 LT_buckling=False, symmetry='dual'):
+                 LT_buckling=False, symmetry='dual', *,
+                 code_edition: EurocodeGen):
         """ Constructor
             
             profile -- member profile (of cross_section class)
+            code_edition -- required Eurocode generation (EurocodeGen) used
+                    for EN 1993-1-1 checks. The profile must belong to the
+                    same generation, otherwise EditionMismatchError is raised.
             length -- member length
             lcr -- array with length 2 including the buckling
                     length factors
@@ -49,6 +53,11 @@ class SteelMember:
             loc -- locations of sections along the members in
                     local coordinates (0 <= loc[i] <= 1)
         """
+
+        self.code_edition = EurocodeGen(code_edition)
+        require_same_edition(self.code_edition, profile, context="SteelMember profile")
+        self._ec3 = get_code(self.code_edition, "en1993-1-1")
+        self._ec3_constants = get_code(self.code_edition, "en1993-constants")
 
         self.profile = profile
         self.length = length
@@ -213,7 +222,7 @@ class SteelMember:
             except:
                 Mspan = None
 
-            self.__Cmy = en1993_1_1.equivalent_moment_factor(Mend, Mspan, load)
+            self.__Cmy = self._ec3.equivalent_moment_factor(Mend, Mspan, load)
 
         return self.__Cmy
 
@@ -418,8 +427,8 @@ class SteelMember:
         Iw = self.profile.Iw
         It = self.profile.It
 
-        E = constants.E
-        G = constants.G
+        E = self._ec3_constants.E
+        G = self._ec3_constants.G
         L = self.length
         C1, C2, C3 = C
 
@@ -699,12 +708,12 @@ class SteelMember:
         # Determine equivalent moment factor
         Cmy = self.Cmy(sway, load)
 
-        kyy = en1993_1_1.kyy(UNy, slend[0], Cmy,
+        kyy = self._ec3.kyy(UNy, slend[0], Cmy,
                              section_class=cross_section_class)
 
         if self.LTB:
             # Member is susceptible to lateral-torsional buckling
-            kzy = en1993_1_1.kzy(kyy, UNz, slend[1], CmLT=self.CmLT,
+            kzy = self._ec3.kzy(kyy, UNz, slend[1], CmLT=self.CmLT,
                                  section_class=cross_section_class)
         else:
             MzEd = self.MEdZ
@@ -808,7 +817,7 @@ if __name__ == "__main__":
     #R = RHS(200,200,8)
     p = RHS(160,160,8)
     #m = SteelMember(p,3000)
-    mr = SteelMember(p,3680,Lcr=[0.9,1.0])
+    mr = SteelMember(p,3680,Lcr=[0.9,1.0],code_edition=EurocodeGen.GEN1)
     mr.add_section(loc=0.0,ned=-725.57e3,myed=-22.12e6)
     mr.add_section(loc=0.5,ned=-725.57e3,myed=17.07e6)
     mr.add_section(loc=1.0,ned=-725.57e3,myed=-24.95e6)

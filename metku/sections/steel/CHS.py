@@ -13,7 +13,7 @@ Circular hollow sections
 import math
 
 
-from metku.eurocodes.en1993 import en1993_1_1
+from metku.eurocodes.gen1.en1993 import en1993_1_1
 from metku.sections.steel.steel_section import SteelSection
 
 import warnings

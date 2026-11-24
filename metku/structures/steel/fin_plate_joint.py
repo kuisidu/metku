@@ -13,11 +13,11 @@ import os
 
 from metku.sections.steel.ISection import HEA, HEB, IPE
 from metku.structures.steel.plates import RectPlate, RectPlateWithHoles
-from metku.eurocodes.en1993.constants import gammaM0, gammaM1, gammaM2
-from metku.eurocodes.en1993.en1993_1_1 import buckling_reduction_factor, buckling_curve
-from metku.eurocodes.en1993.en1993_1_8.en1993_1_8 import Bolt, BoltRow, BoltRowGroup, stiffness_ratio, full_strength_weld_throat
-from metku.eurocodes.en1993.en1993_1_8.en1993_1_8 import nut_size, washer_size
-import metku.eurocodes.en1993.en1993_1_8.component_method as cm
+from metku.eurocodes.gen1.en1993.constants import gammaM0, gammaM1, gammaM2
+from metku.eurocodes.gen1.en1993.en1993_1_1 import buckling_reduction_factor, buckling_curve
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import Bolt, BoltRow, BoltRowGroup, stiffness_ratio, full_strength_weld_throat
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import nut_size, washer_size
+import metku.eurocodes.gen1.en1993.en1993_1_8.component_method as cm
 
 from metku.cost.workshop import Workshop
 from metku.cost.cost_data import BASIC_STEEL_PRICE, steel_grade_add_on, thickness_add_on

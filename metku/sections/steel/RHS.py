@@ -18,7 +18,7 @@ import matplotlib.patches as patches
 import matplotlib.lines as mlines
 
 
-from metku.eurocodes.en1993 import en1993_1_1
+from metku.eurocodes.gen1.en1993 import en1993_1_1
 from metku.sections.steel.steel_section import SteelSection
 
 
