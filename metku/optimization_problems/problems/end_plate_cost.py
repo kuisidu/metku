@@ -688,7 +688,7 @@ class EndPlateJointOpt(OptimizationProblem):
 if __name__ == "__main__":
     from metku.optimization.solvers import *
     from metku.optimization.solvers.bnb import BnB
-    from metku.optimization.result_exporter import *
+    from metku.optimization_problems.results.result_exporter import *
 
     problem = WIColumn(prob_type='discrete',
                        Lpi=8000,                       

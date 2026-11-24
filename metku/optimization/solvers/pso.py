@@ -421,10 +421,9 @@ class Particle:
 
 
 if __name__ == '__main__':
-    from metku.optimization.benchmarks import TenBarTruss
+    from metku.optimization.benchmarks import quadratic_problem
 
     solver = PSO()
-    problem = TenBarTruss('continuous')
+    problem = quadratic_problem()
     fopt, xopt = solver.solve(problem, maxiter=10, verb=False)
     print(fopt, xopt)
-    problem(xopt)

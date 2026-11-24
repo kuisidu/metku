@@ -5,8 +5,9 @@
 import numpy as np
 
 
-from metku.optimization.solvers import OptSolver
-from metku.optimization.structopt import DiscreteVariable, Variable
+from metku.optimization.solvers.optsolver import OptSolver
+from metku.optimization.variables import Variable
+from metku.optimization.optimzation_enums import ProblemType
 
 """
 phase 1:
@@ -25,7 +26,7 @@ class TwoPhase:
 
 
     def __init__(self, solver1, solver2, limits=(1, 3),
-                 var_type1="continuous", var_type2="discrete",
+                 var_type1=ProblemType.CONTINUOUS, var_type2=ProblemType.DISCRETE,
                  maxiter1=None, maxiter2=None):
         super().__init__()
 
@@ -36,8 +37,8 @@ class TwoPhase:
         self.solver1 = solver1
         self.solver2 = solver2
         self.limits = np.asarray(limits)
-        self.var_type1 = var_type1
-        self.var_type2 = var_type2
+        self.var_type1 = ProblemType(str(var_type1).lower())
+        self.var_type2 = ProblemType(str(var_type2).lower())
         self.maxiter1 = maxiter1
         self.maxiter2 = maxiter2
 
@@ -92,19 +93,10 @@ class TwoPhase:
 
 
 if __name__ == '__main__':
-    from metku.optimization.solvers import *
-    from metku.optimization.benchmarks import *
-    from metku.optimization.problems import WIColumn
-    import deap
+    from metku.optimization.benchmarks import quadratic_problem
+    from metku.optimization.solvers.slp import SLP
 
-    #solver1 = SLP(move_limits=[0.9, 1.5])
-    solver1 = MISLP(move_limits=[0.85, 1.5])
-    solver2 = GA(pop_size=100, mutate=deap.tools.mutShuffleIndexes,
-                 mutation_kwargs={'indpb':0.15})
-
-    #solver = TwoPhase(solver1, solver2, limits=[3, 3], var_type2='index', maxiter1=40, maxiter2=50)
-    problem = WIColumn(prob_type='discrete')
-    x0 = [var.ub for var in problem.vars]
-    problem(x0)
-    #fopt, xopt = solver1.solve(problem, x0=x0, maxiter=50, verb=True)
-    #problem(xopt)
+    problem = quadratic_problem()
+    solver = SLP(move_limits=[0.5, 0.5])
+    solver.solve(problem, x0=[2.0, 2.0], maxiter=30)
+    print(solver.best_f, solver.best_x)

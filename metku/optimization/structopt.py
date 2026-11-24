@@ -38,7 +38,7 @@ from metku.optimization.variables import BinaryVariable, IndexVariable
 from metku.optimization.variables import Variable, DiscreteVariable, IntegerVariable
 
 
-# from metku.eurocodes.en1991.loadIDs import LoadIDs
+# from metku.eurocodes.gen1.en1991.loadIDs import LoadIDs
 
 class OptimizationProblem:
     """ Class for defining and operating with optimization problems """

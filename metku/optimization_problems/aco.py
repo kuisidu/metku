@@ -241,7 +241,7 @@ class Ant:
         return self.fval + self.penalty
 
 if __name__ == "__main__":
-    from metku.optimization.benchmarks import simple_ten_bar_truss
+    from metku.optimization_problems.benchmarks import simple_ten_bar_truss
 
     problem = simple_ten_bar_truss.SimpleTenBarTruss('discrete')
 

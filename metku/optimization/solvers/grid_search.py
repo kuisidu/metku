@@ -2,18 +2,23 @@
 # Copyright 2022 Kristo Mela
 # This source code is licensed under the MIT license. See LICENSE in the repository root directory.
 # Author(s): Kristo Mela
-import threading
 from itertools import product
-
-from metku.optimization.result_exporter import ResultExporter
 
 
 class GridSearch:
+    """Runs ``solver`` for every combination of ``solver_params`` on a problem
+    built by the callable ``problem``. Results are stored in ``self.results``;
+    pass ``on_result(problem, solver)`` to export them (e.g. to CSV)."""
 
-    def __init__(self, problem, solver, solver_params, problem_params=None):
+    def __init__(self, problem, solver, solver_params, problem_params=None,
+                 problem_kwargs=None, on_result=None):
 
         self.problem = problem
         self.solver = solver
+        self.problem_kwargs = problem_kwargs or {}
+        self.on_result = on_result
+        self.results = []
+        self.solve_kwargs = {}
 
         self.solver_grid = []
         for p in [solver_params]:
@@ -37,51 +42,30 @@ class GridSearch:
         :param params:
         :return:
         """
-        problem = self.problem('discrete')
+        problem = self.problem(**self.problem_kwargs)
         solver = self.solver(**params)
 
         solver.solve(problem, **self.solve_kwargs)
-        best_x = solver.best_x
-        solver.__init__(**params)
-        solver.best_x = best_x
-        exporter = ResultExporter(problem, solver)
-        exporter.to_csv()
+        self.results.append({"params": params, "best_f": solver.best_f,
+                             "best_x": solver.best_x})
+        if self.on_result is not None:
+            self.on_result(problem, solver)
 
     def run(self, **kwargs):
         """
         Runs grid search
-        :return:
+        :return: list of result dicts
         """
         self.solve_kwargs = kwargs
-        solver_options = {
-            'move_limits': [[0.75, 1.5], [0.5, 2]],
-            'gamma': [1e-2, 1e-3, 1e-4]
-        }
-
-        threads = []
-        for i in range(len(self.solver_grid)):
-            options = self.solver_grid[i]
-            # x = threading.Thread(target=self.solve,
-            #                      kwargs=options)
-            # threads.append(x)
-            # x.start()
-            # print("Starting thread: ", i)
+        for options in self.solver_grid:
             self.solve(**options)
+        return self.results
 
 
 if __name__ == '__main__':
-    from metku.optimization.benchmarks import *
-    from metku.optimization.solvers import *
+    from metku.optimization.benchmarks import quadratic_problem
+    from metku.optimization.solvers.slp import SLP
 
-    solver_options = {
-        'step_length': [1, 2, 3],
-        'stochastic': [True, False]
-    }
-
-    # MUISTA TARKISTAA TEHTÄVÄN TYYPPI SOLVE -METODISSA
-    problem = TenBarTruss
-    solver = VNS
-    gs = GridSearch(problem, solver, solver_options)
-    x0 = [var.ub for var in problem().vars]
-    # MUISTA LAITTAA log=True JOTTA TULOKSET TALLENTUVAT!!
-    gs.run(maxiter=5, x0=x0, log=True)
+    gs = GridSearch(quadratic_problem, SLP, {'gamma': [1e-2, 1e-3]})
+    for r in gs.run(maxiter=20, x0=[2.0, 2.0]):
+        print(r)

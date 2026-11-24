@@ -7,14 +7,18 @@ import time
 import matplotlib.pyplot as plt
 from ortools.linear_solver import pywraplp
 
-from metku.optimization.solvers import *
-from metku.optimization.structopt import DiscreteVariable, IndexVariable, IntegerVariable
+from metku.optimization.solvers.optsolver import OptSolver
+from metku.optimization.solvers.ga import GA
+from metku.optimization.solvers.slp import SLP
+from metku.optimization.solvers.mislp import MISLP
+from metku.optimization.optimzation_enums import SolverName
+from metku.optimization.variables import DiscreteVariable, IndexVariable, IntegerVariable
 
 
 class VNS(OptSolver):
     
     def __init__(self, step_length=1, stochastic=False, pop_size=5, maxiter=3, first_improvement=True,
-                 solver='GA', solver_params=None, max_expansion=10):
+                 solver=SolverName.GA, solver_params=None, max_expansion=10):
         super().__init__()
         self.step_length = step_length
         self.initial_step_length = step_length
@@ -28,7 +32,7 @@ class VNS(OptSolver):
         self.space_expansion = 0
         self.max_expansion = max_expansion
         self.first_improvement = first_improvement
-        self.solver = solver.upper()
+        self.solver = SolverName(str(solver).upper())
         self.solver_params = solver_params
         
     def take_action(self, recursive=False):
@@ -130,7 +134,7 @@ class VNS(OptSolver):
         except:
             self.plot = False
 
-        if self.solver == 'GA':
+        if self.solver == SolverName.GA:
             if self.solver_params is None:
                 def mutate(individual, prob=0.05, stepsize=1, multiplier=0.1):
                     """
@@ -165,10 +169,10 @@ class VNS(OptSolver):
             self.solver = GA(**self.solver_params)
 
 
-        elif self.solver == "SLP":
+        elif self.solver == SolverName.SLP:
             self.solver = SLP(**self.solver_params)
 
-        elif self.solver == "MISLP":
+        elif self.solver == SolverName.MISLP:
             self.solver = MISLP(**self.solver_params)
 
 
@@ -356,11 +360,8 @@ class DiscreteVNS(OptSolver):
 
         
 if __name__ == '__main__':
-    from metku.optimization.benchmarks import *
-    
-    problem = FifteenBarTruss('continuous')
-    solver = VNS(step_length=1, stochastic=False, stoch_prob=[0.05, 0.9, 0.05])
-    x0 = [var.ub for var in problem.vars]
-    fopt, xopt = solver.solve(problem, maxiter=300, x0=x0, verb=True)
-    problem(xopt)
-    problem.structure.plot()
+    from metku.optimization.benchmarks import quadratic_problem
+
+    problem = quadratic_problem()
+    solver = VNS(step_length=1, stochastic=False)
+    solver.solve(problem, maxiter=5, x0=[2.0, 2.0])

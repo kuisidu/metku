@@ -224,7 +224,7 @@ if __name__ == '__main__':
 
     from metku.optimization.solvers import ga
     from metku.optimization.solvers import pso
-    from metku.optimization.solvers import aco
+    from metku.optimization_problems import aco
 
     problem = SimpleFifteenBarTruss('discrete')
     solver = aco.AntColonyOptimizer(pop_size=100)

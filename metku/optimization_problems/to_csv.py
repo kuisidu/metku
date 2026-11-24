@@ -70,7 +70,7 @@ def to_csv(problem, solver, name=""):
 
 
 if __name__ == '__main__':
-    from metku.optimization.benchmarks import *
+    from metku.optimization_problems.benchmarks import *
     from metku.optimization.solvers import *
     solver = SLP(move_limits=[0.5, 1.5])
     maxiters = [10, 20, 30, 40, 50]

@@ -5,7 +5,6 @@
 
 
 import numpy as np
-from numpy.core.multiarray import ndarray
 
 from ortools.linear_solver import pywraplp
 
@@ -140,13 +139,12 @@ class SLP(OptSolver):
         return self.X.copy(), 1, False, 'INFO'
 
 if __name__ == '__main__':
-    from metku.optimization.benchmarks import *
-    problem = ThreeBarTruss("continuous")
-    #problem = FifteenBarTruss(prob_type='continuous')
+    from metku.optimization.benchmarks import quadratic_problem
+
+    problem = quadratic_problem()
     x0 = [var.ub for var in problem.vars]
     solver = SLP(move_limits=[0.25, 0.25], gamma=1e-3)
     fopt, xopt = solver.solve(problem, x0=x0, maxiter=100, log=False, verb=True, plot=False)
-    problem(xopt)
     # #
     # # import matplotlib.pyplot as plt
     # #

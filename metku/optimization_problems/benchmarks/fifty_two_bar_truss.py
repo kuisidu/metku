@@ -254,7 +254,7 @@ class FiftyTwoBarTruss(OptimizationProblem):
 if __name__ == '__main__':
     from metku.optimization.solvers import *
     from metku.optimization.solvers.optsolver import DiscreteVNS
-    from metku.optimization.result_exporter import ResultExporter
+    from metku.optimization_problems.results.result_exporter import ResultExporter
     import matplotlib.pyplot as plt
 
     problem = FiftyTwoBarTruss('discrete')

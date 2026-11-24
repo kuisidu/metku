@@ -212,10 +212,9 @@ class COBYLA(SLSQP):
 
 
 if __name__ == '__main__':
-    from metku.optimization.benchmarks import *
+    from metku.optimization.benchmarks import quadratic_problem
 
-    problem = TenBarTruss('continuous')
+    problem = quadratic_problem()
     solver = SLSQP()
-    xopt, fopt = solver.solve(problem, maxiter=10)
-
-    problem(xopt)
+    solver.solve(problem, maxiter=10)
+    print(solver.best_f, solver.best_x)

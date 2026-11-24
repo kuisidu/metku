@@ -3,7 +3,7 @@
 # This source code is licensed under the MIT license. See LICENSE in the repository root directory.
 # Author(s): Kristo Mela
 from metku.optimization.solvers import *
-from metku.optimization.problems.truss import TrussProblem
+from metku.optimization_problems.problems.truss import TrussProblem
 from metku.sections.steel.catalogue import ipe_profiles
 from metku.frame2d.frame2d import *
 

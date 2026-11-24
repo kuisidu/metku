@@ -17,8 +17,7 @@ import time
 
 
 from metku.optimization.solvers.optsolver import OptSolver
-from metku.optimization.structopt import *
-from metku.optimization.benchmarks import *
+import numpy as np
 
 from ortools.linear_solver import pywraplp
 

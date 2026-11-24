@@ -19,8 +19,8 @@ import sys
    
 import metku.optimization.structopt as sopt
 from metku.structures.steel.plates import THICKNESSES
-from metku.eurocodes.en1993.en1993_1_8.en1993_1_8 import SHEAR_ROW, ROW_OUTSIDE_BEAM_TENSION_FLANGE
-from metku.eurocodes.en1993.en1993_1_8.en1993_1_8 import bolt_sizes
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import SHEAR_ROW, ROW_OUTSIDE_BEAM_TENSION_FLANGE
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import bolt_sizes
 
 class EndPlateOpt(sopt.OptimizationProblem):
     """
@@ -755,7 +755,7 @@ def run_optimization_series(conn,Starget,problem_type='rigid_joint',
 
 if __name__ == '__main__':
     
-    from eurocodes.en1993.en1993_1_8 import en1993_1_8
+    from eurocodes.gen1.en1993.en1993_1_8 import en1993_1_8
 
     import structures.steel.end_plate_joint as ep
     from optimization.solvers.trust_region import TrustRegionConstr

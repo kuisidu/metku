@@ -215,18 +215,10 @@ def ortools_mip_feasibility(milp,x=None):
     return res
 
 if __name__ == '__main__':
-    from metku.optimization.benchmarks import *
-    import matplotlib.pyplot as plt
+    from metku.optimization.benchmarks import knapsack_problem
 
-    ten_bar_DLM = [41, 0, 38, 31, 0, 0, 27, 38, 37, 0]
-    # [40  0 38 34  0  0 27 38 38  0] 2497.67
-    problem = TenBarTruss(prob_type='discrete')
+    problem = knapsack_problem()
     solver = MISLP(move_limits=[0.3, 0.3], gamma=1e-2)
     x0 = [var.ub for var in problem.vars]
-    solver.solve(problem, x0=x0, maxiter=300, log=False, verb=True)
-    problem(solver.X)
-
-    # plt.plot(solver.fvals)
-    # plt.show()
-    problem.structure.plot()
-    #problem(ten_bar_DLM)
+    solver.solve(problem, x0=x0, maxiter=50, log=False, verb=True)
+    print(solver.best_f, solver.best_x)

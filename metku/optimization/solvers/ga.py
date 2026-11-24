@@ -366,8 +366,8 @@ class GA(OptSolver):
 
 
 if __name__ == "__main__":
-    from metku.optimization.benchmarks import *
+    from metku.optimization.benchmarks import quadratic_problem
 
-    problem = TenBarTruss('index')
+    problem = quadratic_problem()
     solver = GA(pop_size=100)
     solver.solve(problem, maxiter=50)

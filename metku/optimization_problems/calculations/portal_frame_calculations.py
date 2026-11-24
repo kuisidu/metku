@@ -31,7 +31,7 @@ from metku.frame2d.frame2d import *
 from metku.truss2d import Truss2D
 from metku.optimization.solvers import *
 from metku.optimization.solvers.bnb import BnB
-from metku.optimization.problems.structural_problem import StructuralProblem
+from metku.optimization_problems.problems.structural_problem import StructuralProblem
 from metku.sections.steel.steel_section import SteelSection
 from metku.materials.steel_data import Steel
 

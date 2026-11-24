@@ -102,23 +102,15 @@ class VariableGroup:
 
 
 if __name__ == '__main__':
-    from metku.frame2d import SteelBeam
-    from metku.sections.steel.catalogue import shs_profiles
+    class Dummy:
+        A = 1.0
+        profile = "a"
 
-    sb = SteelBeam([[0, 0], [5000, 0]])
-
+    d = Dummy()
     vg = VariableGroup(name="ContinuousTest",
-                       object=sb.cross_section,
-                       attributes=[['Iy', 'Iz'], 'A'],
+                       object=d,
+                       attributes=["A"],
                        var_type=VariableTypeEnum.CONTINUOUS,
-                       # value=[10, 100],
-                       lower_bounds=[0, 123],
-                       upper_bounds=[1e6, 456])
-
-    vg2 = VariableGroup(name="IndexTest",
-                        object=sb,
-                        attribute='profile',
-                        var_type=VariableTypeEnum.INDEX,
-                        values=shs_profiles.keys())
-
+                       lower_bounds=[0],
+                       upper_bounds=[10])
     print(vg.variables)
