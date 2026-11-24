@@ -19,9 +19,8 @@ import matplotlib.path as mpath
 
 from metku.structures.steel.steel_member import SteelMember
 from metku.raami.frame_node import FrameNode
-import metku.framefem.framefem
-from metku.framefem.elements.ebbeam import EBBeam, EBBeam3D
-from metku.framefem.elements.rod import Rod
+from .fem_bridge import BeamElement, BeamElement3D, RodElement
+from metku.materials.base import Material
 from metku.sections.steel.catalogue import make_section, ipe_profiles, h_profiles, rhs_profiles, shs_profiles, chs_profiles, hea_profiles, heb_profiles
 from metku.sections.steel.CHS import CHS
 from metku.sections.steel.RHS import RHS, SHS
@@ -614,18 +613,18 @@ class FrameMember:
                 #section = framefem.BeamSection(self.cross_section.A,self.cross_section.Iy)
                 #material = self.make_framefem_material()
                 if self.frame.dim == 2:        
-                    newElement = EBBeam(n1,n2,self.cross_section,self.material)
+                    newElement = BeamElement(n1,n2,self.cross_section,self.material)
                 else:
-                    newElement = EBBeam3D(n1,n2,self.cross_section,self.material)
+                    newElement = BeamElement3D(n1,n2,self.cross_section,self.material)
             elif self.mtype == 'bar' or self.mtype == 'brace':
                 """ Simple bar element that carries only axial forces """
                 #material = self.make_framefem_material()
-                newElement = Rod(n1,n2,self.cross_section,self.material)
+                newElement = RodElement(n1,n2,self.cross_section,self.material)
             elif self.mtype == "top_chord" or self.mtype == "bottom_chord": 
                 if self.frame.dim == 2:        
-                    newElement = EBBeam(n1,n2,self.cross_section,self.material)
+                    newElement = BeamElement(n1,n2,self.cross_section,self.material)
                 else:
-                    newElement = EBBeam3D(n1,n2,self.cross_section,self.material)
+                    newElement = BeamElement3D(n1,n2,self.cross_section,self.material)
                 
             
             fem.add_element(newElement)
@@ -1169,7 +1168,7 @@ class SteelFrameMember(FrameMember):
     def make_framefem_material(self):
         """ Creates a Material class object that can be used to generate material for FrameFem elements """
         
-        mat = framefem.Material(E=self.cross_section.E,rho=self.cross_section.density,nu=self.cross_section.material.nu)
+        mat = Material(E=self.cross_section.E,rho=self.cross_section.density,nu=self.cross_section.material.nu)
         
         return mat
     

@@ -51,7 +51,7 @@ from metku.raami.frame_loads import PointLoad, LineLoad, LoadIDs
 from metku.raami.frame_supports import XYHingedSupport, FixedSupport
 from metku.raami.raami_plane_truss import SlopedTruss, TubularYJoint, TubularKGapJoint, TrussBrace
 
-from metku.framefem.elements.ebbeam import EBBeam
+from .fem_bridge import BeamElement
 
 from metku.raami.exports import AbaqusOptions
 
@@ -365,7 +365,7 @@ class PortalTruss(Raami):
                     n2 = joint.fem_nodes['xc']
                     cs = IPE(500)
                                  
-                    newElement = EBBeam(n1,n2,cs,cs.material)                    
+                    newElement = BeamElement(n1,n2,cs,cs.material)                    
                     
                     # Add hinge to the end of the member
                     #newElement.releases = [5]
@@ -384,7 +384,7 @@ class PortalTruss(Raami):
                 n1 = self.column_joints[1].fem_nodes['xc']
                 n2 = self.column_joints[1].chord.joints[0].fem_nodes['xc']                
                 cs = self.column_joints[1].chord.cross_section
-                newElement = EBBeam(n1,n2,cs,cs.material)                
+                newElement = BeamElement(n1,n2,cs,cs.material)                
                 self.fem.add_element(newElement)
                 self.column_joints[1].chord.fem_elements.insert(0,newElement)
                 
@@ -393,7 +393,7 @@ class PortalTruss(Raami):
                 n2 = self.column_joints[3].fem_nodes['xc']
                 n1 = self.column_joints[3].chord.joints[1].fem_nodes['xc']
                 cs = self.column_joints[3].chord.cross_section
-                newElement = EBBeam(n1,n2,cs,cs.material)                
+                newElement = BeamElement(n1,n2,cs,cs.material)                
                 self.fem.add_element(newElement)
                 self.column_joints[3].chord.fem_elements.append(newElement)
             
@@ -432,7 +432,7 @@ class PortalTruss(Raami):
                     n2 = joint.fem_nodes['xc']
                     cs = IPE(500)
                                  
-                    newElement = EBBeam(n1,n2,cs,cs.material)                    
+                    newElement = BeamElement(n1,n2,cs,cs.material)                    
                     
                     # Add hinge to the end of the member
                     #newElement.releases = [5]
@@ -450,7 +450,7 @@ class PortalTruss(Raami):
             n1 = self.column_joints[0].fem_nodes['xc']
             n2 = self.column_joints[0].chord.joints[0].fem_nodes['xc']                
             cs = self.column_joints[0].chord.cross_section
-            newElement = EBBeam(n2,n1,cs,cs.material)                
+            newElement = BeamElement(n2,n1,cs,cs.material)                
             self.fem.add_element(newElement)
             self.column_joints[0].chord.fem_elements.insert(0,newElement)
             
@@ -459,7 +459,7 @@ class PortalTruss(Raami):
             n2 = self.column_joints[1].fem_nodes['xc']
             n1 = self.column_joints[1].chord.joints[1].fem_nodes['xc']
             cs = self.column_joints[1].chord.cross_section
-            newElement = EBBeam(n2,n1,cs,cs.material)                
+            newElement = BeamElement(n2,n1,cs,cs.material)                
             self.fem.add_element(newElement)
             self.column_joints[1].chord.fem_elements.append(newElement)
         
@@ -467,8 +467,11 @@ class PortalTruss(Raami):
         
         #self.fem.draw()
         
-        # Generate loads
+        # Generate loads (the truss loads were already added by truss.generate_fem above)
+        truss_loads = {id(load) for load in self.truss.loads.values()}
         for load in self.loads.values():
+            if id(load) in truss_loads:
+                continue
             load.add_load(self.fem)
             # Creates new loadcase if one with same load_id does not exist
             lcase_ids = [lc.load for lc in self.fem.loadcases.values()]

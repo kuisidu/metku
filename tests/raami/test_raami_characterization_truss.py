@@ -15,6 +15,10 @@ from metku.raami.raami_simple_truss import (SimpleTruss, SimpleTrussMember,
 from metku.raami.raami_vierendeel import VierendeelTruss
 from metku.sections.steel.RHS import RHS, SHS
 
+# The pinned values come from the legacy FEM, which rounded element lengths to 3 decimals;
+# the FEMSolver-based results are exact and differ from them by up to ~2e-6.
+FEM_RTOL = 1e-5
+
 
 # ----------------------------------------------------------- simple truss ----
 class TestSimpleTruss:
@@ -23,9 +27,9 @@ class TestSimpleTruss:
         assert (len(t.nodes), len(t.members), len(t.supports)) == (4, 3, 3)
         assert all(type(m) is SimpleTrussMember for m in t.members.values())
         assert all(m.mtype == "bar" for m in t.members.values())
-        np.testing.assert_allclose(t.fem.nodes[0].u[0], [1.3440030257, 0.7200847227, 0.0], rtol=1e-8)
+        np.testing.assert_allclose(t.fem.nodes[0].u[0], [1.3440030257, 0.7200847227, 0.0], rtol=FEM_RTOL)
         N = [m.nodal_forces[0]["N"][0] for m in t.members.values()]
-        np.testing.assert_allclose(N, [35430.06186354118, -81782.06004090472, -86541.53841618473], rtol=1e-8)
+        np.testing.assert_allclose(N, [35430.06186354118, -81782.06004090472, -86541.53841618473], rtol=FEM_RTOL)
         # rods carry constant axial force along the member
         assert t.members[0].nodal_forces[0]["N"][0] == pytest.approx(t.members[0].nodal_forces[0]["N"][1])
 
@@ -33,16 +37,16 @@ class TestSimpleTruss:
         t = three_bar_truss(truss_type="steel")
         assert all(type(m) is SimpleTrussSteelMember for m in t.members.values())
         N = [m.nodal_forces[0]["N"][0] for m in t.members.values()]
-        np.testing.assert_allclose(N, [35430.06186354118, -81782.06004090472, -86541.53841618473], rtol=1e-8)
+        np.testing.assert_allclose(N, [35430.06186354118, -81782.06004090472, -86541.53841618473], rtol=FEM_RTOL)
 
     def test_three_bar_truss_two_load_cases(self):
         t = three_bar_truss(nlc=2)
         assert sorted(t.load_cases) == [2, 3]
-        np.testing.assert_allclose(t.fem.nodes[0].u[2], [1.2299950902, 0.1140079355, 0.0], rtol=1e-7)
-        np.testing.assert_allclose(t.fem.nodes[0].u[3], [0.1140079355, 0.6060767871, 0.0], rtol=1e-7)
+        np.testing.assert_allclose(t.fem.nodes[0].u[2], [1.2299950902, 0.1140079355, 0.0], rtol=FEM_RTOL)
+        np.testing.assert_allclose(t.fem.nodes[0].u[3], [0.1140079355, 0.6060767871, 0.0], rtol=FEM_RTOL)
         # linear superposition of the two load cases equals the single combined case
         np.testing.assert_allclose(t.fem.nodes[0].u[2] + t.fem.nodes[0].u[3],
-                                   [1.3440030257, 0.7200847227, 0.0], rtol=1e-7, atol=1e-12)
+                                   [1.3440030257, 0.7200847227, 0.0], rtol=FEM_RTOL, atol=1e-12)
 
     def _ten_bar(self):
         L, F = 3000.0, 200e3
@@ -61,16 +65,16 @@ class TestSimpleTruss:
         t = self._ten_bar()
         assert (len(t.nodes), len(t.members)) == (6, 10)
         U = [n.u[0].tolist() for n in t.fem.nodes]
-        np.testing.assert_allclose(U[0], [12.440807555514638, -55.69299502137467, 0.0], rtol=1e-8)
-        np.testing.assert_allclose(U[1], [-13.973960755395128, -57.8127608152753, 0.0], rtol=1e-8)
-        np.testing.assert_allclose(U[2], [10.32104176161401, -24.57090995155006, 0.0], rtol=1e-8)
-        np.testing.assert_allclose(U[3], [-10.810772887113796, -26.445810182700793, 0.0], rtol=1e-8)
+        np.testing.assert_allclose(U[0], [12.440807555514638, -55.69299502137467, 0.0], rtol=FEM_RTOL)
+        np.testing.assert_allclose(U[1], [-13.973960755395128, -57.8127608152753, 0.0], rtol=FEM_RTOL)
+        np.testing.assert_allclose(U[2], [10.32104176161401, -24.57090995155006, 0.0], rtol=FEM_RTOL)
+        np.testing.assert_allclose(U[3], [-10.810772887113796, -26.445810182700793, 0.0], rtol=FEM_RTOL)
         np.testing.assert_allclose(U[4] + U[5], [0] * 6, atol=1e-9)
         N = [m.nodal_forces[0]["N"][0] for m in t.members.values()]
         np.testing.assert_allclose(N, [-269732.9372805734, 80249.26696120694, 295952.5293860925,
                                        -119750.73303879323, 70979.24195596161, 80249.26696120687,
                                        -409270.02500524494, 390729.9749947545, 169353.12325681277,
-                                       -113489.61007652058], rtol=1e-8)
+                                       -113489.61007652058], rtol=FEM_RTOL)
 
     @pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
         "BUG: ten_bar_truss() calls calculate() with design=True, but SimpleTrussMember has no "
@@ -203,11 +207,11 @@ class TestPlaneTrussFEM:
     def test_no_eccentricity_model(self):
         t = _k_truss("no_eccentricity")
         assert (len(t.fem.nodes), len(t.fem.elements)) == (62, 76)
-        assert max(abs(n.u[0][1]) for n in t.fem.nodes) == pytest.approx(59.1149554488519, rel=1e-8)
+        assert max(abs(n.u[0][1]) for n in t.fem.nodes) == pytest.approx(59.1149554488519, rel=FEM_RTOL)
         r = t.fem.reactions(0)
         assert sorted(r) == [0, 8]
-        np.testing.assert_allclose(r[0], [0, 250312.4098626259, 0], atol=1e-3, rtol=1e-8)
-        np.testing.assert_allclose(r[8], [0, 250312.4098626259, 0], atol=1e-3, rtol=1e-8)
+        np.testing.assert_allclose(r[0], [0, 250312.4098626259, 0], atol=1e-3, rtol=FEM_RTOL)
+        np.testing.assert_allclose(r[8], [0, 250312.4098626259, 0], atol=1e-3, rtol=FEM_RTOL)
         u = {k: m.utilization[0] for k, m in t.members.items()}
         assert u["TC0"] == pytest.approx(0.310683, abs=1e-6)
         assert u["TC3"] == pytest.approx(0.860026, abs=1e-6)
@@ -224,7 +228,7 @@ class TestPlaneTrussFEM:
     def test_en1993_eccentricity_model(self):
         t = _k_truss("en1993")
         assert (len(t.fem.nodes), len(t.fem.elements)) == (77, 91)
-        assert max(abs(n.u[0][1]) for n in t.fem.nodes) == pytest.approx(59.97517991551249, rel=1e-8)
+        assert max(abs(n.u[0][1]) for n in t.fem.nodes) == pytest.approx(59.97517991551249, rel=FEM_RTOL)
         r = t.fem.reactions(0)
         np.testing.assert_allclose(r[0][1] + r[15][1], 500624.819, rtol=1e-6)
         gaps = [j.gap for j in t.joints.values() if isinstance(j, TubularKGapJoint)]
@@ -300,7 +304,7 @@ class TestVierendeel:
         r = t.fem.reactions(0)
         np.testing.assert_allclose(r[5], [0, 40000.0, 0], atol=1e-6, rtol=1e-9)
         np.testing.assert_allclose(r[9], [0, 40000.0, 0], atol=1e-6, rtol=1e-9)
-        assert min(n.u[0][1] for n in t.fem.nodes) == pytest.approx(-26.347541882082094, rel=1e-8)
+        assert min(n.u[0][1] for n in t.fem.nodes) == pytest.approx(-26.347541882082094, rel=FEM_RTOL)
         u = {k: m.utilization[0] for k, m in t.members.items()}
         assert u["TC0"] == pytest.approx(0.263952, abs=1e-6)
         assert u["TC1"] == pytest.approx(0.222397, abs=1e-6)
@@ -374,17 +378,19 @@ class TestPortalTruss:
         p = _portal()
         assert (len(p.fem.nodes), len(p.fem.elements)) == (202, 216)
         r = [reaction(p, n, 0) for n in p.nodes[:2]]
-        np.testing.assert_allclose(r[0], [20920.5134, 477874.0108, -65534500.89], rtol=1e-6)
-        np.testing.assert_allclose(r[1], [-20920.5134, 477874.0107, 65534500.86], rtol=1e-6)
-        assert max(abs(n.u[0][1]) for n in p.fem.nodes) == pytest.approx(112.90310648670817, rel=1e-8)
+        np.testing.assert_allclose(r[0], [10815.813287, 247183.401119, -33880421.5907], rtol=1e-6)
+        np.testing.assert_allclose(r[1], [-10815.813288, 247183.401118, 33880421.5924], rtol=1e-6)
+        assert max(abs(n.u[0][1]) for n in p.fem.nodes) == pytest.approx(58.278456993056075, rel=1e-8)
         u = {k: m.utilization[0] for k, m in p.members.items()}
         assert [k for k in p.members if k.startswith("COL")] == ["COL29", "COL30"]
-        assert p.columns[0].utilization[0] == pytest.approx(0.9345598401, rel=1e-6)
+        assert p.columns[0].utilization[0] == pytest.approx(0.45097527507, rel=1e-6)
         assert p.columns[0].utilization[0] == pytest.approx(p.columns[1].utilization[0], rel=1e-6)
-        assert u["TC0"] == pytest.approx(0.48717, abs=1e-5)
-        assert u["TC3"] == pytest.approx(1.93102, abs=1e-5)
-        assert u["BC8"] == pytest.approx(1.76476, abs=1e-5)
-        assert u["B15"] == pytest.approx(1.58777, abs=1e-5)
+        # Values re-pinned after bug B1 (truss line loads applied twice by PortalTruss.generate_fem)
+        # and bug B2 (legacy FEM kept only the last line load per element) were fixed.
+        assert u["TC0"] == pytest.approx(0.24690, abs=1e-5)
+        assert u["TC3"] == pytest.approx(0.93871, abs=1e-5)
+        assert u["BC8"] == pytest.approx(0.91355, abs=1e-5)
+        assert u["B15"] == pytest.approx(0.82192, abs=1e-5)
 
     def test_column_line_load(self):
         p = _portal(solve=False)

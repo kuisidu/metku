@@ -19,7 +19,7 @@ import matplotlib.path as mpath
 from datetime import datetime
 
 #import ..framefem.framefem as fem
-from metku.framefem import framefem as fem
+from .fem_bridge import FEMModelBuilder
 from metku.raami.frame_node import FrameNode
 from metku.raami.frame_member import FrameMember, SteelFrameMember
 from metku.raami.frame_loads import PointLoad, LineLoad, PWLineLoad, LoadIDs, LoadCase, LoadCombination
@@ -67,7 +67,7 @@ class Raami:
         self.load_cases = {}
         self.load_combs = {}
     
-        self.fem = fem.FrameFEM()
+        self.fem = FEMModelBuilder()
 
         self.fem_generated = False # Flag for checking if FEM model has been created
         self.is_analysed = False # Flag for checking if structure has been analysed
@@ -312,8 +312,8 @@ class Raami:
         self.fem.nodal_dofs()
     
     def clear_fem(self):
-        """ Clears all data related to FEM and set up an empty FrameFEM object """        
-        self.fem = fem.FrameFEM()
+        """ Clears all data related to FEM and sets up an empty model builder (the solver is kept) """        
+        self.fem = FEMModelBuilder(self.fem.solver)
         self.fem_generated = False
         
         for mem in self.members.values():

@@ -214,29 +214,8 @@ def test_linear_superposition_of_load_cases():
     assert reaction(f, f.nodes[0], 10)[1] == pytest.approx(13.6 * L / 2, rel=1e-9)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "BUG (framefem, surfaced via LoadCombination): several LineLoads on one element in the same load "
-    "case give wrong internal forces (spurious end moment); reactions/displacements are correct"))
 def test_combination_internal_forces_multiple_line_loads():
-    L = 6000.0
-    f, m = simply_supported_beam(L=L, q=0.0, load_id=1)
-    f.loads.clear()
-    f.load_cases.clear()
-    f.load_ids.clear()
-    m.loads.clear()
-    lc1 = LoadCase(1, [LineLoad(m, [-4, -4], "y", 1, ltype="dead", name="G")])
-    lc2 = LoadCase(2, [LineLoad(m, [-6, -6], "y", 2, ltype="live", name="Q")])
-    f.add(lc1)
-    f.add(lc2)
-    f.add(LoadCombination(10, "ULS", [lc1, lc2]))
-    solve(f, "ALL", design=False)
-    assert m.nodal_forces[10]["My"][0] == pytest.approx(0, abs=1.0)
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    "BUG (framefem, surfaced via LoadCombination): several LineLoads on one element in the same load "
-    "case give wrong internal forces (spurious end moment); reactions/displacements are correct"))
-def test_combination_internal_forces_multiple_line_loads():
+    """Bug B2 of the legacy FEM (several line loads on one element) is fixed by the new solver."""
     L = 6000.0
     f, m = simply_supported_beam(L=L, q=0.0, load_id=1)
     f.loads.clear()

@@ -19,19 +19,20 @@ RAAMI_DIR = os.path.join(ROOT, "metku", "raami")
 
 MODULES = ["raami", "frame_member", "frame_loads", "frame_supports", "frame_node", "raami_functions",
            "exports", "raami_enums", "raami_plane_truss", "raami_simple_truss", "raami_portal_truss",
-           "raami_vierendeel", "raami_truss_opt"]
+           "raami_vierendeel", "raami_truss_opt", "fem_bridge"]
 
 # Packages outside raami that raami modules import (per module), as of this characterization.
+# The FEM is reached only through fem_bridge (framefem.interface / framefem.native).
 EXTERNAL_PACKAGES = {
-    "frame_loads.py": {"framefem"},
-    "frame_member.py": {"eurocodes", "framefem", "sections", "structures"},
-    "raami.py": {"framefem", "sections"},
+    "fem_bridge.py": {"framefem"},
+    "frame_member.py": {"eurocodes", "materials", "sections", "structures"},
+    "raami.py": {"sections"},
     "raami_enums.py": {"helpers"},
-    "raami_plane_truss.py": {"cost", "eurocodes", "framefem", "sections"},
-    "raami_portal_truss.py": {"framefem", "sections"},
+    "raami_plane_truss.py": {"cost", "eurocodes", "sections"},
+    "raami_portal_truss.py": {"sections"},
     "raami_simple_truss.py": {"sections"},
     "raami_truss_opt.py": {"eurocodes", "optimization"},
-    "raami_vierendeel.py": {"cost", "eurocodes", "framefem", "sections"},
+    "raami_vierendeel.py": {"cost", "eurocodes", "sections"},
 }
 
 
@@ -82,7 +83,8 @@ def test_external_package_dependencies_are_pinned():
 
 def test_external_package_union():
     union = set().union(*EXTERNAL_PACKAGES.values())
-    assert union == {"cost", "eurocodes", "framefem", "helpers", "optimization", "sections", "structures"}
+    assert union == {"cost", "eurocodes", "framefem", "helpers", "materials", "optimization",
+                     "sections", "structures"}
     # no raami module imports 'frame2d' / 'truss2d' (the old initial version, to be deleted)
     assert not any(m.startswith(("metku.frame2d", "metku.truss2d"))
                    for mods in external_imports().values() for m in mods)

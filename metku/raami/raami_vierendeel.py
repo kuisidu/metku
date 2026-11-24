@@ -23,9 +23,8 @@ from metku.raami.frame_loads import PointLoad, LineLoad, PWLineLoad, LoadIDs
 from metku.raami.frame_supports import XYHingedSupport, YHingedSupport
 from metku.raami.exports import AbaqusOptions
 
-from metku.framefem import LineLoad as FEMLineLoad
-from metku.framefem.elements.ebbeam import EBBeam, EBBeam3D
-from metku.framefem.elements.rod import Rod
+from .fem_bridge import LineLoad as FEMLineLoad
+from .fem_bridge import BeamElement, BeamElement3D, RodElement
 from metku.sections.steel.RHS import RHS, SHS
 from metku.sections.steel.ISection import IPE
 from metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints import Line, RHSKGapJoint, RHSYJoint, RHSKTGapJoint
@@ -1414,7 +1413,7 @@ class SlopedTruss(PlaneTruss):
                     nc1 = joint.fem_nodes['xch'][joint.left_chord]
                     cs = IPE(500)
                                  
-                    newElement = EBBeam(n1,nc1,cs,cs.material)                    
+                    newElement = BeamElement(n1,nc1,cs,cs.material)                    
                     
                     self.fem.add_element(newElement)
                     joint.fem_elements['left_ecc'] = newElement
@@ -1422,7 +1421,7 @@ class SlopedTruss(PlaneTruss):
                     n1 = joint.fem_nodes['xcf'][joint.right_brace]
                     nc2 = joint.fem_nodes['xch'][joint.right_chord]
                                  
-                    newElement = EBBeam(n1,nc2,cs,cs.material)
+                    newElement = BeamElement(n1,nc2,cs,cs.material)
                     
                     joint.fem_elements['right_ecc'] = newElement
                     
@@ -1432,14 +1431,14 @@ class SlopedTruss(PlaneTruss):
                     if joint.ridge:
                         nApex = joint.fem_nodes['xc']
                         cs_chord = joint.chords[0].cross_section
-                        newElement1 = EBBeam(nc1,nApex,cs_chord,cs_chord.material)
+                        newElement1 = BeamElement(nc1,nApex,cs_chord,cs_chord.material)
                         self.fem.add_element(newElement1)
-                        newElement2 = EBBeam(nApex,nc2,cs_chord,cs_chord.material)
+                        newElement2 = BeamElement(nApex,nc2,cs_chord,cs_chord.material)
                         self.fem.add_element(newElement2)
                         joint.fem_elements['gap'] = [newElement1,newElement2]
                     else:
                         cs_chord = joint.chords[0].cross_section
-                        newElement = EBBeam(nc1,nc2,cs_chord,cs_chord.material)
+                        newElement = BeamElement(nc1,nc2,cs_chord,cs_chord.material)
                         self.fem.add_element(newElement)
                         joint.fem_elements['gap'] = newElement
             
