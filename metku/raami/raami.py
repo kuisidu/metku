@@ -373,6 +373,32 @@ class Raami:
                 self.design_members(load_id)            
             # self.alpha_cr, _ = self.f.linear_buckling(k=4)
     
+    def second_order_analysis(self, load_id=None):
+        """ Second-order (P-delta) analysis of one load id (default: the first one).
+
+            The FEM model is solved through the FEMSolver of ``self.fem.solver``. Results are
+            stored in ``node.fem_node.u2[load_id]`` and ``element.fint2[load_id]`` (mm, N, N*mm)
+            and returned as a FEMResults object.
+        """
+        if load_id is None:
+            load_id = self.load_ids[0]
+        return self.fem.second_order_analysis(lcase=load_id)
+
+    def buckling_analysis(self, load_id=None, n_modes=4):
+        """ Linear buckling analysis for the loads of ``load_id`` (default: the first one).
+
+            Returns the critical load factors (ascending) and stores them in
+            ``self.buckling_factors`` and the lowest one in ``self.alpha_cr``. The mode shapes
+            are in ``self.fem.nodes[i].v`` and can be drawn with
+            ``self.fem.draw(buckling_mode=0, scale=...)``.
+        """
+        if load_id is None:
+            load_id = self.load_ids[0]
+        factors, _ = self.fem.linear_buckling(lcase=load_id, k=n_modes)
+        self.buckling_factors = factors
+        self.alpha_cr = float(factors[0]) if len(factors) else float('inf')
+        return factors
+    
     def calculate(self, load_id='ALL', support_method='REM', design=True):
         """ This method is essentially the same as structural_analysis.
             It is for the purposes of structural optimization, see

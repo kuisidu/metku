@@ -630,14 +630,15 @@ class FrameMember:
             fem.add_element(newElement)
             self.fem_elements.append(newElement)
         
+        # Hinges release the bending rotations: rz in 2D; ry and rz in 3D (torsion stays rigid)
+        start_release, end_release = ([2], [5]) if self.frame.dim == 2 else ([4, 5], [10, 11])
         if self.hinges[0]:
-            
             """ There is a hinge in the first end """
-            self.fem_elements[0].releases = [2]
+            self.fem_elements[0].releases = start_release
         
         if self.hinges[1]:
             """ There is a hinge in the last end """
-            self.fem_elements[-1].releases = [5]
+            self.fem_elements[-1].releases = end_release
     
     def clear_fem(self):
         """ Removes FEM nodes and elements """
