@@ -1,10 +1,25 @@
 
-from . import framefem
-from . import eurocodes
-#from . import frame2d
-from . import sections
-from . import structures
+"""metku - structural analysis, design and optimization.
+
+The package root is lightweight: subpackages are imported lazily on first
+attribute access, so ``import metku.units`` does not pull in FEM, Eurocode or
+framework code.
+"""
+
+import importlib
+
+from metku._version import __version__
+
+__author__ = "Kristo Mela and Jaakko Huusko"
+
+_LAZY_SUBPACKAGES = frozenset({"framefem", "eurocodes", "sections", "structures"})
 
 
-__version__ = "0.1.0"
-__author__ = 'Kristo Mela and Jaakko Huusko'
+def __getattr__(name):
+    if name in _LAZY_SUBPACKAGES:
+        return importlib.import_module(f"metku.{name}")
+    raise AttributeError(f"module 'metku' has no attribute {name!r}")
+
+
+def __dir__():
+    return sorted([*globals(), *_LAZY_SUBPACKAGES])
