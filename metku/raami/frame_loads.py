@@ -18,12 +18,39 @@ from typing import Optional
 
 #from loadIDs import LoadIDs
 
-LoadIDs = {'ULS': 0,
-           'SLS_Characteristic': 1,
-           'SLS_Frequent': 2,
-           'SLS_Quasi_permanent': 3,
-           'ACC': 4,
-           'SELF-WEIGHT':100}
+class _LoadIDs(dict):
+    """Load id names -> integer ids; a plain dict that also allows attribute access.
+
+    Both the raami spelling (``LoadIDs['ACC']``) and the frame2d spelling
+    (``LoadIDs.Accidental``, ``LoadIDs.SLS_Charasteristic``) work.
+    """
+
+    _ALIASES = {
+        'SLS_Charasteristic': 'SLS_Characteristic',
+        'Accidental': 'ACC',
+        'Self_weight': 'SELF-WEIGHT',
+        'SELF_WEIGHT': 'SELF-WEIGHT',
+    }
+
+    def __missing__(self, key):
+        alias = self._ALIASES.get(key)
+        if alias is None:
+            raise KeyError(key)
+        return self[alias]
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError:
+            raise AttributeError(f"LoadIDs has no load id {name!r}") from None
+
+
+LoadIDs = _LoadIDs({'ULS': 0,
+                    'SLS_Characteristic': 1,
+                    'SLS_Frequent': 2,
+                    'SLS_Quasi_permanent': 3,
+                    'ACC': 4,
+                    'SELF-WEIGHT': 100})
 
 class LoadCase:
     """ Class for load cases. One load case represents a set of loads that

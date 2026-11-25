@@ -81,6 +81,24 @@ class TestLoads:
         assert LoadIDs == {"ULS": 0, "SLS_Characteristic": 1, "SLS_Frequent": 2,
                            "SLS_Quasi_permanent": 3, "ACC": 4, "SELF-WEIGHT": 100}
 
+    def test_load_ids_accept_both_spellings(self):
+        """frame2d used LoadIDs.ULS / LoadIDs.Accidental (an Enum); raami used a dict."""
+        assert LoadIDs.ULS == LoadIDs["ULS"] == 0
+        assert LoadIDs.SLS_Characteristic == LoadIDs.SLS_Charasteristic == 1
+        assert LoadIDs.SLS_Frequent == LoadIDs["SLS_Frequent"] == 2
+        assert LoadIDs.SLS_Quasi_permanent == 3
+        assert LoadIDs.ACC == LoadIDs.Accidental == LoadIDs["Accidental"] == 4
+        assert LoadIDs.SELF_WEIGHT == LoadIDs.Self_weight == LoadIDs["SELF-WEIGHT"] == 100
+        with pytest.raises(AttributeError):
+            LoadIDs.NOPE
+        with pytest.raises(KeyError):
+            LoadIDs["NOPE"]
+
+    def test_load_ids_attribute_usable_as_load_id(self):
+        f, m = simply_supported_beam(load_id=LoadIDs.ULS)
+        solve(f, LoadIDs.ULS)
+        assert m.MyEd is not None
+
     @pytest.mark.parametrize("ltype,lead,comb,factor", [
         ("live", True, "ULS", 1.5), ("live", False, "ULS", 1.05),
         ("snow", False, "ULS", 1.05), ("wind", True, "ULS", 1.5),
