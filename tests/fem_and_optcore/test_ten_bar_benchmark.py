@@ -1,4 +1,4 @@
-"""Classic 10-bar planar truss benchmark, solved with framefem ``Rod`` elements
+"""Classic 10-bar planar truss benchmark, solved with ``NativeSolver`` truss elements
 and the generic optimization core (no frame2d / raami).
 
 Reference: Haftka & Gurdal, "Elements of Structural Optimization", 3rd ed.,
@@ -15,8 +15,18 @@ import pytest
 
 warnings.filterwarnings("ignore")
 
-import metku.framefem as ff
-from metku.framefem.elements.rod import Rod
+from metku.framefem.interface import (
+    Dof,
+    Element,
+    FEMModel,
+    LoadCase,
+    Material,
+    NodalLoad,
+    Node,
+    Section,
+    Support,
+)
+from metku.framefem.native import NativeSolver
 from metku.optimization.constraints import NonLinearConstraint
 from metku.optimization.objective import ObjectiveFunction
 from metku.optimization.solvers import SLSQP
@@ -31,26 +41,29 @@ PUBLISHED_WEIGHT = 5060.85
 
 
 def analyse(areas):
-    fem = ff.FrameFEM()
-    fem.add_material(1e4, 0.3, RHO)
-    for x, y in NODES:
-        fem.add_node(x, y)
-    for (a, b), area in zip(ELEMENTS, areas):
-        sec = ff.Section(area)
-        fem.add_section(sec)
-        fem.add_element(Rod(fem.nodes[a - 1], fem.nodes[b - 1], sec, fem.materials[0]))
-    fem.add_support(1, 4, [0, 1])
-    fem.add_support(1, 5, [0, 1])
-    fem.add_load(ff.PointLoad(1, fem.nodes[1], [0, -100.0, 0], 1.0))
-    fem.add_load(ff.PointLoad(1, fem.nodes[3], [0, -100.0, 0], 1.0))
-    fem.add_loadcase(1, 1)
-    fem.nodal_dofs()
-    fem.linear_statics(lcase=1, support_method="REM")
-    stress = np.array([e.fint[1]["fx"][0] / a for e, a in zip(fem.elements, areas)])
-    uy = np.array([n.u[1][1] for n in fem.nodes[:4]])
-    lengths = np.array([e.length() for e in fem.elements])
+    model = FEMModel(
+        nodes=tuple(Node(id=k, x=x, y=y) for k, (x, y) in enumerate(NODES)),
+        materials=(Material(id=1, youngs_modulus=1e4),),
+        sections=tuple(Section(id=k, area=a) for k, a in enumerate(areas)),
+        elements=tuple(
+            Element(id=k, kind="truss", node_i=a - 1, node_j=b - 1, section=k, material=1)
+            for k, (a, b) in enumerate(ELEMENTS)
+        ),
+        supports=tuple(Support(node=n, fixed=(Dof.UX, Dof.UY)) for n in (4, 5)),
+        load_cases=(
+            LoadCase(id=1, nodal_loads=(NodalLoad(node=1, fy=-100.0), NodalLoad(node=3, fy=-100.0))),
+        ),
+    )
+    res = NativeSolver().solve_linear(model)[1]
+    stress = np.array([res.member_forces[k].N[0] / a for k, a in enumerate(areas)])
+    uy = np.array([res.displacements[k].uy for k in range(4)])
+    lengths = np.array(
+        [
+            np.hypot(NODES[a - 1][0] - NODES[b - 1][0], NODES[a - 1][1] - NODES[b - 1][1])
+            for a, b in ELEMENTS
+        ]
+    )
     return stress, uy, lengths
-
 
 LENGTHS = analyse([10.0] * 10)[2]
 
