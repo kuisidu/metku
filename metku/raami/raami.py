@@ -425,6 +425,58 @@ class Raami:
         for member in self.members.values():            
             member.design(load_id)
     
+    def serviceability_check(self, load_id=LoadIDs['SLS_Characteristic'], beam_limit=300,
+                             column_limit=150):
+        """ Serviceability (SLS) check of every member.
+
+            Beams (and other non-column members): largest deflection relative to the chord
+            between the member ends, limit = length / beam_limit.
+            Columns: relative transverse displacement of the member ends (drift),
+            limit = length / column_limit.
+
+            Returns a list of dicts with the keys member, kind ('deflection' / 'drift'),
+            value [mm], limit [mm], utilization (value / limit) and ok.
+            Defaults follow frame2d: L/300 and H/150 (the limits are user-selectable).
+        """
+        self.calc_nodal_displacements(lcase=load_id)
+        records = []
+        for member in self.members.values():
+            parts = member.members if hasattr(member, "members") else [member]
+            for part in parts:
+                nodes = sorted(part.fem_nodes, key=lambda n: part.global_to_local(n.coord))
+                if len(nodes) < 2:
+                    continue
+                dim = len(nodes[0].coord)
+                u = np.array([np.asarray(n.u[load_id], dtype=float)[:dim] for n in nodes])
+                x = np.array([np.asarray(n.coord, dtype=float) for n in nodes])
+                length = float(np.linalg.norm(x[-1] - x[0]))
+                e = (x[-1] - x[0]) / length
+                u_perp = u - np.outer(u @ e, e)
+                s = np.linalg.norm(x - x[0], axis=1) / length
+                chord = u_perp[0] + np.outer(s, u_perp[-1] - u_perp[0])
+                if part.mtype == 'column':
+                    kind, divider = 'drift', column_limit
+                    value = float(np.linalg.norm(u_perp[-1] - u_perp[0]))
+                else:
+                    kind, divider = 'deflection', beam_limit
+                    value = float(np.max(np.linalg.norm(u_perp - chord, axis=1)))
+                limit = length / divider
+                records.append({"member": part, "kind": kind, "value": value, "limit": limit,
+                                "divider": divider, "utilization": value / limit,
+                                "ok": value <= limit})
+        return records
+
+    def print_serviceability(self, load_id=LoadIDs['SLS_Characteristic'], beam_limit=300,
+                             column_limit=150):
+        """ Prints the SLS check as a table """
+        print(f"** Serviceability check, load id {load_id} **")
+        print(f"{'member':>8} {'type':>11} {'value mm':>9} {'limit mm':>9} {'limit':>6} {'util':>6}")
+        for r in self.serviceability_check(load_id, beam_limit, column_limit):
+            sym = "H" if r["kind"] == "drift" else "L"
+            print(f"{r['member'].mem_id!s:>8} {r['kind']:>11} {r['value']:9.2f} {r['limit']:9.2f} "
+                  f"{sym + '/' + str(r['divider']):>6} {r['utilization']:6.2f}"
+                  f"{'' if r['ok'] else '  EXCEEDED'}")
+
     def print_member_utilization(self,filename=None,details=False):
         """ Prints utilization ratios for all members """
         
