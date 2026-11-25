@@ -126,6 +126,7 @@ class _Element:
         self.section = section
         self.material = material
         self.releases: list[int] = []
+        self.rot_stiff = [np.inf, np.inf]  # end connection stiffness [N*mm/rad]; inf = rigid
         self.fint = _Defaulting(_zero_forces)
         self.fint2 = _Defaulting(_zero_forces)
 
@@ -274,8 +275,8 @@ class FEMModelBuilder:
             )
             mat_id = materials.setdefault(mkey, len(materials))
             kwargs: dict[str, Any] = {}
-            if beam and el.releases:
-                kwargs.update(self._springs(el.releases, three_d))
+            if beam and (el.releases or not np.isinf(el.rot_stiff).all()):
+                kwargs.update(self._springs(el.releases, three_d, el.rot_stiff))
             if beam and three_d and getattr(el, "nref", None) is not None:
                 ref = (el.nref.coord - el.nodes[0].coord) * _LENGTH
                 kwargs["orientation"] = tuple(float(v) for v in ref)
@@ -325,9 +326,15 @@ class FEMModelBuilder:
         )
 
     @staticmethod
-    def _springs(releases: Sequence[int], three_d: bool) -> dict[str, Any]:
+    def _springs(
+        releases: Sequence[int], three_d: bool, rot_stiff: Sequence[float] = (np.inf, np.inf)
+    ) -> dict[str, Any]:
         table = _RELEASES_3D if three_d else _RELEASES_2D
         ends: list[dict[str, float]] = [{}, {}]
+        for end, k in enumerate(rot_stiff):
+            if np.isfinite(k):  # semi-rigid connection: N*mm/rad -> N*m/rad
+                for axis in (("ry", "rz") if three_d else ("rz",)):
+                    ends[end][axis] = float(k) * _MOMENT
         for dof in releases:
             if dof not in table:
                 raise ValueError(f"unsupported element release {dof}")
@@ -335,10 +342,7 @@ class FEMModelBuilder:
             ends[end][axis] = 0.0
         if not three_d:
             return {
-                "end_rotational_stiffness": (
-                    0.0 if "rz" in ends[0] else None,
-                    0.0 if "rz" in ends[1] else None,
-                )
+                "end_rotational_stiffness": (ends[0].get("rz"), ends[1].get("rz"))
             }
         return {"end_springs": (EndSprings(**ends[0]), EndSprings(**ends[1]))}
 

@@ -101,7 +101,7 @@ class FrameMember:
     """
 
     def __init__(self,nodes,section,mem_type="beam",mem_id="",nel=2,\
-                 hinges=[False,False],lcr=[1.0,1.0],sway=False):
+                 hinges=[False,False],lcr=[1.0,1.0],sway=False,Sj1=np.inf,Sj2=np.inf):
         """
         Constructor
 
@@ -168,6 +168,9 @@ class FrameMember:
         # Flags for stating whether or not the member ends are hinged.
         
         self.hinges = list(hinges)  # own copy: the default argument list must not be shared
+        self.__Sj1 = self.__Sj2 = np.inf
+        self.Sj1 = Sj1
+        self.Sj2 = Sj2
         
         # Flag stating whether or not the member can buckle in sway mode
         self.sway = sway
@@ -639,6 +642,7 @@ class FrameMember:
         if self.hinges[1]:
             """ There is a hinge in the last end """
             self.fem_elements[-1].releases = end_release
+        self._apply_end_stiffness()
     
     def clear_fem(self):
         """ Removes FEM nodes and elements """
@@ -820,6 +824,39 @@ class FrameMember:
 
         if show:
             plt.show()
+
+    @staticmethod
+    def _check_stiffness(val):
+        val = float(val)
+        if np.isnan(val) or val < 0:
+            raise ValueError("Connection stiffness Sj must be >= 0 [N*mm/rad] (inf = rigid)")
+        return val
+
+    @property
+    def Sj1(self):
+        """ Rotational stiffness of the start connection [N*mm/rad]; inf = rigid """
+        return self.__Sj1
+
+    @Sj1.setter
+    def Sj1(self, val):
+        self.__Sj1 = self._check_stiffness(val)
+        self._apply_end_stiffness()
+
+    @property
+    def Sj2(self):
+        """ Rotational stiffness of the end connection [N*mm/rad]; inf = rigid """
+        return self.__Sj2
+
+    @Sj2.setter
+    def Sj2(self, val):
+        self.__Sj2 = self._check_stiffness(val)
+        self._apply_end_stiffness()
+
+    def _apply_end_stiffness(self):
+        """ Passes Sj values to the first/last FEM element (if generated) """
+        if getattr(self, "fem_elements", None):
+            self.fem_elements[0].rot_stiff[0] = self.__Sj1
+            self.fem_elements[-1].rot_stiff[1] = self.__Sj2
 
     def add_hinge(self, loc=0):
         """ Adds a hinge to the member
@@ -1123,7 +1160,7 @@ class MultiSpanMember:
 class SteelFrameMember(FrameMember):
     """ Class for steel frame members """
     
-    def __init__(self,nodes,section,mem_type='beam',mem_id="",nel=2,hinges=[False,False],lcr=[1.0,1.0],sway=False):
+    def __init__(self,nodes,section,mem_type='beam',mem_id="",nel=2,hinges=[False,False],lcr=[1.0,1.0],sway=False,Sj1=np.inf,Sj2=np.inf):
         """
 
         Parameters
@@ -1132,6 +1169,8 @@ class SteelFrameMember(FrameMember):
             DESCRIPTION.
         section : TYPE
             DESCRIPTION.
+        Sj1, Sj2 : float
+            Rotational stiffness [N*mm/rad] of the start/end connection (inf = rigid).
 
         Returns
         -------
@@ -1140,7 +1179,7 @@ class SteelFrameMember(FrameMember):
         """
         
         
-        super().__init__(nodes,section,mem_type,mem_id,nel,hinges,lcr,sway)
+        super().__init__(nodes,section,mem_type,mem_id,nel,hinges,lcr,sway,Sj1,Sj2)
                 
         self.member = SteelMember(self.cross_section, self.length(), Lcr=lcr, mtype=self.mtype,
                                   code_edition=EurocodeGen.GEN1)

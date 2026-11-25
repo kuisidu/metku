@@ -72,3 +72,7 @@ native3d, opensees (and could be renamed `metku.fem`).
 
 **Approval needed:** steps 1–3 are small and reversible; step 4 is the large deletion and waits for
 explicit approval together with gate G5.
+
+## Progress
+
+- Steps 1-3 done (f2c84c3 and the following commit): loads/, sections/, EBBeam3D removed (legacy 3D adapter dropped with it; 3D is NativeSolver only); result_exporter uses an explicit import; ten-bar and portal references run on NativeSolver. springs.py kept: still imported by the legacy metku/tests/test_framefem.py. Legacy characterization tests in test_framefem_reference.py remain until step 4.
