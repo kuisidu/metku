@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 import metku.framefem as ff
-from metku.framefem.elements.ebbeam import EBBeam, EBBeam3D
+from metku.framefem.elements.ebbeam import EBBeam
 from metku.framefem.elements.eb_semi_rigid_beam import EBSemiRigidBeam
 from metku.framefem.elements.rod import Rod
 
@@ -405,15 +405,6 @@ def test_semi_rigid_beam_line_load():
     fem.add_load(ff.LineLoad(1, fem.elements[0], [0, 1], [-Q, -Q], "y"))
     _solve(fem)
     assert abs(fem.elements[0].fint[1]["my"][0]) == pytest.approx(Q * L**2 / 12, rel=1e-6)
-
-
-def test_3d_beam_construction_default_reference_node():
-    fem = ff.FrameFEM()
-    n1 = fem.add_node(0, 0, 0)
-    n2 = fem.add_node(L, 0, 0)
-    fem.add_section(ff.BeamSection(A, I, I, 2 * I))
-    fem.add_material(E, 0.3, 7850e-9)
-    EBBeam3D(n1, n2, fem.sections[0], fem.materials[0])
 
 
 @pytest.mark.parametrize("method", ["ZERO", "zero", "REM", ff.SupportMethod.REM])

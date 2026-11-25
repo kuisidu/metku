@@ -3,9 +3,7 @@
 ``model_from_framefem`` snapshots a legacy model (no unit conversion: the legacy
 model must already use SI-consistent values for the result to be SI);
 ``framefem_from_model`` builds a legacy ``FrameFEM`` for one load id (2D only: the
-legacy 3D elements cannot be analysed, so a 3D legacy model is converted one way).
-Legacy 3D conventions: ``BeamSection.I = [Iy, Iz]`` map to ``inertia_y``/``inertia``;
-the reference node ``nref`` becomes ``Element.orientation = nref - node_i``.
+legacy 3D beam elements were removed: use ``NativeSolver`` for 3D).
 """
 
 from __future__ import annotations
@@ -15,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from .elements.eb_semi_rigid_beam import EBSemiRigidBeam, kRigid
-from .elements.ebbeam import EBBeam, EBBeam3D
+from .elements.ebbeam import EBBeam
 from .elements.rod import Rod
 from .framefem import BeamSection, FrameFEM
 from .framefem import LineLoad as LegacyLineLoad
@@ -61,8 +59,8 @@ def model_from_framefem(fem: FrameFEM, support_id: int | None = None) -> FEMMode
     Legacy load ids become load case ids. ``support_id`` selects the support set
     (default: the one used by the load cases, which must all agree).
     """
-    if fem.dim not in (2, 3):
-        raise ValueError("unsupported legacy model dimension")
+    if fem.dim != 2:
+        raise NotImplementedError("only 2D legacy models are supported (use FEMModel and NativeSolver for 3D)")
     three_d = fem.dim == 3
     dofs = _DOFS_3D if three_d else _DOFS
     if support_id is None:
@@ -97,12 +95,6 @@ def model_from_framefem(fem: FrameFEM, support_id: int | None = None) -> FEMMode
         orientation: tuple[float, float, float] | None = None
         if isinstance(el, Rod):
             kind = ElementKind.TRUSS
-        elif isinstance(el, EBBeam3D):
-            kind = ElementKind.BEAM
-            ref = np.asarray(el.nref.coord, dtype=float) - np.asarray(
-                el.nodes[0].coord, dtype=float
-            )
-            orientation = (float(ref[0]), float(ref[1]), float(ref[2]))
         elif isinstance(el, EBSemiRigidBeam):
             if three_d:
                 raise ValueError("semi-rigid legacy beams are 2D only")

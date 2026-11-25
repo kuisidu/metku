@@ -13,7 +13,7 @@ from matplotlib.animation import FuncAnimation
 from matplotlib.ticker import MaxNLocator
 
 from metku.frame2d.frame2d import *
-from metku.framefem.framefem import *
+from metku.framefem.framefem import FEMNode
 from metku.sections.steel import *
     
 from metku.optimization.structopt import DiscreteVariable

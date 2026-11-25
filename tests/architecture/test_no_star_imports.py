@@ -50,7 +50,7 @@ ALLOWED = {
     "metku/optimization_problems/problems/wi_column.py": 4,
     "metku/optimization_problems/results/renderer.py": 2,
     "metku/optimization_problems/results/result_creator.py": 2,
-    "metku/optimization_problems/results/result_exporter.py": 3,
+    "metku/optimization_problems/results/result_exporter.py": 2,
     "metku/optimization_problems/results/result_plotter.py": 1,
     "metku/optimization_problems/to_csv.py": 2,
     "metku/profiles/steel/__init__.py": 1,

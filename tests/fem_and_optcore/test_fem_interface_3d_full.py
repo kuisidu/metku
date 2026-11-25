@@ -407,54 +407,6 @@ def test_buckling_2d_equals_3d_lift():
 
 
 # --------------------------------------------------------- legacy 3D adapter
-def legacy_cantilever_3d(nref=None):
-    import metku.framefem as ff
-    from metku.framefem.elements.ebbeam import EBBeam3D
-
-    fem = ff.FrameFEM()
-    n0, n1 = fem.add_node(0, 0, 0), fem.add_node(L, 0, 0)
-    fem.add_section(ff.BeamSection(A, IY, IZ, J_STIFF))
-    fem.add_material(E, NU, 7850.0)
-    kw = {} if nref is None else {"nref": ff.FEMNode(-1, *nref)}
-    fem.add_element(EBBeam3D(n0, n1, fem.sections[0], fem.materials[0], **kw))
-    fem.add_support(1, 0, [0, 1, 2, 3, 4, 5])
-    fem.add_load(ff.PointLoad(1, n1, [0, 1, -1, 0, 0, 0], 2e3))
-    fem.add_load(ff.LineLoad(1, fem.elements[0], [0, 1], [-1e3, -1e3], "z", "local"))
-    fem.add_loadcase(1, 1)
-    fem.nodal_dofs()
-    return fem
-
-
-def test_legacy_3d_framefem_snapshot_solves_like_the_model():
-    from metku.framefem.adapter import model_from_framefem
-
-    model = model_from_framefem(legacy_cantilever_3d())
-    assert model.dimension == 3
-    sec = model.sections[0]
-    assert (sec.inertia, sec.inertia_y, sec.torsion_constant) == (IZ, IY, J_STIFF)
-    assert FEMModel.model_validate_json(model.model_dump_json()) == model
-    r = NativeSolver().solve_linear(model)[1]
-    p, q = 2e3, 1e3
-    assert r.displacements[1].uz == pytest.approx(
-        -(p * L**3 / (3 * E * IY) + q * L**4 / (8 * E * IY)), rel=1e-9
-    )
-    assert r.displacements[1].uy == pytest.approx(p * L**3 / (3 * E * IZ), rel=1e-9)
-
-
-def test_legacy_3d_reference_node_becomes_orientation():
-    from metku.framefem.adapter import model_from_framefem
-
-    # reference node on the +Y side: local z points to global +Y, local y to -Z
-    model = model_from_framefem(legacy_cantilever_3d(nref=(0.0, 1.0, 0.0)))
-    r = NativeSolver().solve_linear(model)[1]
-    # the local-z line load acts along -Y and the point load's +Y force along local +z (both
-    # resisted by I_y); the point load's -Z force acts along local +y (strong axis, I_z)
-    assert r.displacements[1].uy == pytest.approx(
-        (2e3 * L**3 / 3 - 1e3 * L**4 / 8) / (E * IY), rel=1e-9
-    )
-    assert r.displacements[1].uz == pytest.approx(-2e3 * L**3 / (3 * E * IZ), rel=1e-9)
-
-
 def test_model_to_legacy_3d_is_not_supported():
     from metku.framefem.adapter import framefem_from_model
 
