@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `pyproject.toml` (hatchling) as the single packaging source; CI, CONTRIBUTING, CODE_OF_CONDUCT, PR template.
 - Declarative FEM interface `metku.framefem.interface`: immutable Pydantic `FEMModel` in, typed `FEMResults`/`BucklingResult` out; `FEMSolver` Protocol with `solve_linear`, `solve_second_order` (P-delta) and `buckling` (SI units, JSON round-trip). 2D and 3D (nodes with `z`, 6 DOF, `Section.inertia_y`/`torsion_constant`, `Element.orientation`, `Element.end_springs` for 3D end releases/springs, 3D loads/results); the native solver does linear, second-order and buckling analysis in 2D and 3D (3D geometric stiffness: axial force only, no lateral-torsional coupling).
-- `adapter.model_from_framefem` also converts legacy 3D models (`EBBeam3D`, `Rod`).
+- `adapter.model_from_framefem` converts legacy 2D models (`EBBeam`, `EBSemiRigidBeam`, `Rod`); legacy 3D beams were removed.
+- Raami ports from frame2d: semi-rigid member ends (`Sj1`/`Sj2`, N*mm/rad), `LoadIDs` attribute access with frame2d spellings, `Raami.serviceability_check`/`print_serviceability` (beam L/300, column H/150, adjustable), `plot_normal_force`, `plot_shear_force`, `plot_buckling`.
 - Raami solves through the `FEMSolver` Protocol (`metku.raami.fem_bridge.FEMModelBuilder`, `Raami.fem.solver`, default `NativeSolver`), in 2D and 3D, with `Raami.second_order_analysis()` and `Raami.buckling_analysis()`; member hinges in 3D release the bending rotations. Runnable demo: `examples/demo_portal_frame.py`.
 - Optional `metku.framefem.opensees.OpenSeesSolver` (extra `opensees`) implementing the same Protocol, used to cross-check the native solver (tests skipped without openseespy); property tests (symmetry, rigid-body modes, equilibrium, rotation invariance); format and loader for stored Robot references in `tests/fem_and_optcore/references/` (no values stored yet).
 - `metku.framefem.native.NativeSolver` (default backend) and `metku.framefem.adapter` (legacy `FrameFEM` <-> `FEMModel`).
@@ -19,7 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - framefem: `support_method='ZERO'` (AttributeError), `EBSemiRigidBeam` `transformation_matrix`/`equivalent_nodal_loads` signatures (and load factor), missing `FEMNode` import in `EBBeam3D`.
+- raami: `Raami.add` accepts `MultiSpanMember` (B3); `ten_bar_truss(design=True)` runs (B4); `lcr` setter and shared default `hinges` list (B7); `catalogue.make_section` accepts steel grade names so `optimum_design` works (B8); `to_abaqus` default options and `ISection.abaqus` (B9).
 - raami: several line loads on one element no longer corrupt internal forces (B2); `PortalTruss` no longer applies truss line loads twice (B1); `FrameNode` coordinate setter after FEM generation works (B6). Legacy FEM rounded element lengths to 3 decimals; raami results now differ from older ones by up to ~2e-6.
+
+### Removed
+
+- Dead duplicate packages `metku.framefem.loads` and `metku.framefem.sections`; legacy `EBBeam3D` (use `FEMModel` + `NativeSolver` for 3D).
 - Core install is enough for raami (incl. trusses and joints), the FEM layer, member checks and the demo: `colorama` (cost printout) is now optional, `metku.optimization.solvers` loads GA/PSO/VNS/BnB/SLP lazily with an error naming the `experimental` extra, and the undeclared `plotly` was added to that extra. Clean-install checks: `tests/packaging` and the `clean-install` CI job.
 
 ### Changed
@@ -34,3 +40,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Migration notes
 
 - Install with `pip install metku`; use `pip install "metku[experimental]"` for optimization solvers.
+

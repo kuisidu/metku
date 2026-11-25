@@ -49,3 +49,7 @@ checks), 3D, second-order analysis and buckling (new, better than frame2d's).
 - SLS limits (L/300 characteristic, L/200 quasi-permanent, column drift H/150 in frame2d): keep as defaults, or use the Finnish national annex values?
 - Is the multi-frame Robot 3D export (`to_robot_3D`) still needed?
 - Should `LoadIDs` keep the legacy integer values (0, 1, 2, 3, 4, 100)?
+
+## Port status
+
+Done: #1 semi-rigid joints (Sj1/Sj2), #6 LoadIDs spellings, #3 SLS checks (Raami.serviceability_check, defaults L/300 and H/150, adjustable), #4 plots (normal, shear, buckling). Done earlier: B1-B4, B6-B9. Open: #2 simple-frame generator, #8/#9 (P2), #5 timber, #10 decision, B5 (eurocodes joints).

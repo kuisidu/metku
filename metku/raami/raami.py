@@ -765,6 +765,57 @@ class Raami:
         if show:
             plt.show()
 
+    def _plot_force_diagram(self, key, unit, scale, show, load_id, loads=True):
+        """ Draws the diagram of the internal force ``key`` ('fx' normal, 'fz' shear)
+            of every element as a polyline offset perpendicular to the member (2D). """
+        self.plot(print_text=False, loads=loads, show=False, color=False)
+        for member in self.members.values():
+            for part in (member.members if hasattr(member, "members") else [member]):
+                if not part.fem_elements:
+                    continue
+                X, Y = [], []
+                for elem in part.fem_elements:
+                    p0, p1 = np.asarray(elem.nodes[0].coord), np.asarray(elem.nodes[1].coord)
+                    d = (p1 - p0) / np.linalg.norm(p1 - p0)
+                    n = np.array([-d[1], d[0]])
+                    f0, f1 = elem.fint[load_id][key][0], elem.fint[load_id][key][1]
+                    # fint end values are (-R_start, +R_end) for 'fx' and (+R_start, -R_end) for 'fz'
+                    for p, f in ((p0, f0), (p1, f1)):
+                        q = p + n * f * 1e-3 * scale
+                        X.append(q[0])
+                        Y.append(q[1])
+                    X.append(p1[0])
+                    Y.append(p1[1])
+                    X.append(p0[0])
+                    Y.append(p0[1])
+                plt.plot(X, Y, color='gray')
+                vals = [elem.fint[load_id][key][0] * 1e-3 for elem in part.fem_elements]
+                vals.append(part.fem_elements[-1].fint[load_id][key][1] * 1e-3)
+                k = int(np.argmax(np.abs(vals)))
+                elem = part.fem_elements[min(k, len(part.fem_elements) - 1)]
+                p = np.asarray(elem.nodes[0 if k < len(part.fem_elements) else 1].coord)
+                plt.text(p[0], p[1], f"{vals[k]:.1f} {unit}")
+        if show:
+            plt.show()
+
+    def plot_normal_force(self, scale=1, show=True, load_id=LoadIDs['ULS'], loads=True):
+        """ Draws the normal force diagram (kN; scale mm per kN, 2D) """
+        self._plot_force_diagram('fx', 'kN', scale, show, load_id, loads)
+
+    def plot_shear_force(self, scale=1, show=True, load_id=LoadIDs['ULS'], loads=True):
+        """ Draws the shear force diagram (kN; scale mm per kN, 2D) """
+        self._plot_force_diagram('fz', 'kN', scale, show, load_id, loads)
+
+    def plot_buckling(self, mode=0, scale=1000.0, show=True, **kwargs):
+        """ Draws buckling mode ``mode`` (run ``buckling_analysis`` first); the critical load
+            factor is written in the title. """
+        if not hasattr(self, "buckling_factors"):
+            raise RuntimeError("run buckling_analysis() before plot_buckling()")
+        self.fem.draw(buckling_mode=mode, scale=scale)
+        plt.title(f"Buckling mode {mode}: alpha_cr = {self.buckling_factors[mode]:.3f}")
+        if show:
+            plt.show()
+
     def plot_deflection(self, scale=1, prec=4, show=True, load_id=LoadIDs["ULS"], **kwargs):
         """ Draws deflected shape of the frame
 
