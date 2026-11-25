@@ -599,9 +599,6 @@ class PortalTruss(Raami):
             """
             
         elif part == 'column':
-            if not (load_id in self.load_ids):
-                self.load_ids.append(load_id)
-            
             load_name = 'COL'
             if member == 'left':
                 mem = self.columns[0]
