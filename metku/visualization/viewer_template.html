@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>__TITLE__</title>
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; display: flex; height: 100vh; }
+  #panel { width: 270px; padding: 12px; overflow-y: auto; border-right: 1px solid #ddd; box-sizing: border-box; }
+  #plot { flex: 1; min-width: 0; }
+  fieldset { margin: 0 0 12px; border: 1px solid #ddd; border-radius: 6px; }
+  legend { font-weight: 600; }
+  label { display: block; margin: 3px 0; }
+  select, input[type=number] { width: 100%; box-sizing: border-box; }
+  input[type=range] { width: 100%; }
+  .hint { color: #666; font-size: 12px; }
+  .disabled { opacity: 0.45; }
+  button { width: 100%; padding: 6px; }
+</style>
+__PLOTLYJS__
+</head>
+<body>
+<div id="panel">
+  <fieldset><legend>Load case</legend><select id="case"></select></fieldset>
+  <fieldset><legend>Deflection</legend>
+    <label><input type="checkbox" id="show-deflection"> Show deformed shape</label>
+    <input type="range" id="deflection-slider" min="-3" max="3" step="0.01">
+    <label>Scale factor <input type="number" id="deflection-num" min="0" step="any"></label>
+    <div class="hint" id="deflection-mult"></div>
+  </fieldset>
+  <fieldset><legend>Forces / moments</legend>
+    <div id="components"></div>
+    <label><input type="checkbox" id="show-diagram"> Diagram</label>
+    <label><input type="checkbox" id="show-values"> Values (min/max per member, hover)</label>
+    <div id="diagram-box">
+      <input type="range" id="diagram-slider" min="-3" max="3" step="0.01">
+      <label>Diagram scale <input type="number" id="diagram-num" min="0" step="any"></label>
+      <div class="hint"><span id="diagram-unit"></span> <span id="diagram-mult"></span></div>
+    </div>
+  </fieldset>
+  <fieldset><legend>Supports</legend>
+    <label><input type="checkbox" id="show-reactions"> Reaction forces</label>
+  </fieldset>
+  <button id="autofit">Auto-fit scales</button>
+  <p class="hint">N tension positive, M sagging positive (moments drawn on the tension side). Forces in kN, moments in kNm, lengths in mm.</p>
+</div>
+<div id="plot"></div>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script>
+__VIEWERJS__
+initViewer(JSON.parse(document.getElementById("payload").textContent));
+</script>
+</body>
+</html>

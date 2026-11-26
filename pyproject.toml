@@ -50,6 +50,8 @@ experimental = [
     "plotly>=5",
 ]
 gurobi = ["gurobipy>=11"]
+# Interactive result viewer (metku.visualization).
+viz = ["plotly>=5"]
 opensees = ["openseespy"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 dev = [

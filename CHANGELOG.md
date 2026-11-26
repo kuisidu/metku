@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Interactive result viewer `metku.visualization.ResultViewer` / `Raami.view_results()` (optional extra `viz`, plotly): deflections, one force/moment component at a time (2D: N, V, M; 3D: N, Vy, Vz, T, My, Mz) as diagram and/or values (min/max per member, hover), support reactions, load case dropdown, separate deflection and diagram scale sliders with auto-fit. Standalone HTML output. Plan: `docs/refactoring/08-result-viewer.md`; demo: `examples/demo_result_viewer.py`.
 - `pyproject.toml` (hatchling) as the single packaging source; CI, CONTRIBUTING, CODE_OF_CONDUCT, PR template.
 - Declarative FEM interface `metku.framefem.interface`: immutable Pydantic `FEMModel` in, typed `FEMResults`/`BucklingResult` out; `FEMSolver` Protocol with `solve_linear`, `solve_second_order` (P-delta) and `buckling` (SI units, JSON round-trip). 2D and 3D (nodes with `z`, 6 DOF, `Section.inertia_y`/`torsion_constant`, `Element.orientation`, `Element.end_springs` for 3D end releases/springs, 3D loads/results); the native solver does linear, second-order and buckling analysis in 2D and 3D (3D geometric stiffness: axial force only, no lateral-torsional coupling).
 - `adapter.model_from_framefem` converts legacy 2D models (`EBBeam`, `EBSemiRigidBeam`, `Rod`); legacy 3D beams were removed.
