@@ -15,6 +15,7 @@ function resolve(data, st) {
     deflection_scale: num(st.deflection_scale, fit.deflection),
     show_reactions: !!st.show_reactions,
     show_loads: st.show_loads === undefined ? true : !!st.show_loads,
+    show_sections: !!st.show_sections,
     component: comp,
     show_diagram: !!st.show_diagram,
     show_values: !!st.show_values,
@@ -279,6 +280,25 @@ function buildTraces(data, st) {
     line: { color: lcolor, width: 2 } }));
   traces.push(mkTrace(dim, lx, { mode: "text", name: "Applied load values", text: ltext,
     textposition: "top center", hoverinfo: "skip", showlegend: false, textfont: { color: lcolor } }));
+  if (st.show_sections) {
+    const amax = Math.max(0, ...data.profiles.map((p) => p.A)) || 1;
+    data.profiles.forEach((p, i) => {
+      const seg = new Lines(dim), mid = Array.from({ length: dim }, () => []), text = [];
+      elems.forEach((e, k) => {
+        if (e.s !== i) return;
+        const p0 = nodes[e.n[0]], p1 = nodes[e.n[1]];
+        seg.segment(p0, p1);
+        pushAt(mid, p0.map((v, d) => (v + p1[d]) / 2));
+        text.push(`${data.members[e.m]}, element ${k}<br>${p.name} (${p.type})` +
+          `<br>A = ${p.A.toFixed(0)} mm², depth = ${p.h.toFixed(0)} mm`);
+      });
+      const width = 2 + 10 * Math.sqrt(p.A / amax);
+      traces.push(mkTrace(dim, seg.c, { mode: "lines", name: `${p.name} (${p.type}, A=${p.A.toFixed(0)} mm²)`,
+        hoverinfo: "skip", line: { color: p.color, width } }));
+      traces.push(mkTrace(dim, mid, { mode: "markers", name: `${p.name} hover`, text,
+        hoverinfo: "text", showlegend: false, marker: { size: 8, color: p.color, opacity: 0.01 } }));
+    });
+  }
   return traces;
 }
 
@@ -348,6 +368,7 @@ function initViewer(payload) {
   bind("show-deflection", "show_deflection");
   bind("show-reactions", "show_reactions");
   bind("show-loads", "show_loads");
+  bind("show-sections", "show_sections");
   bind("show-diagram", "show_diagram");
   bind("show-values", "show_values");
 

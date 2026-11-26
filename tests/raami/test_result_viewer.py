@@ -251,6 +251,7 @@ def test_js_and_python_builders_agree(tmp_path):
         ResultViewState(component="M", show_reactions=True),
         ResultViewState(component="V", show_diagram=False, deflection_scale=3.0),
         ResultViewState(component="N", show_values=False, diagram_scale=0.25),
+        ResultViewState(show_sections=True, component="M"),
     ]), (ResultViewer(cantilever_3d()), [
         ResultViewState(component="Mz", show_reactions=True),
         ResultViewState(component="My", show_deflection=False),
@@ -279,7 +280,7 @@ def test_js_and_python_builders_agree(tmp_path):
     results = json.loads(out.stdout)
     for job, res in zip(jobs, results, strict=True):
         assert res["res"] == job["state"]
-        assert len(res["js"]) == len(job["py"]) == 12
+        assert len(res["js"]) == len(job["py"]) >= 12
         for tjs, tpy in zip(res["js"], job["py"], strict=True):
             for axis in "xyz":
                 assert (axis in tjs) == (axis in tpy)
@@ -383,3 +384,21 @@ def test_colours_tension_blue_compression_red_and_member_hover():
     assert len(set(c3.values())) >= 5 and c3["Vz"] != c3["Vy"]
     hover = viewer.traces(ResultViewState(component="M"))[4]["text"]
     assert all("member max = " in s and ", min = " in s for s in hover)
+
+
+def test_section_view_colours_and_legend_by_profile():
+    f, _, _ = portal_frame()  # HEA columns, IPE beam
+    solve(f)
+    viewer = ResultViewer.from_raami(f)
+    profs = viewer.data["profiles"]
+    assert sorted(p["name"] for p in profs) == ["HE 240 A", "IPE 360"]
+    assert len(viewer.traces(ResultViewState())) == 12  # off: no extra traces
+    t = viewer.traces(ResultViewState(show_sections=True))
+    assert len(t) == 12 + 2 * len(profs)
+    lines = [x for x in t[12:] if x["mode"] == "lines"]
+    assert {x["name"].split(" (")[0] for x in lines} == {"HE 240 A", "IPE 360"}
+    assert len({x["line"]["color"] for x in lines}) == 2
+    hover = [s for x in t[12:] if x["mode"] == "markers" for s in x["text"]]
+    assert any("IPE 360" in s and "A = " in s for s in hover)
+    widths = {x["name"].split(" (")[0]: x["line"]["width"] for x in lines}
+    assert widths["IPE 360"] != widths["HE 240 A"]

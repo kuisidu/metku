@@ -55,6 +55,8 @@ _TENSION_HATCH = (
     "My",
 )  # hatch in the tension colour (moments sit on the tension side)
 _SIGNED = ("N",)  # compression part hatched in the compression colour
+_PROFILE_COLORS = ("#0ea5e9", "#f59e0b", "#10b981", "#a855f7", "#ef4444", "#14b8a6", "#84cc16",
+                   "#ec4899", "#6366f1", "#78716c")  # fmt: skip
 
 # component -> (fint key, unit, label)
 _COMPONENTS_2D = {
@@ -97,6 +99,7 @@ class ResultViewState:
     deflection_scale: float | None = None
     show_reactions: bool = False
     show_loads: bool = True
+    show_sections: bool = False
     component: str | None = None
     show_diagram: bool = True
     show_values: bool = True
@@ -128,6 +131,7 @@ class ResultViewState:
             if self.deflection_scale is None else float(self.deflection_scale),
             "show_reactions": bool(self.show_reactions),
             "show_loads": bool(self.show_loads),
+            "show_sections": bool(self.show_sections),
             "component": comp,
             "show_diagram": bool(self.show_diagram),
             "show_values": bool(self.show_values),
@@ -238,10 +242,28 @@ def build_data(
 
     elements, dirs = [], {c: [] for c in comps}
     geometry = []
+    profiles: dict[str, int] = {}
+    profile_list: list[dict[str, Any]] = []
     for k, el in enumerate(fem.elements):
         length, axes = _local_axes(el, dim)
         geometry.append((length, axes))
-        elements.append({"n": [node_idx[id(n)] for n in el.nodes], "m": member_of[k], "L": length})
+        sec = el.section
+        pname = str(sec) if type(sec).__module__ != "builtins" and not isinstance(sec, type) else ""
+        pname = pname if pname and "object at" not in pname else type(sec).__name__
+        if pname not in profiles:
+            profiles[pname] = len(profile_list)
+            depth = next((float(getattr(sec, a)) for a in ("h", "D") if hasattr(sec, a)), 0.0)
+            profile_list.append({
+                "name": pname,
+                "type": getattr(sec, "__name__", type(sec).__name__),
+                "A": float(getattr(sec, "A", 0.0)),
+                "h": depth,
+                "color": _PROFILE_COLORS[len(profile_list) % len(_PROFILE_COLORS)],
+            })  # fmt: skip
+        elements.append({
+            "n": [node_idx[id(n)] for n in el.nodes], "m": member_of[k], "L": length,
+            "s": profiles[pname],
+        })  # fmt: skip
         for c in comps:
             axis, sign = _DIRECTION[c]
             dirs[c].append(_num(sign * axes[axis]))
@@ -332,6 +354,7 @@ def build_data(
                       for c in comps},
         },  # fmt: skip
         "signed": list(_SIGNED),
+        "profiles": profile_list,
         "arc": _ARC * size,
         "reaction_names": (["Fx", "Fy", "Fz"][:dim], ["Mz"] if dim == 2 else ["Mx", "My", "Mz"]),
     }  # fmt: skip
@@ -626,6 +649,29 @@ def build_traces(data: Mapping[str, Any], st: Mapping[str, Any]) -> list[dict[st
     traces.append(_trace(dim, lx, mode="text", name="Applied load values", text=ltext,
                          textposition="top center", hoverinfo="skip", showlegend=False,
                          textfont={"color": lcolor}))  # fmt: skip
+    if st["show_sections"]:
+        profs = data["profiles"]
+        amax = max((p["A"] for p in profs), default=0.0) or 1.0
+        for i, p in enumerate(profs):
+            seg = _Lines(dim)
+            mid, text = _off(dim), []
+            for k, e in enumerate(elems):
+                if e["s"] != i:
+                    continue
+                p0, p1 = nodes[e["n"][0]], nodes[e["n"][1]]
+                seg.segment(p0, p1)
+                for d in range(dim):
+                    mid[d].append(float((p0[d] + p1[d]) / 2))
+                text.append(
+                    f"{data['members'][e['m']]}, element {k}<br>{p['name']} ({p['type']})"
+                    f"<br>A = {p['A']:.0f} mm², depth = {p['h']:.0f} mm"
+                )
+            width = 2 + 10 * (p["A"] / amax) ** 0.5
+            traces.append(seg.trace(mode="lines", name=f"{p['name']} ({p['type']}, A={p['A']:.0f} mm²)",
+                                    hoverinfo="skip", line={"color": p["color"], "width": width}))  # fmt: skip
+            traces.append(_trace(dim, mid, mode="markers", name=f"{p['name']} hover", text=text,
+                                 hoverinfo="text", showlegend=False,
+                                 marker={"size": 8, "color": p["color"], "opacity": 0.01}))  # fmt: skip
     return traces
 
 
