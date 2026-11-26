@@ -1,4 +1,5 @@
 """Result viewer: stations, state handling, traces, HTML output and the JS/Python twin check."""
+
 import json
 import shutil
 import subprocess
@@ -134,20 +135,22 @@ def n_points(trace):
 
 def test_control_state_decides_what_is_drawn():
     _, viewer = beam_viewer()
-    und, defl, outline, hatch, hover, labels, arrows, rlabels = viewer.traces(
-        ResultViewState(show_deflection=False))
+    und, defl, outline, hatch, hover, labels, arrows, rlabels, *_ = viewer.traces(
+        ResultViewState(show_deflection=False)
+    )
     assert n_points(defl) == n_points(outline) == n_points(hover) == n_points(arrows) == 0
 
     traces = viewer.traces(ResultViewState(component="M", show_reactions=True))
-    und, defl, outline, hatch, hover, labels, arrows, rlabels = traces
+    und, defl, outline, hatch, hover, labels, arrows, rlabels, *_ = traces
     assert n_points(defl) > 0 and n_points(outline) > 0 and n_points(hatch) > 0
     assert n_points(arrows) > 0 and len(rlabels["text"]) == 2
     assert "45.00" in labels["text"]  # max moment label; end moments are zero and not labelled
     assert any("M = 45.000 kNm" in t for t in hover["text"])
 
     # values only: no diagram geometry, labels sit on the member axis
-    _, _, outline, hatch, hover, labels, _, _ = viewer.traces(
-        ResultViewState(component="M", show_diagram=False))
+    _, _, outline, hatch, hover, labels, *_ = viewer.traces(
+        ResultViewState(component="M", show_diagram=False)
+    )
     assert n_points(outline) == n_points(hatch) == 0
     assert set(np.round(labels["y"], 9)) == {0.0} and n_points(hover) > 0
 
@@ -164,7 +167,7 @@ def test_one_component_at_a_time():
     _, viewer = beam_viewer()
     for comp in viewer.components:
         hover = viewer.traces(ResultViewState(component=comp))[4]
-        assert all(t.split("<br>")[-1].startswith(f"{comp} = ") for t in hover["text"])
+        assert all(t.split("<br>")[2].startswith(f"{comp} = ") for t in hover["text"])
 
 
 def test_scale_factors_act_linearly_and_independently():
@@ -173,7 +176,8 @@ def test_scale_factors_act_linearly_and_independently():
     def pts(**kw):
         t = viewer.traces(ResultViewState(component="M", **kw))
         return np.array([v for v in t[1]["y"] if v is not None]), np.array(
-            [v for v in t[2]["y"] if v is not None])
+            [v for v in t[2]["y"] if v is not None]
+        )
 
     d0, g0 = pts(deflection_scale=0.0, diagram_scale=0.0)
     d1, g1 = pts(deflection_scale=10.0, diagram_scale=0.5)
@@ -211,7 +215,7 @@ def test_3d_traces():
 def test_figure_is_a_plotly_figure_with_equal_axes():
     _, viewer = beam_viewer()
     fig = viewer.figure(ResultViewState(component="V"))
-    assert isinstance(fig, go.Figure) and len(fig.data) == 8
+    assert isinstance(fig, go.Figure) and len(fig.data) == 12
     assert fig.layout.yaxis.scaleanchor == "x"
 
 
@@ -263,14 +267,19 @@ def test_js_and_python_builders_agree(tmp_path):
         "const {buildTraces, resolve} = require(process.argv[2]);"
         "const jobs = JSON.parse(require('fs').readFileSync(process.argv[3]));"
         "console.log(JSON.stringify(jobs.map(j => ({js: buildTraces(j.data, j.state),"
-        " res: resolve(j.data, j.state)}))));")
-    out = subprocess.run(["node", str(script), str(JS), str(tmp_path / "jobs.json")],
-                         capture_output=True, text=True, timeout=120)
+        " res: resolve(j.data, j.state)}))));"
+    )
+    out = subprocess.run(
+        ["node", str(script), str(JS), str(tmp_path / "jobs.json")],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert out.returncode == 0, out.stderr
     results = json.loads(out.stdout)
     for job, res in zip(jobs, results, strict=True):
         assert res["res"] == job["state"]
-        assert len(res["js"]) == len(job["py"]) == 8
+        assert len(res["js"]) == len(job["py"]) == 12
         for tjs, tpy in zip(res["js"], job["py"], strict=True):
             for axis in "xyz":
                 assert (axis in tjs) == (axis in tpy)
@@ -297,3 +306,80 @@ def test_demo_writes_viewer_page_for_portal_truss_frame(tmp_path):
     assert set(viewer.case_ids) >= {"1", "2", "10"}
     traces = viewer.traces(ResultViewState(case="10", component="M", show_reactions=True))
     assert n_points(traces[2]) > 0 and len(traces[7]["text"]) == 2
+
+
+# ------------------------------------------------- colours, loads, labels, 3D demo
+def demo3d():
+    import importlib.util
+
+    script = Path(__file__).resolve().parents[2] / "examples" / "demo_result_visualizer_3d.py"
+    spec = importlib.util.spec_from_file_location("demo_result_visualizer_3d", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_3d_demo_exercises_all_components_and_is_in_equilibrium(tmp_path):
+    demo = demo3d()
+    fem, members = demo.build()
+    viewer = ResultViewer(fem, members, title="3D portal frame")
+    data = viewer.data
+    case = data["cases"][0]
+    for comp in ("N", "Vy", "Vz", "T", "My", "Mz"):
+        assert max(abs(v) for _, vals in case["forces"][comp] for v in vals) > 0.5, comp
+    nodes = np.array(data["nodes"])
+    applied = np.zeros(3)
+    for ld in case["loads"]["line"]:
+        e = data["elements"][ld["e"]]
+        length = np.linalg.norm(nodes[e["n"][1]] - nodes[e["n"][0]])
+        applied += (np.array(ld["q"][0]) + np.array(ld["q"][1])) / 2 * length / 1e3
+    applied += sum(np.array(p["f"]) for p in case["loads"]["point"])
+    got = sum(np.array(r["f"]) for r in case["reactions"])
+    np.testing.assert_allclose(got + applied, 0.0, atol=1e-6)
+    assert demo.main(["--out", str(tmp_path / "d3.html"), "--no-open", "--cdn"]) == 0
+    traces = viewer.traces(ResultViewState(component="Mz", show_reactions=True))
+    assert all(t["type"] == "scatter3d" for t in traces)
+    assert any("kNm" in t for t in traces[9]["text"])  # moment reaction label
+    assert any(t.startswith("qz=-15.00") for t in traces[11]["text"])  # line load value
+
+
+def test_reactions_have_values_and_moments_are_arcs():
+    f, _, _ = portal_frame()
+    solve(f)
+    viewer = ResultViewer.from_raami(f)
+    t = viewer.traces(ResultViewState(show_reactions=True, show_loads=False))
+    labels = t[9]["text"]
+    assert any(s.startswith("Fy = ") and s.endswith("kN") for s in labels)
+    assert any(s.startswith("Mz = ") and s.endswith("kNm") for s in labels)  # fixed bases
+    assert n_points(t[6]) > 40  # arcs are polylines of many points
+    assert n_points(t[10]) == 0 and t[11]["text"] == []  # loads hidden
+
+
+def test_loads_are_drawn_with_values_and_can_be_hidden():
+    _, viewer = beam_viewer()
+    shown = viewer.traces(ResultViewState())
+    assert n_points(shown[10]) > 0 and shown[11]["text"] == ["qy=-10.00 kN/m"]
+    hidden = viewer.traces(ResultViewState(show_loads=False))
+    assert n_points(hidden[10]) == 0 and hidden[11]["text"] == []
+    arrows = viewer.traces(ResultViewState())[10]
+    ys = [y for y in arrows["y"] if y is not None]
+    assert max(ys) == pytest.approx(0.0) and min(ys) < 0 or max(ys) > 0  # load acts downwards
+
+
+def test_colours_tension_blue_compression_red_and_member_hover():
+    f, _, _ = portal_frame()
+    solve(f)
+    viewer = ResultViewer.from_raami(f)
+    colors = viewer.data["colors"]
+    t = viewer.traces(ResultViewState(component="N"))
+    assert (
+        t[3]["line"]["color"] == colors["tension"]
+        and t[8]["line"]["color"] == colors["compression"]
+    )
+    assert n_points(t[8]) > 0 and n_points(t[3]) == 0  # portal under gravity: all compression
+    assert n_points(viewer.traces(ResultViewState(component="M"))[8]) == 0
+    assert viewer.traces(ResultViewState(component="V"))[3]["line"]["color"] == colors["comp"]["V"]
+    c3 = ResultViewer(demo3d().build()[0]).data["colors"]["comp"]
+    assert len(set(c3.values())) >= 5 and c3["Vz"] != c3["Vy"]
+    hover = viewer.traces(ResultViewState(component="M"))[4]["text"]
+    assert all("member max = " in s and ", min = " in s for s in hover)

@@ -29,7 +29,32 @@ _KN = 1e3
 _KNM = 1e6
 _FIT = 0.1  # auto-fit: largest displacement / diagram / arrow = 10 % of the model size
 _LABEL_MIN = 0.05  # values below 5 % of the largest are labelled by hover only
-_NSTATIONS = 11  # stations of an element with line loads (2 without)
+_NSTATIONS = 11  # stations of an element with line loads
+_NFREE = 5  # stations of an unloaded element (values are linear; extra stations help hovering)
+_ARC = 0.04  # radius of moment arcs relative to the model size
+_COLORS = {
+    "comp": {
+        "N": "#374151",
+        "V": "#ea580c",
+        "Vy": "#ea580c",
+        "Vz": "#ca8a04",
+        "T": "#6d28d9",
+        "M": "#1e3a8a",
+        "Mz": "#1e3a8a",
+        "My": "#0e7490",
+    },  # fmt: skip
+    "tension": "#2563eb",
+    "compression": "#dc2626",
+    "load": "#db2777",
+    "reaction": "#16a34a",
+}
+_TENSION_HATCH = (
+    "N",
+    "M",
+    "Mz",
+    "My",
+)  # hatch in the tension colour (moments sit on the tension side)
+_SIGNED = ("N",)  # compression part hatched in the compression colour
 
 # component -> (fint key, unit, label)
 _COMPONENTS_2D = {
@@ -71,6 +96,7 @@ class ResultViewState:
     show_deflection: bool = True
     deflection_scale: float | None = None
     show_reactions: bool = False
+    show_loads: bool = True
     component: str | None = None
     show_diagram: bool = True
     show_values: bool = True
@@ -101,6 +127,7 @@ class ResultViewState:
             "deflection_scale": fit["deflection"]
             if self.deflection_scale is None else float(self.deflection_scale),
             "show_reactions": bool(self.show_reactions),
+            "show_loads": bool(self.show_loads),
             "component": comp,
             "show_diagram": bool(self.show_diagram),
             "show_values": bool(self.show_values),
@@ -234,7 +261,7 @@ def build_data(
         for k, el in enumerate(fem.elements):
             length, axes = geometry[k]
             loads = loads_by_elem.get(k, [])
-            xi = np.linspace(0.0, 1.0, _NSTATIONS) if loads else np.array([0.0, 1.0])
+            xi = np.linspace(0.0, 1.0, _NSTATIONS if loads else _NFREE)
             fint = (el.fint2 if second_order else el.fint)[lid]
             values = _stations(fint, _local_load(loads, axes), length, dim, xi, comps)
             for c, (_, unit, _) in comps.items():
@@ -256,9 +283,36 @@ def build_data(
             "diagram": {c: _FIT * size / p if p > 0 else 1.0 for c, p in peak.items()},
             "reaction": _FIT * size / fmax if fmax > 0 else 1.0,
         }  # fmt: skip
+        line_loads, point_loads = [], []
+        for k, lds in loads_by_elem.items():
+            for ld in lds:
+                unit = np.zeros(dim)
+                unit[{"x": 0, "y": 1, "z": 2}[LoadDirection.coerce(ld.dir).value]] = 1.0
+                local = CoordinateSystem.coerce(ld.coords) is CoordinateSystem.LOCAL
+                g = geometry[k][1].T @ unit if local else unit
+                q0, q1 = (float(v) * ld.f * g for v in ld.qval)
+                line_loads.append({"e": k, "q": [_num(q0), _num(q1)]})  # N/mm = kN/m
+        for ld in fem.loads:
+            if hasattr(ld, "node") and ld.sid == lid:
+                v = np.zeros(3 if dim == 2 else 6)
+                v[: len(ld.v)] = np.asarray(ld.v, dtype=float) * ld.f
+                point_loads.append({
+                    "node": node_idx[id(ld.node)],
+                    "f": _num(v[:dim] / _KN),
+                    "m": _num(v[dim:] / _KNM),
+                })  # fmt: skip
+        qmax = max((float(np.linalg.norm(q)) for ll in line_loads for q in ll["q"]), default=0.0)
+        pmax = max((float(np.linalg.norm(p["f"])) for p in point_loads), default=0.0)
+        loads = {
+            "line": line_loads,
+            "point": point_loads,
+            "kq": 0.08 * size / qmax if qmax > 0 else 1.0,
+            "kp": _FIT * size / pmax if pmax > 0 else 1.0,
+        }  # fmt: skip
         name = (load_names or {}).get(lid)
         cases.append({"id": cid, "name": f"{cid}: {name}" if name else cid,
-                      "u": [_num(r) for r in u], "forces": forces, "reactions": reactions})  # fmt: skip
+                      "u": [_num(r) for r in u], "forces": forces, "reactions": reactions,
+                      "loads": loads})  # fmt: skip
 
     return {
         "title": title,
@@ -271,6 +325,14 @@ def build_data(
         "dirs": dirs,
         "cases": cases,
         "fit": fit,
+        "colors": {
+            **_COLORS,
+            "comp": {c: _COLORS["comp"][c] for c in comps},
+            "hatch": {c: _COLORS["tension"] if c in _TENSION_HATCH else _COLORS["comp"][c]
+                      for c in comps},
+        },  # fmt: skip
+        "signed": list(_SIGNED),
+        "arc": _ARC * size,
         "reaction_names": (["Fx", "Fy", "Fz"][:dim], ["Mz"] if dim == 2 else ["Mx", "My", "Mz"]),
     }  # fmt: skip
 
@@ -303,6 +365,56 @@ def _trace(dim: int, coords: Sequence[Sequence[Any]], **kw: Any) -> dict[str, An
 
 def _off(dim: int) -> list[list[Any]]:
     return [[] for _ in range(dim)]
+
+
+def _perp(d: np.ndarray) -> np.ndarray:
+    """Unit vector perpendicular to the unit vector d (2D: rotated 90 degrees)."""
+    if len(d) == 2:
+        return np.array([-d[1], d[0]])
+    ref = np.zeros(3)
+    ref[int(np.argmin(np.abs(d)))] = 1.0
+    p = np.cross(d, ref)
+    return p / np.linalg.norm(p)
+
+
+def _barbs(lines: _Lines, tip: np.ndarray, d: np.ndarray, h: float) -> None:
+    p = _perp(d)
+    for s in (1.0, -1.0):
+        lines.segment(tip, tip - h * d + s * 0.4 * h * p)
+
+
+def _arrow(lines: _Lines, tail: np.ndarray, head: np.ndarray) -> None:
+    v = head - tail
+    length = float(np.linalg.norm(v))
+    if length > 0:
+        lines.segment(tail, head)
+        _barbs(lines, head, v / length, 0.25 * length)
+
+
+def _arc(lines: _Lines, centre: np.ndarray, axis: int, sign: float, r: float) -> np.ndarray:
+    """Three-quarter circle about ``axis`` (right-hand rule for sign > 0) with an arrowhead."""
+    i, j = {0: (1, 2), 1: (2, 0), 2: (0, 1)}[axis]
+    n = 20
+    pts = []
+    for k in range(n + 1):
+        t = sign * k * 1.5 * np.pi / n
+        p = np.array(centre, dtype=float)
+        p[i] += r * np.cos(t)
+        p[j] += r * np.sin(t)
+        pts.append(p)
+    lines.segment(*pts)
+    d = pts[-1] - pts[-2]
+    _barbs(lines, pts[-1], d / np.linalg.norm(d), 0.35 * r)
+    return pts[0]
+
+
+def _line_text(q0: np.ndarray, q1: np.ndarray) -> str:
+    parts = []
+    for a, (u, v) in enumerate(zip(q0, q1, strict=True)):
+        if max(abs(u), abs(v)) > 1e-12:
+            val = f"{u:.2f}" if abs(u - v) < 1e-9 else f"{u:.2f}..{v:.2f}"
+            parts.append(f"q{'xyz'[a]}={val}")
+    return ", ".join(parts) + " kN/m"
 
 
 def build_layout(data: Mapping[str, Any]) -> dict[str, Any]:
@@ -343,17 +455,27 @@ def build_traces(data: Mapping[str, Any], st: Mapping[str, Any]) -> list[dict[st
     traces.append(deformed.trace(mode="lines", name="Deformed shape", hoverinfo="skip",
                                  line={"color": "#2563eb", "width": 3, "dash": "dash"}))  # fmt: skip
 
-    outline, hatch = _Lines(dim), _Lines(dim)
+    outline, hatch, hatch_neg = _Lines(dim), _Lines(dim), _Lines(dim)
     hover, hover_text = _off(dim), []
     label, label_text, label_hover = _off(dim), [], []
     comp = st["component"]
     active = comp is not None and (st["show_diagram"] or st["show_values"])
     name = comp or "Diagram"
-    color = "#dc2626"
+    colors = data["colors"]
+    color = colors["comp"][comp] if comp else "#6b7280"
+    hatch_color = colors["hatch"][comp] if comp else "#6b7280"
+    signed = comp in data["signed"]
     if active:
         unit = data["components"][comp]["unit"]
         label_name = data["components"][comp]["label"]
         scale = st["diagram_scale"] if st["show_diagram"] else 0.0
+        extremes = {}
+        for g in range(len(data["members"])):
+            allv = [
+                v for k, e in enumerate(elems) if e["m"] == g for v in case["forces"][comp][k][1]
+            ]
+            if allv:
+                extremes[g] = (max(allv), min(allv))
         stations = []  # per element: (positions, base, xi, values)
         for k, e in enumerate(elems):
             xi, vals = (np.array(a, dtype=float) for a in case["forces"][comp][k])
@@ -363,15 +485,17 @@ def build_traces(data: Mapping[str, Any], st: Mapping[str, Any]) -> list[dict[st
             stations.append((pos, base, xi, vals))
             if st["show_diagram"]:
                 for a in range(len(xi)):
-                    hatch.segment(base[a], pos[a])
+                    (hatch_neg if signed and vals[a] < 0 else hatch).segment(base[a], pos[a])
                 for a in range(len(xi) - 1):
                     outline.segment(pos[a], pos[a + 1])
+            hi_m, lo_m = extremes[e["m"]]
             for a in range(len(xi)):
                 for d in range(dim):
                     hover[d].append(float(pos[a][d]))
                 hover_text.append(
                     f"{data['members'][e['m']]}, element {k}<br>x = {xi[a] * e['L']:.0f} mm"
                     f"<br>{comp} = {vals[a]:.3f} {unit}"
+                    f"<br>member max = {hi_m:.3f}, min = {lo_m:.3f} {unit}"
                 )
         threshold = _LABEL_MIN * max((float(np.abs(s[3]).max()) for s in stations), default=0.0)
         if st["show_values"]:
@@ -394,8 +518,11 @@ def build_traces(data: Mapping[str, Any], st: Mapping[str, Any]) -> list[dict[st
         name = f"{comp} [{unit}]"
     traces.append(outline.trace(mode="lines", name=f"{name} diagram", hoverinfo="skip",
                                 line={"color": color, "width": 3}))  # fmt: skip
-    traces.append(hatch.trace(mode="lines", name=f"{name} hatch", hoverinfo="skip",
-                              showlegend=False, line={"color": color, "width": 1}))  # fmt: skip
+    tension_hatch = hatch_color == colors["tension"]
+    traces.append(hatch.trace(mode="lines", name="Tension side" if tension_hatch else f"{name} hatch",
+                              hoverinfo="skip",
+                              showlegend=bool(active and st["show_diagram"] and tension_hatch),
+                              line={"color": hatch_color, "width": 1}))  # fmt: skip
     traces.append(_trace(dim, hover, mode="markers", name=f"{name} stations", text=hover_text,
                          hoverinfo="text", showlegend=False,
                          marker={"size": 4, "color": color, "opacity": 0.5}))  # fmt: skip
@@ -405,6 +532,7 @@ def build_traces(data: Mapping[str, Any], st: Mapping[str, Any]) -> list[dict[st
 
     arrows = _Lines(dim)
     rx, rtext = _off(dim), []
+    rl, rl_text = _off(dim), []
     if st["show_reactions"]:
         k_len = data["fit"][case["id"]]["reaction"]
         fnames, mnames = data["reaction_names"]
@@ -413,26 +541,91 @@ def build_traces(data: Mapping[str, Any], st: Mapping[str, Any]) -> list[dict[st
             for a, f in enumerate(r["f"]):
                 if abs(f) < 1e-9:
                     continue
-                length, sign = k_len * abs(f), (1.0 if f > 0 else -1.0)
-                axis = np.eye(dim)
-                arrows.segment(node - sign * length * axis[a], node)
-                head = 0.25 * length
-                for b in range(dim):
-                    if b != a:
-                        for s in (1.0, -1.0):
-                            arrows.segment(
-                                node, node - sign * head * axis[a] + s * 0.4 * head * axis[b]
-                            )
+                tail = node - k_len * f * np.eye(dim)[a]
+                _arrow(arrows, tail, node)
+                for d in range(dim):
+                    rl[d].append(float(tail[d]))
+                rl_text.append(f"{fnames[a]} = {f:.2f} kN")
+            for i, m in enumerate(r["m"]):
+                if abs(m) < 1e-9:
+                    continue
+                start = _arc(
+                    arrows, node, 2 if dim == 2 else i, 1.0 if m > 0 else -1.0, data["arc"]
+                )
+                for d in range(dim):
+                    rl[d].append(float(start[d]))
+                rl_text.append(f"{mnames[i]} = {m:.2f} kNm")
             for d in range(dim):
                 rx[d].append(float(node[d]))
             parts = [f"{n} = {v:.2f} kN" for n, v in zip(fnames, r["f"], strict=True)]
             parts += [f"{n} = {v:.2f} kNm" for n, v in zip(mnames, r["m"], strict=True)]
             rtext.append("<br>".join(parts))
+    rcolor = colors["reaction"]
     traces.append(arrows.trace(mode="lines", name="Support reactions", hoverinfo="skip",
-                               line={"color": "#16a34a", "width": 4}))  # fmt: skip
+                               line={"color": rcolor, "width": 4}))  # fmt: skip
     traces.append(_trace(dim, rx, mode="markers", name="Support reactions values", text=rtext,
                          hoverinfo="text", showlegend=False,
-                         marker={"size": 8, "color": "#16a34a", "symbol": "square"}))  # fmt: skip
+                         marker={"size": 8, "color": rcolor, "symbol": "square"}))  # fmt: skip
+    traces.append(hatch_neg.trace(mode="lines", name="Compression side", hoverinfo="skip",
+                                  showlegend=bool(active and st["show_diagram"] and signed),
+                                  line={"color": colors["compression"], "width": 1}))  # fmt: skip
+    traces.append(_trace(dim, rl, mode="text", name="Support reaction labels", text=rl_text,
+                         textposition="top center", hoverinfo="skip", showlegend=False,
+                         textfont={"color": rcolor}))  # fmt: skip
+
+    lcolor = colors["load"]
+    ll, lx, ltext = _Lines(dim), _off(dim), []
+    if st["show_loads"]:
+        loads = case["loads"]
+        fnames, mnames = data["reaction_names"]
+        seen = set()
+        for ld in loads["line"]:
+            e = elems[ld["e"]]
+            p0, p1 = nodes[e["n"][0]], nodes[e["n"][1]]
+            q0, q1 = (np.array(q, dtype=float) for q in ld["q"])
+            tails = []
+            for xi in (0.0, 0.5, 1.0):
+                p = p0 + xi * (p1 - p0)
+                q = q0 + xi * (q1 - q0)
+                if np.linalg.norm(q) < 1e-12:
+                    continue
+                tail = p - loads["kq"] * q
+                _arrow(ll, tail, p)
+                tails.append(tail)
+            if len(tails) > 1:
+                ll.segment(*tails)
+            text = _line_text(q0, q1)
+            if tails and (e["m"], text) not in seen:
+                seen.add((e["m"], text))
+                for d in range(dim):
+                    lx[d].append(float(tails[len(tails) // 2][d]))
+                ltext.append(text)
+        for pl in loads["point"]:
+            node = nodes[pl["node"]]
+            f = np.array(pl["f"], dtype=float)
+            if np.linalg.norm(f) > 1e-12:
+                tail = node - loads["kp"] * f
+                _arrow(ll, tail, node)
+                for d in range(dim):
+                    lx[d].append(float(tail[d]))
+                ltext.append(
+                    ", ".join(
+                        f"{n}={v:.2f}" for n, v in zip(fnames, f, strict=True) if abs(v) > 1e-12
+                    )
+                    + " kN"
+                )
+            for i, m in enumerate(pl["m"]):
+                if abs(m) < 1e-12:
+                    continue
+                start = _arc(ll, node, 2 if dim == 2 else i, 1.0 if m > 0 else -1.0, data["arc"])
+                for d in range(dim):
+                    lx[d].append(float(start[d]))
+                ltext.append(f"{mnames[i]}={m:.2f} kNm")
+    traces.append(ll.trace(mode="lines", name="Applied loads", hoverinfo="skip",
+                           line={"color": lcolor, "width": 2}))  # fmt: skip
+    traces.append(_trace(dim, lx, mode="text", name="Applied load values", text=ltext,
+                         textposition="top center", hoverinfo="skip", showlegend=False,
+                         textfont={"color": lcolor}))  # fmt: skip
     return traces
 
 

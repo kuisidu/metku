@@ -37,11 +37,12 @@ __PLOTLYJS__
       <div class="hint"><span id="diagram-unit"></span> <span id="diagram-mult"></span></div>
     </div>
   </fieldset>
-  <fieldset><legend>Supports</legend>
-    <label><input type="checkbox" id="show-reactions"> Reaction forces</label>
+  <fieldset><legend>Supports and loads</legend>
+    <label><input type="checkbox" id="show-reactions"> Reaction forces and moments</label>
+    <label><input type="checkbox" id="show-loads"> Applied loads (with values)</label>
   </fieldset>
   <button id="autofit">Auto-fit scales</button>
-  <p class="hint">N tension positive, M sagging positive (moments drawn on the tension side). Forces in kN, moments in kNm, lengths in mm.</p>
+  <p class="hint">N tension positive (blue), compression red; moment diagrams lie on the tension side (blue). M sagging positive. Moment reactions and loads are arcs (right-hand rule). Forces in kN, moments in kNm, lengths in mm. Hover a point for its value and the member's max/min.</p>
 </div>
 <div id="plot"></div>
 <script id="payload" type="application/json">__PAYLOAD__</script>
