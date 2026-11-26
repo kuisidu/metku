@@ -7,9 +7,9 @@ Install once (Windows PowerShell; Python 3.12 or newer), from the repository roo
 
 Then run:
 
-    .venv\\Scripts\\python examples/demo_result_viewer.py            # writes and opens results.html
-    .venv\\Scripts\\python examples/demo_result_viewer.py --no-open  # only writes the file
-    .venv\\Scripts\\python examples/demo_result_viewer.py --out my.html --cdn
+    .venv\\Scripts\\python examples/demo_result_visualizer.py            # writes and opens results.html
+    .venv\\Scripts\\python examples/demo_result_visualizer.py --no-open  # only writes the file
+    .venv\\Scripts\\python examples/demo_result_visualizer.py --out my.html --cdn
 
 In the page: pick the load case (snow, wind, ULS combination), tick "Reaction forces", choose one
 component (N, V, M) and toggle diagram/values, drag the two scale sliders (or type a factor), and

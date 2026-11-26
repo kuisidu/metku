@@ -285,8 +285,8 @@ def test_js_and_python_builders_agree(tmp_path):
 def test_demo_writes_viewer_page_for_portal_truss_frame(tmp_path):
     import importlib.util
 
-    script = Path(__file__).resolve().parents[2] / "examples" / "demo_result_viewer.py"
-    spec = importlib.util.spec_from_file_location("demo_result_viewer", script)
+    script = Path(__file__).resolve().parents[2] / "examples" / "demo_result_visualizer.py"
+    spec = importlib.util.spec_from_file_location("demo_result_visualizer", script)
     demo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo)
     out = tmp_path / "demo.html"

@@ -28,7 +28,7 @@ displacement times a scale factor, straight between nodes).
   produce the plotly traces. `ResultViewer.figure(state)` gives a `go.Figure` for notebooks/static
   export; `ResultViewer.write_html(path)` writes a standalone page whose controls re-render in the
   browser (no server). `ResultViewState` holds/validates the control state.
-- demo `examples/demo_result_viewer.py` (portal truss frame).
+- demo `examples/demo_result_visualizer.py` (portal truss frame).
 
 ## Tests (headless)
 - Stations match solver end forces; hand-calculated beam (M = qL^2/8, V = qL/2) in 2D; 3D cantilever
