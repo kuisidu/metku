@@ -40,7 +40,12 @@ __PLOTLYJS__
   <fieldset><legend>Supports and loads</legend>
     <label><input type="checkbox" id="show-reactions"> Reaction forces and moments</label>
     <label><input type="checkbox" id="show-loads"> Applied loads (with values)</label>
-    <label><input type="checkbox" id="show-sections"> Section view (colour/thickness by profile)</label>
+    <label><input type="checkbox" id="show-sections"> Section view (profiles, shapes)</label>
+    <div id="section-box">
+      <input type="range" id="section-slider" min="-3" max="3" step="0.01">
+      <label>Section drawing scale <input type="number" id="section-num" min="0" step="any"></label>
+      <div class="hint" id="section-mult"></div>
+    </div>
   </fieldset>
   <button id="autofit">Auto-fit scales</button>
   <p class="hint">N tension positive (blue), compression red; moment diagrams lie on the tension side (blue). M sagging positive. Moment reactions and loads are arcs (right-hand rule). Forces in kN, moments in kNm, lengths in mm. Hover a point for its value and the member's max/min.</p>

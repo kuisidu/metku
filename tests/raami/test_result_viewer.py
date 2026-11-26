@@ -15,7 +15,7 @@ from metku.visualization import result_viewer as rv
 from raami_helpers import portal_frame, simply_supported_beam, solve
 
 go = pytest.importorskip("plotly.graph_objects")
-JS = Path(rv.__file__).with_name("viewer.js")
+JS = Path(rv.__file__).with_name("viewer_traces.js")
 
 
 class Mat:
@@ -255,6 +255,7 @@ def test_js_and_python_builders_agree(tmp_path):
     ]), (ResultViewer(cantilever_3d()), [
         ResultViewState(component="Mz", show_reactions=True),
         ResultViewState(component="My", show_deflection=False),
+        ResultViewState(show_sections=True, component="Vz"),
     ])]  # fmt: skip
     jobs = []
     for viewer, states in cases:
@@ -394,11 +395,34 @@ def test_section_view_colours_and_legend_by_profile():
     assert sorted(p["name"] for p in profs) == ["HE 240 A", "IPE 360"]
     assert len(viewer.traces(ResultViewState())) == 12  # off: no extra traces
     t = viewer.traces(ResultViewState(show_sections=True))
-    assert len(t) == 12 + 2 * len(profs)
-    lines = [x for x in t[12:] if x["mode"] == "lines"]
+    assert len(t) == 12 + 3 * len(profs)
+    lines = [x for x in t[12:] if x["mode"] == "lines" and not x["name"].endswith(" section")]
     assert {x["name"].split(" (")[0] for x in lines} == {"HE 240 A", "IPE 360"}
     assert len({x["line"]["color"] for x in lines}) == 2
     hover = [s for x in t[12:] if x["mode"] == "markers" for s in x["text"]]
     assert any("IPE 360" in s and "A = " in s for s in hover)
     widths = {x["name"].split(" (")[0]: x["line"]["width"] for x in lines}
     assert widths["IPE 360"] != widths["HE 240 A"]
+
+
+def test_section_view_draws_section_shapes_to_scale_in_2d_and_3d():
+    f, _, _ = portal_frame()
+    solve(f)
+    viewer = ResultViewer.from_raami(f)
+    scale = 2.0
+    t = viewer.traces(ResultViewState(show_sections=True, section_scale=scale))
+    glyphs = [x for x in t[12:] if x["name"].endswith(" section")]
+    ibeam = next(x for x in glyphs if x["name"].startswith("IPE 360"))
+    ys = np.array([v for v in ibeam["y"] if v is not None])
+    assert ys.max() - ys.min() == pytest.approx(scale * 360, rel=1e-6)  # depth across the beam
+    # 3D: end view in the plane perpendicular to the member
+    v3 = ResultViewer(cantilever_3d())
+    g = next(
+        x
+        for x in v3.traces(ResultViewState(show_sections=True))[12:]
+        if x["name"].endswith(" section")
+    )
+    pts = np.array([[a, b, c] for a, b, c in zip(g["x"], g["y"], g["z"]) if a is not None])
+    axis = np.array(v3.data["elements"][0]["ax"][0])
+    centred = pts - pts.mean(axis=0)
+    assert np.abs(centred @ axis).max() < 1e-6  # all points in the section plane

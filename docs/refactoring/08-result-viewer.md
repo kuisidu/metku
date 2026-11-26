@@ -41,3 +41,15 @@ displacement times a scale factor, straight between nodes).
 ## Risks
 - Python/JS duplication of the trace builder: guarded by the cross-check test.
 - Nodal-only deformed shape (as in the existing plot); accurate at nodes, fine for meshed members.
+
+## Update: module split and section view
+`metku/visualization/` is split by responsibility, dependencies pointing down (enforced by two
+import-linter contracts: decoupled from raami/sections/eurocodes/..., and internal layers):
+`result_viewer` (facade, HTML) > `traces` (data -> plotly traces, layer functions) | `model_data` (the
+only adapter from a solved `FEMModelBuilder`, incl. profile recognition) > `primitives` | `sections`
+(pure outline geometry: `ProfileInfo` -> rings, generic fallback) | `state`. JS mirrors `traces`
+(`viewer_traces.js`) with the controls in `viewer_ui.js`; a test keeps Python and JS traces equal.
+Section view: members coloured/thickness-coded by profile (legend: name, type, area; hover), plus the
+real outline (I, RHS/SHS, CHS, generic) at the middle of every member, with its own drawing scale
+slider. 3D: true end view in the local y-z plane; 2D: turned into the model plane (width along the
+member, depth across). Both demos share the same viewer API; no logic lives in the examples.

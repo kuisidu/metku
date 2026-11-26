@@ -293,3 +293,25 @@ source_modules = [
     "metku.profiles", "metku.sandwich",
 ]
 forbidden_modules = ["metku.examples"]
+
+[[tool.importlinter.contracts]]
+name = "Visualization is decoupled (only the FEM interface; raami reaches it through duck typing)"
+type = "forbidden"
+source_modules = ["metku.visualization"]
+forbidden_modules = [
+    "metku.materials", "metku.sections", "metku.eurocodes", "metku.structures",
+    "metku.frame2d", "metku.truss2d", "metku.raami", "metku.optimization",
+    "metku.optimization_problems", "metku.cost", "metku.design", "metku.profiles",
+    "metku.examples", "metku.framefem.native", "metku.framefem.native3d",
+    "metku.framefem.framefem", "metku.framefem.adapter", "metku.framefem.opensees",
+]
+
+[[tool.importlinter.contracts]]
+name = "Visualization layers (adapter and renderer are independent)"
+type = "layers"
+containers = ["metku.visualization"]
+layers = [
+    "result_viewer",
+    "traces | model_data",
+    "primitives | sections | state",
+]
