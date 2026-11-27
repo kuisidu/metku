@@ -32,8 +32,7 @@ class SupportLookup(Protocol):
         ...
 from metku.eurocodes.common import EurocodeGen, get_code, require_same_edition
 from metku.sections.timber.timber_section import *
-from metku.framefem.framefem import FEMNode
-from metku.framefem.elements import EBBeam, EBSemiRigidBeam, Rod
+from typing import Any
 from metku.sections.steel.ISection import HEA
 
 PREC = 5
@@ -44,7 +43,7 @@ if sys.version_info[0] == 3 and sys.version_info[1] < 9:
     from typing import List, Tuple, Dict
     list_array = List[np.ndarray]
     #list_float_FEMNode = List[[float,FEMNode]]
-    list_float_FEMNode = Tuple[float,FEMNode]
+    list_float_FEMNode = Tuple[float,Any]
     list_out = List[float]
     llist_out = List[List[float]]
     lllist_out = List[List[List[float]]]
@@ -54,7 +53,7 @@ if sys.version_info[0] == 3 and sys.version_info[1] < 9:
     tuple_out = Tuple
 else:
     list_array = list[np.ndarray]
-    list_float_FEMNode = list[float,FEMNode]
+    list_float_FEMNode = list[float,Any]
     list_out = list[float]
     llist_out = list[list[float]]
     lllist_out = list[list[list[float]]]
@@ -502,7 +501,7 @@ class TimberMember:
             a = 0
         return a
 
-    def sigma_c90d(self, node: FEMNode) -> (list_out, float):
+    def sigma_c90d(self, node: Any) -> (list_out, float):
         """
         SFS 1995-1-1 6.1.5
         Rajoitusehdoissa pitää olla määritettynä H > B, muuten ohjelma asettaa pilarin "väärinpäin"

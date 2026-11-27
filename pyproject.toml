@@ -253,11 +253,6 @@ forbidden_modules = [
     "metku.framefem", "metku.raami",
     "metku.optimization", "metku.optimization_problems", "metku.examples",
 ]
-ignore_imports = [
-    # structures -> framefem: WP-10a (members/joints have no FEM dependency)
-    "metku.structures.timber.timber_member -> metku.framefem.elements",
-    "metku.structures.timber.timber_member -> metku.framefem.framefem",
-]
 
 [[tool.importlinter.contracts]]
 name = "Raami does not use legacy frameworks or optimization"
