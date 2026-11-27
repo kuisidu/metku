@@ -43,11 +43,16 @@ flowchart TD
 ## 2. Groups
 
 ### A. Dimensioning / design checks – `metku/eurocodes`
-Eurocode formulas and resistance checks, organised by standard part:
-- `en1991/` – actions: `en1991.py`, `en1991_1_4.py` (wind), `loadIDs.py`.
-- `en1992/` – concrete (`en1992_1_1.py`, `constants.py`).
-- `en1993/` – steel: `en1993_1_1.py` (members), `en1993_1_2.py` (fire), `en1993_1_5.py` (plates), `en1993_1_3/` (cold-formed: `cf_profs.py`, `open_prof.py`, `trapezoidal.py`), `en1993_1_8/` (joints: `en1993_1_8.py`, `rhs_joints.py`, `component_method.py`).
-- `en1994/` – composite; `en1995/` – timber (`en1995_1_1.py`, `en1995_1_2.py` fire, `fire_protection.py`).
+Eurocode formulas and resistance checks. Two generations side by side; the edition is always explicit (no default, no re-exports from `metku.eurocodes`). See `metku/eurocodes/README.md`.
+- `common/` ? `EurocodeGen` (GEN1/GEN2), `EditionMismatchError`, `require_same_edition`, `get_code(edition, part)` registry, `EN1993Part1_1` Protocol, `NationalAnnex` dataclass.
+- `gen1/` ? first generation (EN 199x:2002-2006 editions); `national_annex.py` holds `FI`.
+  - `en1991/` ? actions: `en1991.py`, `en1991_1_4.py` (wind), `loadIDs.py`.
+  - `en1992/` ? concrete (`en1992_1_1.py`, `constants.py`).
+  - `en1993/` ? steel: `en1993_1_1.py` (members), `en1993_1_2.py` (fire), `en1993_1_5.py` (plates), `en1993_1_3/` (cold-formed), `en1993_1_8/` (joints: `en1993_1_8.py`, `rhs_joints.py`, `component_method.py`).
+  - `en1994/` ? composite; `en1995/` ? timber (`en1995_1_1.py`, `en1995_1_2.py` fire, `fire_protection.py`).
+- `gen2/` ? second generation (2022 editions): skeleton with the same layout, stubs only (`IMPLEMENTED = False`).
+
+Design objects (`SteelMember`, `TimberMember`, `EndPlateJoint`, `FinPlateJoint`, `ColumnBase`, ...) take a required `code_edition`; mixing generations raises `EditionMismatchError`.
 
 Mostly procedural functions/classes with no FEM dependency. Coupling: `rhs_joints.py` imports `structures.steel.steel_member.SteelMember` and `raami.frame_member.SteelFrameMember` (design layer reaching up into the frame layer – circular risk); `en1993_1_1` etc. import `materials`; `eurocodes` also imports `cost` once.
 

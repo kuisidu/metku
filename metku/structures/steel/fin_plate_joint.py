@@ -13,6 +13,7 @@ import os
 
 from metku.sections.steel.ISection import HEA, HEB, IPE
 from metku.structures.steel.plates import RectPlate, RectPlateWithHoles
+from metku.eurocodes.common import EurocodeGen, get_code, require_same_edition
 from metku.eurocodes.gen1.en1993.constants import gammaM0, gammaM1, gammaM2
 from metku.eurocodes.gen1.en1993.en1993_1_1 import buckling_reduction_factor, buckling_curve
 from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import Bolt, BoltRow, BoltRowGroup, stiffness_ratio, full_strength_weld_throat
@@ -28,8 +29,12 @@ from metku.cost.cost_data import nut_unit_cost, washer_unit_cost
 
 class FinPlateJoint:
     """ Class for fin plate joints """
-    def __init__(self, beam, plate, bolt=Bolt(20,8.8), gh=10,workshop=None):
+    def __init__(self, beam, plate, bolt=Bolt(20,8.8), gh=10,workshop=None, *,
+                 code_edition: EurocodeGen):
         """
+            code_edition .. required Eurocode generation (EurocodeGen); the beam
+                            must belong to the same generation. Only GEN1
+                            (EN 1993-1-8:2005) is implemented.
             beam .. beam profile (ISection)
             plate .. RectPlateWithHoles object
             bolt .. Bolt class object for bolts
@@ -47,6 +52,10 @@ class FinPlateJoint:
             p2 .. horizontal distance between bolt centers
             
         """
+        self.code_edition = EurocodeGen(code_edition)
+        require_same_edition(self.code_edition, beam, context="FinPlateJoint")
+        # raises NotImplementedError for editions without a joint implementation
+        get_code(self.code_edition, "en1993-1-8")
         self.beam = beam
         self.plate = plate
         # Vertical position of the center of the plate relative to
@@ -518,7 +527,7 @@ def example():
     
     plate = RectPlateWithHoles(width=110, depth=230, thickness=10.0, d0=22, x0=[60,45],py=70,n2=1,material="S235")
     
-    conn = FinPlateJoint(beam, plate, bolt=b)
+    conn = FinPlateJoint(beam, plate, bolt=b, code_edition=EurocodeGen.GEN1)
     
     verb = True
     

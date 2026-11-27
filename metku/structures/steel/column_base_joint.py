@@ -18,6 +18,7 @@ import matplotlib.lines as lines
 
 
     
+from metku.eurocodes.common import EurocodeGen, get_code, require_same_edition
 from metku.eurocodes.gen1.en1993 import constants
 from metku.eurocodes.gen1.en1993 import en1993_1_1
 from metku.materials import steel_data
@@ -682,9 +683,13 @@ class AnchorBoltRow:
 class ColumnBase:
     
     
-    def __init__(self,column_profile, plate_edges, plate_thickness, anchor_bolts, bolt_z=None, bolt_w=100, concrete="C25/30"):
+    def __init__(self,column_profile, plate_edges, plate_thickness, anchor_bolts, bolt_z=None, bolt_w=100, concrete="C25/30", *,
+                 code_edition: EurocodeGen):
         """ Constructor
             Input:
+                code_edition .. required Eurocode generation (EurocodeGen); the
+                                column must belong to the same generation. Only
+                                GEN1 (EN 1993-1-8:2005) is implemented.
                 column_profile .. SteelSection class object
                 plate_edges .. list of edge distances
                                [0] .. distance from left column flange to edge
@@ -696,6 +701,10 @@ class ColumnBase:
                         
         """
 
+        self.code_edition = EurocodeGen(code_edition)
+        require_same_edition(self.code_edition, column_profile, context="ColumnBase")
+        # raises NotImplementedError for editions without a joint implementation
+        get_code(self.code_edition, "en1993-1-8")
         self.column = column_profile        
         self._c = plate_edges
         h = column_profile.h
@@ -960,6 +969,7 @@ if __name__ == '__main__':
     bolts = AnchorBolt(HPM_L[24])
 
     joint = ColumnBase(col,plate_edges = c,\
+                       code_edition = EurocodeGen.GEN1,\
                        plate_thickness = tp,\
                        anchor_bolts = bolts,\
                        bolt_p = 100,\

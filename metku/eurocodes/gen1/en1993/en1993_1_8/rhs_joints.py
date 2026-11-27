@@ -17,7 +17,7 @@ import matplotlib.patches as patches
 import matplotlib.lines as lines
 import numpy as np
 
-from metku.eurocodes.common.edition import EurocodeGen
+from metku.eurocodes.common.edition import EurocodeGen, require_same_edition
 from metku.eurocodes.gen1.en1993.constants import gammaM5, E
 
 
@@ -125,8 +125,14 @@ class Line:
         return distance, x_closest
     
 class RHSJoint:
-    """ Class for joints between RHS members """
-    
+    """ Class for joints between RHS members (first generation, EN 1993-1-8:2005)
+
+    The joint belongs to the gen1 package, so ``code_edition`` is GEN1; a chord
+    SteelMember of another generation raises EditionMismatchError.
+    """
+
+    code_edition = EurocodeGen.GEN1
+
     def __init__(self,chord, N0=0.0, V0=0.0, M0=0.0):
         """ Constructor
             Input:
@@ -141,6 +147,7 @@ class RHSJoint:
         SteelMember = _steel_member_cls()
         if not isinstance(chord,SteelMember):
             chord = SteelMember(chord,length=1000,code_edition=EurocodeGen.GEN1)
+        require_same_edition(self.code_edition, chord, context="RHSJoint chord")
         
         self.chord = chord
         

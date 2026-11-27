@@ -18,6 +18,7 @@ import os
 
 from metku.sections.steel.ISection import HEA, HEB, IPE
 from metku.structures.steel.plates import RectPlate
+from metku.eurocodes.common import EurocodeGen, get_code, require_same_edition
 from metku.eurocodes.gen1.en1993.constants import gammaM0
 from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import Bolt, BoltRow, BoltRowGroup, stiffness_ratio, full_strength_weld_throat
 from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import END_ROW, INNER_ROW, OTHER_INNER_ROW, ROW_OUTSIDE_BEAM_TENSION_FLANGE, FIRST_ROW_BELOW_BEAM_TENSION_FLANGE, OTHER_END_ROW
@@ -38,9 +39,13 @@ class EndPlateJoint:
     
     
     def __init__(self,column,beam,tp,bp,mat_p,etop,ebottom,bolt,y_bolts,e_bolts,
-                 bolt_row_pos, groups=[],group_pos=None, row_types=[],workshop=None):
+                 bolt_row_pos, groups=[],group_pos=None, row_types=[],workshop=None, *,
+                 code_edition: EurocodeGen):
         """ Contructor
             Input:
+                code_edition .. required Eurocode generation (EurocodeGen); the
+                                profiles must belong to the same generation.
+                                Only GEN1 (EN 1993-1-8:2005) is implemented.
                 column .. ISection or WISection profile
                 beam .. ISection or WISection profile
                 tp .. thickness of end plate [mm]
@@ -62,6 +67,11 @@ class EndPlateJoint:
                     each item in this list is a bolt row position code, e.g. INNER_ROW, see en1993_1_8.py
         """
         
+        self.code_edition = EurocodeGen(code_edition)
+        require_same_edition(self.code_edition, column, beam, context="EndPlateJoint")
+        # raises NotImplementedError for editions without a joint implementation
+        get_code(self.code_edition, "en1993-1-8")
+
         """ States, whether or not the column continues above the connection """
         self.continuous_column = True
         
@@ -1091,6 +1101,7 @@ def example_1():
     conn = EndPlateJoint(col,beam,tp=15,bp=bp,mat_p="S235",etop=85,\
                          ebottom=ebottom,bolt=bolt,y_bolts=y_bolts,\
                          e_bolts=60,\
+                         code_edition=EurocodeGen.GEN1,\
                          bolt_row_pos=bolt_row_pos,
                          groups=bolt_row_groups,
                          group_pos=group_pos,
@@ -1165,6 +1176,7 @@ def example_diaz(MjEd=0.0,VjEd = 0.0,connection='A', rows=2):
     conn = EndPlateJoint(col,beam,tp=tp,bp=bp,mat_p="S355",etop=4*d,\
                          ebottom=ebottom,bolt=bolt,y_bolts=y_bolts,\
                          e_bolts=e,\
+                         code_edition=EurocodeGen.GEN1,\
                          bolt_row_pos=bolt_row_pos,
                          groups=bolt_row_groups,
                          group_pos=group_pos,
@@ -1315,6 +1327,7 @@ def diax_ex_rows(MjEd=40.0,VjEd = 32.0, rows = 4, extended=True):
     conn = EndPlateJoint(col,beam,tp=tp,bp=bp,mat_p=plate_mat,etop=etop,\
                          ebottom=ebottom,bolt=bolt,y_bolts=y_bolts,\
                          e_bolts=e,\
+                         code_edition=EurocodeGen.GEN1,\
                          bolt_row_pos=bolt_row_pos,
                          groups=bolt_row_groups,
                          group_pos=group_pos,
@@ -1463,6 +1476,7 @@ def suscos_ex(MjEd=0.0,VjEd = 0.0, rows = 4, extended=True):
     conn = EndPlateJoint(col,beam,tp=tp,bp=bp,mat_p=plate_mat,etop=etop,\
                          ebottom=ebottom,bolt=bolt,y_bolts=y_bolts,\
                          e_bolts=e,\
+                         code_edition=EurocodeGen.GEN1,\
                          bolt_row_pos=bolt_row_pos,
                          groups=bolt_row_groups,
                          group_pos=group_pos,
@@ -1611,6 +1625,7 @@ def olivaers_ex(MjEd=0.0,VjEd = 0.0, rows = 4, extended=True):
     conn = EndPlateJoint(col,beam,tp=tp,bp=bp,mat_p=plate_mat,etop=etop,\
                          ebottom=ebottom,bolt=bolt,y_bolts=y_bolts,\
                          e_bolts=e,\
+                         code_edition=EurocodeGen.GEN1,\
                          bolt_row_pos=bolt_row_pos,
                          groups=bolt_row_groups,
                          group_pos=group_pos,
