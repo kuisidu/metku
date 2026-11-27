@@ -58,7 +58,7 @@ solid_timber = {T.C14: {"fmk": 14, "ft0k": 8, "ft90k": 0.4, "fc0k": 16, "fc90k":
                         "E005": 6400, "E90mean": 320, "Gmean": 590, "G005": 405, "rhok": 330, "rhomean": 390},
                 T.C22: {"fmk": 22, "ft0k": 13, "ft90k": 0.5, "fc0k": 20, "fc90k": 2.4, "fvk": 2.4, "E0mean": 10000,
                         "E005": 6700, "E90mean": 330, "Gmean": 630, "G005": 430, "rhok": 340, "rhomean": 410},
-                T.C24: {"fmk": 24, "ft0k": 14, "ft90k": 0.5, "fc0k": 21, "fc90k": 2.5, "fvk": 2.5, "E0mean": 11000,
+                T.C24: {"fmk": 24, "ft0k": 14, "ft90k": 0.5, "fc0k": 21, "fc90k": 2.5, "fvk": 4.0, "E0mean": 11000,
                         "E005": 7400, "E90mean": 370, "Gmean": 690, "G005": 460, "rhok": 350, "rhomean": 420},
                 T.C27: {"fmk": 27, "ft0k": 16, "ft90k": 0.5, "fc0k": 22, "fc90k": 2.6, "fvk": 2.7, "E0mean": 11500,
                         "E005": 7700, "E90mean": 380, "Gmean": 720, "G005": 480, "rhok": 370, "rhomean": 450},

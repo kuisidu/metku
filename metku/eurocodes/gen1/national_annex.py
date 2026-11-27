@@ -41,6 +41,14 @@ FI = NationalAnnex(
     # TR2019 verified: accidental design situations
     gammaM2_accidental=1.1,
     weld_quality_class_min="C",
+    # Source "EK5L2020" = Eurokoodi 5 lyhennetty suunnitteluohje 2020 (Puuinfo), Table 2.7;
+    # verified by a human. gammaM_st/glt/lvl/other above are also confirmed by it:
+    # sawn/round 1.3, glulam/CLT 1.25, LVL/plywood/OSB 1.2, other panels 1.3.
+    gammaM_connections=1.3,  # EK5L2020 verified
+    gammaM_accidental_timber=1.0,  # EK5L2020 verified
+    gammaM_fi_timber=1.0,  # EK5L2020 verified
+    # k_m = 0.7 for rectangular sawn timber, glulam and LVL; 1.0 for other sections (EK5L2020)
+    k_m_other=1.0,
 )
 
 NATIONAL_ANNEXES: dict[str, NationalAnnex] = {"FI": FI}

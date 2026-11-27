@@ -325,7 +325,6 @@ class TestEC5Published:
         assert (t.fmk, t.ft0k, t.ft90k, t.fc0k, t.fc90k) == (24, 14, 0.5, 21, 2.5)
         assert (t.E0mean, t.E005, t.Gmean, t.rhok, t.rhomean) == (11000, 7400, 690, 350, 420)
 
-    @pytest.mark.xfail(strict=False, reason="C24 fv,k = 2.5 (EN 338:2003) in code; EN 338:2009/2016 gives 4.0 MPa")
     def test_en338_c24_shear_current_edition(self):
         assert Timber(T.C24).fvk == 4.0
 

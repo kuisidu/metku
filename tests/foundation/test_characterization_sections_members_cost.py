@@ -109,7 +109,7 @@ class TestTimber:
         m = TimberMember(TimberSection(100, 200, T.C24), Timber(T.C24), 3000, "mt", 1, code_edition=EurocodeGen.GEN1)
         assert m.kmod == 0.8
         assert m.fc0d == approx(12.9231, rel=1e-4)
-        assert m.fvd == approx(1.53846, rel=1e-4)
+        assert m.fvd == approx(2.46154, rel=1e-4)  # 0.8*4.0/1.3, C24 fv,k = 4.0
         assert m.ft90d == approx(0.307692, rel=1e-4)
         assert m.get_kdef() == 0.6
         assert m.A == 20000

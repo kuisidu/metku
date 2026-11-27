@@ -41,7 +41,7 @@ metku/eurocodes/
 
 | Where | Value | Note |
 |---|---|---|
-| `gen1/en1995/en1995_1_1.py` | `kmod_data`, `kdef_data` tables | clear NDP-style tables; move when annex source is at hand |
+| `gen1/en1995/en1995_1_1.py` | `kmod_data`, `kdef_data` tables | verified for sawn/glulam/LVL (see status table); kept as module tables |
 | `gen1/en1993/en1993_1_8/en1993_1_8.py` (~l.79) | correlation factor beta_w per steel grade | table value of the standard, not an NDP |
 | `gen1/en1993/en1993_1_1.py` | `sway_imperfection` phi0 = 1/200 | check NDP status |
 | `gen1/en1993/en1993_1_1.py` | `buckling_curve` imperfection factors | standard values, not NDP |
@@ -59,7 +59,29 @@ Source "TR2019" = Finnish NA, Ter?srakenteet 2019 (consulted by a human; not rea
 | preload_factor = 0.7 | verified (TR2019) 1993-1-8 3.4.2(1) | not used by code yet |
 | gammaMfi = 1.0 | **unverified** | fire factor; not confirmed in TR2019; 1993-1-9 NA gives no numeric gammaMf |
 | gammaM5 = 1.0 | **unverified** | not in TR2019 |
-| gammaC, gammaS, alpha_cc, gammaV, gammaM_st/glt/lvl/other, k_m | **unverified** | not in TR2019 |
+| gammaC, gammaS, alpha_cc, gammaV | **unverified** | not in TR2019 |
+| gammaM_st 1.3, gammaM_glt 1.25, gammaM_lvl 1.2, gammaM_other 1.3 | verified (EK5L2020) | Table 2.7; other = other particleboard/fibreboards |
+| gammaM_connections 1.3, gammaM_accidental_timber 1.0, gammaM_fi_timber 1.0 | verified (EK5L2020) | not used by code yet |
+| k_m = 0.7 (rectangular sawn/glulam/LVL), k_m_other = 1.0 | verified (EK5L2020) | `TimberMember` uses 0.7 only; all current timber sections are rectangular, so the 1.0 case is not needed yet |
+| kmod perm/mt/inst, kdef (sawn, glulam, LVL) | verified (EK5L2020) Tables 3.1, 3.2 | kmod 'lt' and 'st' entries are not in that guide: **unverified**. Panel-product kmod/kdef rows not implemented (medium hard fibreboard row ambiguous: verify first) |
+
+Source "EK5L2020" = Eurokoodi 5 lyhennetty suunnitteluohje 2020 (Puuinfo), consulted by a human.
+
+### Timber strength class cross-check (`metku/materials/timber_data.py` vs EK5L2020 Table 3.3)
+
+The repo tables follow older editions (EN 338:2003 / EN 14080:2005). Fixed: C24 `fvk` 2.5 -> 4.0.
+Differences listed for the user, **not changed** (repo -> guide):
+
+| Class | Differences |
+|---|---|
+| C18 | ft0k 11 -> 10; ft90k 0.5 -> 0.4; fvk 2.0 -> 3.4 |
+| C24 | ft0k 14 -> 14.5; ft90k 0.5 -> 0.4 |
+| C30 | ft0k 18 -> 19; ft90k 0.6 -> 0.4; fc0k 23 -> 24; fvk 3.0 -> 4.0 |
+| GL24c | ft0k 14 -> 17; ft90k 0.35 -> 0.5; fc0k 21 -> 21.5; fc90k 2.4 -> 2.5; fvk 2.2 -> 3.5; E0mean 11600 -> 11000; rhok 350 -> 365 |
+| GL30c | ft0k 20 -> 19.5; fc0k 25 -> 24.5; fc90k 3.0 -> 2.5 |
+| GL30cs | not in repo (28/18.7/0.5/23.3/3.0/3.5, E0 12500) |
+
+The strength-class tables should be moved to the current edition as a whole rather than patched per value.
 
 Other TR2019 notes (not parameters in code): 1993-1-8 recommends bolt classes 8.8 and 10.9 only;
 1993-1-5 5.1(2) note 2 uses recommended eta for steel temperature <= 400 C and eta = 1.00 above.

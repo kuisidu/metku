@@ -64,3 +64,11 @@ class NationalAnnex:
     # gammaM2 = 1.25 for welds requires at least this weld quality class (EN ISO 5817);
     # documentation only, not enforced by the code.
     weld_quality_class_min: str = ""
+
+    # EN 1995-1-1 Table 2.3 additional partial factors: connections, accidental
+    # combinations and fire (gammaM,fi). Defaults mirror the Finnish values.
+    gammaM_connections: float = 1.3
+    gammaM_accidental_timber: float = 1.0
+    gammaM_fi_timber: float = 1.0
+    # k_m (6.1.6) for cross-sections other than rectangular sawn timber/glulam/LVL
+    k_m_other: float = 1.0

@@ -34,7 +34,7 @@ class TestTimberMaterial:
     def test_c24(self):
         t = Timber(T.C24)
         assert t.type == "solid_timber"
-        assert (t.fmk, t.ft0k, t.fc0k, t.fvk, t.E0mean, t.rhok) == (24, 14, 21, 2.5, 11000, 350)
+        assert (t.fmk, t.ft0k, t.fc0k, t.fvk, t.E0mean, t.rhok) == (24, 14, 21, 4.0, 11000, 350)
 
     def test_gl28c(self):
         t = Timber(T.GL28c)
