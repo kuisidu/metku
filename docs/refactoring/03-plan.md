@@ -39,7 +39,7 @@ Not done: everything in §B beyond the above.
 | WP-11 | Actions and combinations: EN 1990 auto-combinations + manual override; wind (EN 1991-1-4) and snow (EN 1991-1-3, **new**) generators (L) | `eurocodes/gen1/en1990`, `en1991/**` | snow new work; annex FI data | WP-4 | public worked examples |
 | WP-12 | **Raami rewrite: one model 2D+3D, fluent builder API, JSON save/load, validation** (XL; flagged) | `raami/**` | largest item; blocks 1.0 | WP-3, WP-6, WP-10a, G4 | raami test-suite (existing + new), JSON round-trip |
 | WP-13 | Trusses: plane, **3D space trusses** (geometry/analysis only, **no 3D joint design**), lattice girders; parametric families (Pratt, Warren, …) + free-form (L; flagged) | `raami/trusses/**` | space-truss modelling | WP-12 | benchmark trusses, parametric geometry tests |
-| WP-14 | frame2d/truss2d parity audit, port needed features, delete both (M; irreversible) | `frame2d/**`, `truss2d/**` | hidden features | WP-12, WP-13, G5 | parity checklist; full suite; import-linter (no frame2d) |
+| WP-14 | frame2d/truss2d parity audit, port needed features, delete both (M; irreversible) **DONE (G5 approved; deleted)** | `frame2d/**`, `truss2d/**` | hidden features | WP-12, WP-13, G5 | parity checklist; full suite; import-linter (no frame2d) |
 | WP-15 | Optimization: generic core; curated tested solvers; others → `experimental` extra; `problems` (domain) separate; remove raami↔optimization cycle; objectives mass/cost/user-defined (L) | `optimization/**`, `optimization_problems/**` → `problems/**` | which solvers are "curated" | WP-2, WP-12 | `test_optimization_core.py`, ten-bar benchmark |
 | WP-16 | Cost as optional add-on (S) | `cost/**` | duplicated classes | WP-2 | cost characterization |
 | WP-17 | Plotting: frames, results, utilization (M) | `metku/plotting` | mpl backend in CI | WP-12 | image smoke tests (Agg) |
@@ -65,7 +65,7 @@ Not done: everything in §B beyond the above.
 | B9 | `Raami.to_abaqus` options bug / mutable default | WP-12 |
 
 ## C. Approval gates
-G1 plan + IAAP items; G2 eurocodes layout/annex design; G3 `FEMSolver` signature; G4 Raami 3D design (data model, builder API); G5 deleting frame2d/truss2d (irreversible); G6 release 1.0.0. Per-module verification sign-off (WP-20) is a human gate for every module. Commit/push only on user request.
+G1 plan + IAAP items; G2 eurocodes layout/annex design; G3 `FEMSolver` signature; G4 Raami 3D design (data model, builder API); G5 deleting frame2d/truss2d (irreversible; **done**); G6 release 1.0.0. Per-module verification sign-off (WP-20) is a human gate for every module. Commit/push only on user request.
 
 ## D. Conflicts, large items, feasibility
 1. **Scope vs no pre-release:** WP-7, WP-12, WP-13, WP-5, WP-19 are large; recommend private internal milestones (unpublished tags) and a scope line for 1.0.

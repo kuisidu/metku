@@ -29,7 +29,7 @@ are independent. Import rules are enforced with import-linter.
 | `eurocodes` | Explicit `gen1` (2005) and `gen2` editions plus `common`; national parameters as `NationalAnnex` objects (Finnish annex for 1.0). |
 | `members`, `joints` | Member design (steel, timber secondary) returning calculation records. `joints.toolbox`: public building-block resistances (bolts, welds, plate bearing, EN 1993-1-8 components). Standard-guided joints only where the standard is clear: plane RHS truss joints, end plate, fin plate, column base. |
 | `fem` | `FEMSolver` protocol; native solver (first-order, P-delta, buckling) as default; OpenSees adapter as optional extra. |
-| `raami` | The single framework (2D and 3D in one model) for frames and trusses; replaces `frame2d`/`truss2d`. |
+| `raami` | The single framework (2D and 3D in one model) for frames and trusses; replaced the removed `frame2d`/`truss2d`. |
 | `optimization`, `problems` | Generic optimization core with no domain imports; structural problems and benchmarks in `problems`. |
 | `cost` | Optional add-on for fabrication cost. |
 | `reports`, `plotting` | Planned renderers for calculation records (Markdown/HTML/LaTeX source/PDF) and matplotlib plots. |
@@ -41,7 +41,7 @@ standard procedure. Users can build those from the toolbox.
 
 The code on this branch is a mid-refactoring snapshot, so package names differ from the target:
 `structures` (future `members`/`joints`), `framefem` (future `fem`), `optimization_problems`
-(future `problems`), and `frame2d`/`truss2d` (legacy, to be deleted).
+(future `problems`); `frame2d`/`truss2d` were removed in favour of `raami`.
 
 | Area | State |
 |---|---|
@@ -88,7 +88,7 @@ Optional extras (defined in `pyproject.toml`), installed with e.g. `pip install 
 
 | Extra | Contents | Needed for |
 |---|---|---|
-| `experimental` | deap, ortools, treelib, colorama, openpyxl, xlsxwriter, sympy, pygame, pyautocad, plotly | GA/PSO/VNS/BnB/SLP solvers, the legacy `frame2d`, `optimization_problems` (Excel/plot/render output); `colorama` only colours a cost printout |
+| `experimental` | deap, ortools, treelib, colorama, openpyxl, xlsxwriter, sympy, pygame, pyautocad, plotly | GA/PSO/VNS/BnB/SLP solvers, the legacy `optimization_problems` (Excel/plot/render output); `colorama` only colours a cost printout |
 | `gurobi` | gurobipy | Gurobi LP backend |
 | `opensees` | openseespy | `metku.framefem.opensees.OpenSeesSolver` cross-check (wheels exist only for some Python versions, e.g. CPython 3.12 on Windows) |
 | `docs` | mkdocs, mkdocs-material, mkdocstrings | building the documentation |

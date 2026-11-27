@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Removed
 
+- `metku.frame2d` and `metku.truss2d` (gate G5; clean break, no shims): use `metku.raami` (`Raami`, `PlaneTruss`, `PortalTruss`, `SimpleTruss`, `metku.raami.frame_builders.simple_frame`). See `docs/migration.md`.
+- Consumers built on them: `metku.examples` (`beam`, `beam_optimization`, `frame_optimization`, `threebartruss_optimization`, `trussed_frame`) and in `metku.optimization_problems` the `benchmarks/`, `calculations/`, `results/` packages, `to_csv.py` and the problems `column_calculations`, `column_calculations_KM`, `end_plate_cost`, `structural_problem`, `truss`, `truss_optimization`, `wi_column`. `problems/truss_milp.py` now uses `raami.SimpleTruss`.
+
 - Dead duplicate packages `metku.framefem.loads` and `metku.framefem.sections`; legacy `EBBeam3D` (use `FEMModel` + `NativeSolver` for 3D).
 - Core install is enough for raami (incl. trusses and joints), the FEM layer, member checks and the demo: `colorama` (cost printout) is now optional, `metku.optimization.solvers` loads GA/PSO/VNS/BnB/SLP lazily with an error naming the `experimental` extra, and the undeclared `plotly` was added to that extra. Clean-install checks: `tests/packaging` and the `clean-install` CI job.
 

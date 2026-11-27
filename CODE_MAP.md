@@ -11,16 +11,13 @@ flowchart TD
     E[Eurocodes: eurocodes]
     M[Member/joint models: structures]
     F[FEM: framefem]
-    L[Legacy frame2d + truss2d]
-    R[New raami]
+    R[raami]
     O[Optimization]
     C[Cost]
     Z --> S --> E
-    E --> M --> L
-    F --> L
+    E --> M
     F --> R
     M --> R
-    L --> O
     R -. 6 imports .-> O
     O -. 1 import .-> R
     E -. rhs_joints .-> R
@@ -34,8 +31,7 @@ flowchart TD
 | B. Cross-sections & materials | `sections`, `materials`, `profiles`, `design` | 9.4k |
 | C. Structural members & joints (design objects) | `structures` | 8.4k |
 | D. FEM solver | `framefem` | 3.7k |
-| E. Legacy framework | `frame2d`, `truss2d` | 10.4k |
-| F. New framework | `raami` | 10.6k |
+| F. Framework | `raami` | 10.6k |
 | G. Optimization | `optimization` | 20.1k |
 | H. Cost | `cost` | 1.8k |
 | I. Misc / support | `settings`, `helpers`, `sandwich`, `examples`, `tests`, `log_to_file.py` | ~2.2k |
@@ -67,23 +63,20 @@ Design-level objects combining section + material + Eurocode checks:
 - `steel/`: `steel_member.py` (`SteelMember`), `tapered_steel_member.py`, `cf_steel_member.py`, `beam.py`, `plates.py`, `stressed_skin.py`, `roof_truss.py`; joints `end_plate_joint.py`, `column_base_joint.py`, `fin_plate_joint.py`.
 - `timber/`: `timber_member.py` (`TimberMember`, 1.5k LOC), `clt_slab.py`.
 - `truss.py` – truss helper.
-Depends on `eurocodes`, `sections`, `materials`, `cost`. Coupling: `timber_member.py` imports `frame2d`; `structures` also uses `framefem` directly.
+Depends on `eurocodes`, `sections`, `materials`, `cost`. `structures` also uses `framefem` directly (to be decoupled for timber).
 
 ### D. FEM – `metku/framefem`
 Self-contained 2D/3D frame finite-element solver:
 - `framefem.py` – `FrameFEM` (assembly/solve), `FEMNode`, `Element`, `Material`, `Section`, `Support`, `Load`, `LoadCase`, etc.
 - `elements/` – `ebbeam.py` (`EBBeam`, `EBBeam3D`), `eb_semi_rigid_beam.py`, `rod.py`, `springs.py`.
 - `loads/` (`PointLoad`, `LineLoad`), `sections/beamsection.py`.
-Only imports itself; used by `frame2d`, `raami`, `truss2d`, `structures`, `materials`. Note duplicate class names inside (`framefem.py` vs `loads/`, `sections/`).
+Only imports itself; used by `raami`, `structures`, `materials`. Note duplicate class names inside (`framefem.py` vs `loads/`, `sections/`).
 
-### E. Legacy framework – `metku/frame2d` and `metku/truss2d`
-- `frame2d/frame2d.py` (the monolith): `Frame2D`, `FrameMember`, `SteelFrameMember`, `TimberFrameMember`, `SteelBeam`, `SteelColumn`, `LoadCase`, `LoadCombination`, `PointLoad`, `LineLoad`, supports (`FixedSupport`, `XHingedSupport`, ...), `Hinge`, `LoadIDs`.
-- Other files: `frameoptimizer.py` (`FrameOptimizer`), `plane_truss.py`, `simple_truss.py`, `frame.py` (`Frame`), `member.py`, `geometry.py`, `loads.py`, `supports.py`, `materials.py` (stubs/refactor attempts), `robot3D.py`, `frame_example.py`, in-package tests.
-- `truss2d/truss2d.py`: `Truss2D`, `TrussMember`, `TopChord`, `BottomChord`, `TrussWeb`, `TrussJoint`, `TrussColumn` – older truss model on top of `Frame2D`.
-Depends on `framefem`, `sections`, `structures`, `eurocodes`. This is what `optimization` is still mostly built against.
+### E. Removed – `metku/frame2d` and `metku/truss2d`
+Deleted at gate G5 (clean break, no shims); `raami` replaces both. The frame2d/truss2d-bound `optimization_problems` modules (benchmarks, calculations, results, most problems) and examples were removed with them.
 
-### F. New framework – `metku/raami`
-Split-up successor to `frame2d`:
+### F. Framework – `metku/raami`
+The single framework (2D and 3D):
 - `raami.py` – `Raami` (main frame/FEM model), `frame_member.py` (`FrameMember`, `MultiSpanMember`, `SteelFrameMember`, `MultiSpanSteelMember`, `MemberGroup`), `frame_node.py`, `frame_loads.py`, `frame_supports.py`, `raami_enums.py`, `raami_functions.py`, `exports.py` (Abaqus export).
 - Trusses: `raami_plane_truss.py` (`PlaneTruss`, `SlopedTruss`, chords, braces, tubular joints), `raami_portal_truss.py`, `raami_simple_truss.py`, `raami_vierendeel.py`, `raami_truss_opt.py`.
 Depends on `framefem` (12 imports), `sections`, `eurocodes`, `cost`, `structures` (1), and `optimization` (6 imports, e.g. in `raami_truss_opt.py`). `optimization/problems/raami_truss_optimization.py` imports `raami` back → circular dependency between F and G.
@@ -91,11 +84,8 @@ Depends on `framefem` (12 imports), `sections`, `eurocodes`, `cost`, `structures
 ### G. Optimization – `metku/optimization`
 - Core: `structopt.py` (`OptimizationProblem`, variable/constraint classes), `variables.py`, `variable_group.py`, `constraints.py`, `objective.py`, `opt_functions.py`, `constants.py`, `optimzation_enums.py`, `to_csv.py`.
 - `solvers/` – `optsolver.py` base; GA, PSO (+`pso_deap`), ACO, VNS, BnB, LP/MILP/MISLP, SLP/SLQP/SLSQP, MMA, CONLIN, ALM, trust region, steepest descent, two-phase, grid search.
-- `problems/` – concrete problems: `structural_problem.py`, `truss.py`, `truss_optimization.py`, `truss_milp.py`, `raami_truss_optimization.py`, `wi_column.py`, `end_plate.py`, `end_plate_cost.py`, `column_calculations*.py`, `ibeam_test.py`.
-- `calculations/` – `portal_frame_calculations.py`, `truss_calculations.py`.
-- `benchmarks/` – ten/fifteen/fifty-two/three-bar and 24 m truss benchmarks.
-- `results/` – `renderer.py`, `result_plotter.py`, `result_exporter.py`, `result_creator.py`.
-Generic solver code (solvers, core) is independent of structures, but `problems`, `benchmarks`, `calculations`, `results` and `variable_group.py` are tightly bound to legacy `frame2d`/`truss2d` (≈31 + 6 imports; mostly `from metku.frame2d.frame2d import *`) and to `raami` only in `raami_truss_optimization.py`. `ibeam_test.py` imports a non-existent `metku.structopt` (stale path).
+- `problems/` – remaining problems: `truss_milp.py`, `raami_truss_optimization.py`, `end_plate.py`, `ibeam_test.py`. The frame2d-bound `benchmarks`, `calculations`, `results` and the other problems were deleted with frame2d.
+Generic solver code (solvers, core) is independent of structures; only `raami_truss_optimization.py` and `truss_milp.py` use `raami`. `ibeam_test.py` imports a non-existent `metku.structopt` (stale path).
 
 ### H. Cost – `metku/cost`
 `cost_calculation.py`, `cost_data.py`, `workshop.py` (fabrication cost centres: blasting, cutting, drilling, welding, painting, assembly). Used by `structures`, `raami`, `eurocodes`. `workshop.py` defines duplicated class names and `cost_calculation.py` partly overlaps.
@@ -103,30 +93,28 @@ Generic solver code (solvers, core) is independent of structures, but `problems`
 ### I. Support / other
 - `settings/` (`settings.py`, `units.py`) – units/parameters, duplicated classes in both files; `helpers/upper_str_enum.py`.
 - `sandwich/sandwich.py` – sandwich panel design (`SandwichPanel`, `Face`, `Core`, `SandwichScrew`).
-- `examples/` – scripts using frame2d, raami, optimization, truss2d.
-- `tests/` – tests for `frame2d`, `framefem`, `framemember`, steel/sections, `wisection` (no tests for raami, optimization, eurocodes). Others exist in-package (`frame2d/test_frame2d.py`, `sections/steel/test_*.py`, `profiles/steel/test`).
+- `examples/` – scripts using raami and optimization.
+- `tests/` – tests for `framefem`, steel/sections, `wisection` (raami, optimization, eurocodes tests live in the top-level `tests/`). Others exist in-package (`sections/steel/test_*.py`, `profiles/steel/test`).
 - `doc/` (repo root) – three notebooks; `README.md`.
 
 ## 3. Dependency matrix (imports of `metku.X` from package row)
 
-| from \ to | eurocodes | sections | materials | structures | framefem | frame2d | truss2d | raami | optimization | cost |
-|---|---|---|---|---|---|---|---|---|---|---|
-| eurocodes | ✔ | | ✔ | ✔ | | | | ✔ | | ✔ |
-| sections | ✔ | ✔ | ✔ | | | | | | | |
-| materials | ✔ | | | | ✔ | | | | | |
-| structures | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | | | | ✔ |
-| framefem | | | | | ✔ | | | | | |
-| frame2d | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | | | | |
-| truss2d | ✔ | ✔ | | ✔ | ✔ | ✔ | ✔ | | | |
-| raami | ✔ | ✔ | | ✔ | ✔ | | | ✔ | ✔ | ✔ |
-| optimization | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | |
+| from \ to | eurocodes | sections | materials | structures | framefem | raami | optimization | cost |
+|---|---|---|---|---|---|---|---|---|
+| eurocodes | ✔ | | ✔ | ✔ | | ✔ | | ✔ |
+| sections | ✔ | ✔ | ✔ | | | | | |
+| materials | ✔ | | | | ✔ | | | |
+| structures | ✔ | ✔ | ✔ | ✔ | ✔ | | | ✔ |
+| framefem | | | | | ✔ | | | |
+| raami | ✔ | ✔ | | ✔ | ✔ | ✔ | ✔ | ✔ |
+| optimization | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | |
 
 ## 4. Notable overlaps and coupling (refactoring hotspots)
-1. **frame2d vs raami**: raami re-implements `FrameMember`, `SteelFrameMember`, loads, supports, trusses (`PlaneTruss`, `SimpleTruss`) with the same names. `frame2d` still holds the optimization-facing API (`SteelBeam`, `Frame2D`, `FrameOptimizer`); migration is incomplete. `truss2d` is a third, older truss implementation.
-2. **Layering violations / cycles**: `eurocodes → raami/structures`; `structures → frame2d`; `raami ↔ optimization`; `materials ↔ eurocodes/framefem`.
-3. **Optimization mixes generic and domain code**: solvers/core could be a stand-alone library; `problems`, `benchmarks`, `calculations`, `results` depend on `frame2d`.
+1. **frame2d/truss2d** (resolved): deleted at G5; `raami` is the only framework.
+2. **Layering violations / cycles**: `eurocodes → raami/structures`; `raami ↔ optimization`; `materials ↔ eurocodes/framefem`.
+3. **Optimization mixes generic and domain code**: solvers/core could be a stand-alone library.
 4. **Duplicate section models**: `sections/steel`, `profiles/steel`, `design/`.
-5. **Duplicate class definitions** in `settings/` (`settings.py` vs `units.py`), `cost/` (`cost_calculation.py` vs `workshop.py`), `framefem` (`framefem.py` vs `loads/`, `sections/`), and `frame2d/` (several unused stubs: `frame.py`, `member.py`, `geometry.py`, `loads.py`, `supports.py`, `materials.py`).
-6. **Wildcard imports** (`from metku.frame2d.frame2d import *`) hide actual dependencies throughout `optimization`.
+5. **Duplicate class definitions** in `settings/` (`settings.py` vs `units.py`), `cost/` (`cost_calculation.py` vs `workshop.py`), `framefem` (`framefem.py` vs `loads/`, `sections/`).
+6. **Wildcard imports** hide actual dependencies (see the allowlist in `tests/architecture/test_no_star_imports.py`).
 7. **Misplaced non-library files**: tests and example scripts inside library packages; stale import paths (`metku.structopt`).
-8. Test coverage is limited to frame2d, framefem, and sections.
+8. Test coverage: see the top-level `tests/` (raami, framefem, optimization core, foundation, architecture).

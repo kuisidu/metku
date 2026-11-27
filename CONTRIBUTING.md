@@ -31,7 +31,7 @@ Write a characterization test before refactoring. Keep diffs small.
 
 Layers, lowest first: base -> materials -> sections -> eurocodes -> members/joints -> raami -> problems.
 A module may import only from layers below it; `fem` and `optimization` are independent.
-No import cycles. `raami` is the only framework; do not add to `frame2d`/`truss2d`.
+No import cycles. `raami` is the only framework (`frame2d`/`truss2d` were removed).
 
 ## Review
 

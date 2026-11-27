@@ -3,8 +3,7 @@
 The allowlist maps file -> number of star imports it still contains. It may only
 shrink: new star imports fail, and entries that are cleaned up must be removed
 (the test fails on stale entries so the list cannot rot).
-Removal is done by WP-22 (modern-Python pass), by the deletion of
-frame2d/truss2d (WP-14) and by the move of optimization_problems (WP-15).
+Removal is done by WP-22 (modern-Python pass) and by the move of optimization_problems (WP-15).
 """
 
 from __future__ import annotations
@@ -21,18 +20,10 @@ ALLOWED = {
     "metku/eurocodes/gen1/en1995/en1995_1_1.py": 2,
     "metku/examples/example_raami.py": 1,
     "metku/examples/mathematical_optimization.py": 1,
-    "metku/frame2d/__init__.py": 1,
-    "metku/frame2d/frame.py": 3,
-    "metku/frame2d/frame2d.py": 1,
-    "metku/frame2d/geometry.py": 1,
-    "metku/frame2d/member.py": 5,
-    "metku/frame2d/test_frame2d.py": 1,
     "metku/profiles/steel/__init__.py": 1,
     "metku/sections/steel/__init__.py": 6,
     "metku/sections/timber/timber_section.py": 1,
     "metku/structures/timber/timber_member.py": 1,
-    "metku/truss2d/__init__.py": 1,
-    "metku/truss2d/truss2d.py": 1,
 }
 
 

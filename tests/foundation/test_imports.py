@@ -12,7 +12,6 @@ import pytest
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 CIRC_STEEL = "circular import: materials.steel_data <-> eurocodes.gen1.en1993 (cold import of steel_data first)"
-CIRC_TIMBER = "circular import: structures.timber.timber_member <-> frame2d (cold import of timber_member first)"
 
 OK = [
     "metku.materials", "metku.materials.steel", "metku.materials.timber_data",
@@ -30,6 +29,7 @@ OK = [
     "metku.sections.steel.RHS", "metku.sections.steel.CHS", "metku.sections.steel.wi",
     "metku.sections.timber.timber_section",
     "metku.structures", "metku.structures.steel.steel_member",
+    "metku.structures.timber.timber_member",
     "metku.settings", "metku.settings.settings", "metku.settings.units",
     "metku.cost.cost_calculation", "metku.eurocodes.gen1.en1995.fire_protection",
 ]
@@ -37,7 +37,6 @@ OK = [
 XFAIL = {
     "metku.materials.steel_data": CIRC_STEEL,
     "metku.eurocodes.gen1.en1992.en1992_1_1": CIRC_STEEL,
-    "metku.structures.timber.timber_member": CIRC_TIMBER,
 }
 
 PARAMS = [pytest.param(m, id=m) for m in OK] + [

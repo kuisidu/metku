@@ -12,10 +12,6 @@ import pytest
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 KNOWN_BROKEN = {
-    "metku.frame2d.frame_example": "imports top-level 'fem'",
-    "metku.frame2d.plane_truss": "imports top-level 'loadIDs'",
-    "metku.frame2d.robot3D": "imports top-level 'frame2d'",
-    "metku.frame2d.test_frame2d": "imports top-level 'frame2d'",
     "metku.optimization_problems.problems.ibeam_test": "stale import metku.structopt",
     "metku.structures.steel.beam": "imports top-level 'eurocode3' (syntax error fixed in WP-2)",
     "metku.sections.steel.sec2latex": "imports top-level 'sections'",

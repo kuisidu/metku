@@ -35,8 +35,8 @@ modularize, including the legacy framefem implementation".
 | User | Legacy objects used | Status |
 |---|---|---|
 | `metku/raami/*` | **none** (only `interface`, `native`) | done |
-| `metku/frame2d`, `metku/truss2d` | `FrameFEM`, elements, `FEMNode` | to be deleted at gate G5 |
-| `metku/structures/timber/timber_member.py` | `FEMNode`, `EBBeam`, `EBSemiRigidBeam`, `Rod` | blocked until timber is decoupled from frame2d |
+| `metku/frame2d`, `metku/truss2d` | `FrameFEM`, elements, `FEMNode` | deleted at G5 |
+| `metku/structures/timber/timber_member.py` | `FEMNode`, `EBBeam`, `EBSemiRigidBeam`, `Rod` | blocked until timber is decoupled from framefem |
 | `metku/optimization_problems/results/result_exporter.py` | `from metku.framefem.framefem import *` | wildcard import; needs fix |
 | `metku/tests/test_framefem.py` | legacy API | legacy test, goes with legacy code |
 | `tests/fem_and_optcore/test_framefem_reference.py`, `test_ten_bar_benchmark.py` | legacy `FrameFEM`, `EBBeam`, `Rod` | characterization tests; the analytic references stay, the legacy-run part is rewritten on `NativeSolver` |

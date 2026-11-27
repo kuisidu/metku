@@ -86,7 +86,7 @@ def test_external_package_union():
     union = set().union(*EXTERNAL_PACKAGES.values())
     assert union == {"cost", "eurocodes", "framefem", "helpers", "materials", "optimization",
                      "sections", "structures"}
-    # no raami module imports 'frame2d' / 'truss2d' (the old initial version, to be deleted)
+    # no raami module imports 'frame2d' / 'truss2d' (the deleted legacy packages)
     assert not any(m.startswith(("metku.frame2d", "metku.truss2d"))
                    for mods in external_imports().values() for m in mods)
 
