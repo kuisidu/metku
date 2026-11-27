@@ -36,3 +36,6 @@ def test_joint_requires_edition():
 def test_fi_annex_values():
     assert isinstance(FI, NationalAnnex) and FI.edition is EurocodeGen.GEN1
     assert (FI.gammaM0, FI.gammaM2, FI.alpha_cc) == (1.0, 1.25, 0.85)
+    assert (FI.lambda_LT0_rolled, FI.beta_LT_rolled) == (0.4, 0.75)
+    assert (FI.lambda_LT0_welded, FI.beta_LT_welded, FI.f_kc) == (0.2, 1.0, 1.0)
+    assert (FI.preload_factor, FI.gammaM2_accidental, FI.weld_quality_class_min) == (0.7, 1.1, "C")

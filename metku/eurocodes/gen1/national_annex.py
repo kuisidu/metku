@@ -7,14 +7,20 @@
 from metku.eurocodes.common.edition import EurocodeGen
 from metku.eurocodes.common.national_annex import NationalAnnex
 
+# Status of each value is tracked in metku/eurocodes/README.md (verified / unverified).
+# Source "TR2019" = Finnish NA, Ter?srakenteet 2019 (steel structures), read by a human.
+# gammaM1 = 1.0 holds only if the buckling curves are chosen per NA 6.3.4(1) / Table 2
+# (S460 rolled I-profiles use a better curve than EN 1993-1-1 Table 6.2); not applied here.
+# gammaM2 = 1.25 for welds requires weld quality class >= C (EN ISO 5817) and no open pipe
+# cavity in the effective weld length.
 FI = NationalAnnex(
     edition=EurocodeGen.GEN1,
     country="FI",
-    gammaM0=1.0,
-    gammaM1=1.0,
-    gammaM2=1.25,
-    gammaM5=1.0,
-    gammaMfi=1.0,
+    gammaM0=1.0,  # TR2019 verified
+    gammaM1=1.0,  # TR2019 verified (conditional, see above)
+    gammaM2=1.25,  # TR2019 verified (EN 1993-1-8 2.2(2))
+    gammaM5=1.0,  # unverified
+    gammaMfi=1.0,  # unverified (fire factor; not given in TR2019)
     gammaC=1.5,
     gammaS=1.15,
     alpha_cc=0.85,
@@ -24,6 +30,17 @@ FI = NationalAnnex(
     gammaM_lvl=1.2,
     gammaM_other=1.3,
     k_m=0.7,
+    # TR2019 verified: EN 1993-1-1 6.3.2.3(1)-(2)
+    lambda_LT0_rolled=0.4,
+    beta_LT_rolled=0.75,
+    lambda_LT0_welded=0.2,
+    beta_LT_welded=1.0,
+    f_kc=1.0,
+    # TR2019 verified: EN 1993-1-8 3.4.2(1)
+    preload_factor=0.7,
+    # TR2019 verified: accidental design situations
+    gammaM2_accidental=1.1,
+    weld_quality_class_min="C",
 )
 
 NATIONAL_ANNEXES: dict[str, NationalAnnex] = {"FI": FI}

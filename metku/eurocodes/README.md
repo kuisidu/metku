@@ -45,4 +45,21 @@ metku/eurocodes/
 | `gen1/en1993/en1993_1_8/en1993_1_8.py` (~l.79) | correlation factor beta_w per steel grade | table value of the standard, not an NDP |
 | `gen1/en1993/en1993_1_1.py` | `sway_imperfection` phi0 = 1/200 | check NDP status |
 | `gen1/en1993/en1993_1_1.py` | `buckling_curve` imperfection factors | standard values, not NDP |
-| `gen1/national_annex.py` FI | all values | **need human verification against the Finnish annex** |
+
+## FI National Annex value status (`gen1/national_annex.py`)
+
+Source "TR2019" = Finnish NA, Ter?srakenteet 2019 (consulted by a human; not read by AI tooling).
+
+| Value | Status | Note |
+|---|---|---|
+| gammaM0 = 1.0, gammaM1 = 1.0, gammaM2 = 1.25 | verified (TR2019) | gammaM1 = 1.0 is conditional on buckling curves per NA 6.3.4(1)/Table 2 (S460 rolled I: z-z curve a instead of a0 / b instead of a); that curve rule is **not implemented** |
+| gammaM2 = 1.25 for welds | verified, condition | weld quality class >= C (EN ISO 5817), no open pipe cavity; recorded as `weld_quality_class_min`, not enforced |
+| gammaM2_accidental = 1.1 | verified (TR2019) | accidental (non-fire) situations; not used by code yet |
+| lambda_LT0, beta_LT (rolled 0.4/0.75, welded 0.2/1.0), f_kc = 1.0 | verified (TR2019) 6.3.2.3 | recorded only. `SteelMember.LT_buckling_strength` hard-codes 0.4/0.75 ("specific") and 0.2/1.0 ("general"); the "general" method there is not the same as NA "welded", so it was **not wired** (TODO: decide mapping, add LTB curve per NA Table 1) |
+| preload_factor = 0.7 | verified (TR2019) 1993-1-8 3.4.2(1) | not used by code yet |
+| gammaMfi = 1.0 | **unverified** | fire factor; not confirmed in TR2019; 1993-1-9 NA gives no numeric gammaMf |
+| gammaM5 = 1.0 | **unverified** | not in TR2019 |
+| gammaC, gammaS, alpha_cc, gammaV, gammaM_st/glt/lvl/other, k_m | **unverified** | not in TR2019 |
+
+Other TR2019 notes (not parameters in code): 1993-1-8 recommends bolt classes 8.8 and 10.9 only;
+1993-1-5 5.1(2) note 2 uses recommended eta for steel temperature <= 400 C and eta = 1.00 above.
