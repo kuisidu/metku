@@ -31,7 +31,7 @@ OPTIONAL = ["deap", "ortools", "treelib", "colorama", "sympy", "openpyxl", "xlsx
 CORE_MODULES = [
     "metku", "metku.units", "metku.models", "metku.materials", "metku.sections",
     "metku.eurocodes", "metku.structures", "metku.cost.workshop", "metku.framefem.interface",
-    "metku.framefem.native", "metku.framefem.native3d", "metku.framefem.adapter",
+    "metku.framefem.native", "metku.framefem.native3d",
     "metku.framefem.opensees", "metku.raami.raami", "metku.raami.frame_member",
     "metku.raami.frame_loads", "metku.raami.fem_bridge", "metku.raami.raami_simple_truss",
     "metku.raami.raami_plane_truss", "metku.raami.raami_portal_truss",

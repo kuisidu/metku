@@ -215,10 +215,6 @@ forbidden_modules = [
     "metku.sections", "metku.eurocodes", "metku.structures", "metku.raami", "metku.optimization", "metku.optimization_problems",
     "metku.cost", "metku.examples",
 ]
-ignore_imports = [
-    # framefem -> materials: WP-6 (FEM solver depends on base only)
-    "metku.framefem.framefem -> metku.materials.base",
-]
 
 [[tool.importlinter.contracts]]
 name = "Optimization core is generic (no domain code)"
@@ -293,7 +289,7 @@ forbidden_modules = [
     "metku.raami", "metku.optimization",
     "metku.optimization_problems", "metku.cost", "metku.design", "metku.profiles",
     "metku.examples", "metku.framefem.native", "metku.framefem.native3d",
-    "metku.framefem.framefem", "metku.framefem.adapter", "metku.framefem.opensees",
+    "metku.framefem.opensees",
 ]
 
 [[tool.importlinter.contracts]]

@@ -63,14 +63,13 @@ Design-level objects combining section + material + Eurocode checks:
 - `steel/`: `steel_member.py` (`SteelMember`), `tapered_steel_member.py`, `cf_steel_member.py`, `beam.py`, `plates.py`, `stressed_skin.py`, `roof_truss.py`; joints `end_plate_joint.py`, `column_base_joint.py`, `fin_plate_joint.py`.
 - `timber/`: `timber_member.py` (`TimberMember`, 1.5k LOC), `clt_slab.py`.
 - `truss.py` – truss helper.
-Depends on `eurocodes`, `sections`, `materials`, `cost`. `structures` also uses `framefem` directly (to be decoupled for timber).
+Depends on `eurocodes`, `sections`, `materials`, `cost`. `structures` no longer uses `framefem` (timber decoupled).
 
 ### D. FEM – `metku/framefem`
-Self-contained 2D/3D frame finite-element solver:
-- `framefem.py` – `FrameFEM` (assembly/solve), `FEMNode`, `Element`, `Material`, `Section`, `Support`, `Load`, `LoadCase`, etc.
-- `elements/` – `ebbeam.py` (`EBBeam`, `EBBeam3D`), `eb_semi_rigid_beam.py`, `rod.py`, `springs.py`.
-- `loads/` (`PointLoad`, `LineLoad`), `sections/beamsection.py`.
-Only imports itself; used by `raami`, `structures`, `materials`. Note duplicate class names inside (`framefem.py` vs `loads/`, `sections/`).
+Self-contained 2D/3D frame finite-element solver behind a declarative interface:
+- `interface.py` – `FEMModel` (Pydantic), `FEMSolver` Protocol, results, enums.
+- `native.py` (2D, `NativeSolver`), `native3d.py` (3D core), `opensees.py` (optional cross-check).
+Used by `raami` (via `raami/fem_bridge.py`) and the result viewer. The legacy `FrameFEM`/`elements/`/`adapter` were deleted.
 
 ### E. Removed – `metku/frame2d` and `metku/truss2d`
 Deleted at gate G5 (clean break, no shims); `raami` replaces both. The frame2d/truss2d-bound `optimization_problems` modules (benchmarks, calculations, results, most problems) and examples were removed with them.

@@ -17,10 +17,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-import metku.framefem as ff
 from metku.framefem import interface as api
-from metku.framefem.adapter import framefem_from_model, model_from_framefem
-from metku.framefem.elements.ebbeam import EBBeam
 from metku.framefem.interface import (
     AnalysisType,
     BucklingResult,
@@ -447,58 +444,27 @@ def test_model_and_results_json_round_trip():
     assert model.metku_version
 
 
-# ------------------------------------------------------------------ legacy adapter
-def legacy_portal():
-    """Legacy FrameFEM portal frame in SI units: fixed bases, vertical + horizontal loads."""
-    fem = ff.FrameFEM()
-    fem.add_section(ff.BeamSection(A, I))
-    fem.add_material(E, 0.3, 7850.0)
-    for x, y in [(0, 0), (0, 3), (5, 3), (5, 0)]:
-        fem.add_node(x, y)
-    for i, j in [(0, 1), (1, 2), (3, 2)]:
-        fem.add_element(EBBeam(fem.nodes[i], fem.nodes[j], fem.sections[0], fem.materials[0]))
-    fem.add_support(1, 0, [0, 1, 2])
-    fem.add_support(1, 3, [0, 1, 2])
-    fem.add_load(ff.PointLoad(1, fem.nodes[1], [1, 0, 0], 8e3))
-    fem.add_load(ff.LineLoad(1, fem.elements[1], [0, 1], [-Q, -Q], "y"))
-    fem.add_loadcase(supp_id=1, load_id=1)
-    fem.nodal_dofs()
-    return fem
+# ------------------------------------------------------- more analytic benchmarks
+PINNED = (Support(node=0, fixed=(Dof.UX, Dof.UY)), Support(node=2, fixed=(Dof.UY,)))
 
 
-def test_legacy_framefem_adapter_matches_legacy_results():
-    fem = legacy_portal()
-    model = model_from_framefem(fem)
-    assert FEMModel.model_validate_json(model.model_dump_json()) == model
-    assert [e.kind for e in model.elements] == [ElementKind.BEAM] * 3
-    new = NativeSolver().solve_linear(model)[1]
-    fem.linear_statics(lcase=1, support_method="REM")
-    for i, node in enumerate(fem.nodes):
-        d = new.displacements[i]
-        assert (d.ux, d.uy, d.rz) == pytest.approx(tuple(node.u[1]), rel=1e-8, abs=1e-14)
-    for i, el in enumerate(fem.elements):
-        f = el.fint[1]
-        mf = new.member_forces[i]
-        assert mf.N == pytest.approx(tuple(f["fx"]), rel=1e-8, abs=1e-6)
-        assert mf.V == pytest.approx(tuple(f["fz"]), rel=1e-8, abs=1e-6)
-        assert mf.M == pytest.approx(tuple(f["my"]), rel=1e-8, abs=1e-6)
-    assert sum(r.fx for r in new.reactions.values()) == pytest.approx(-8e3, rel=1e-9)
-    assert sum(r.fy for r in new.reactions.values()) == pytest.approx(Q * 5.0, rel=1e-9)
+def test_cantilever_end_moment():
+    res = NativeSolver().solve_linear(cantilever(2, nodal=[NodalLoad(node=2, mz=P)]))[1]
+    assert res.displacements[2].rz == pytest.approx(P * L / (E * I), rel=1e-9)
+    assert res.displacements[2].uy == pytest.approx(P * L**2 / (2 * E * I), rel=1e-9)
 
 
-def test_model_to_legacy_framefem_round_trip():
-    model = model_from_framefem(legacy_portal())
-    fem, node_index = framefem_from_model(model, load_id=1)
-    fem.linear_statics(lcase=1, support_method="REM")
-    new = NativeSolver().solve_linear(model)[1]
-    for nid, idx in node_index.items():
-        assert new.displacements[nid].ux == pytest.approx(
-            fem.nodes[idx].u[1][0], rel=1e-8, abs=1e-14
-        )
+def test_simply_supported_udl_and_midspan_point_load():
+    res = NativeSolver().solve_linear(beam_line(2, PINNED, lines=[dict(q_start=-Q, q_end=-Q)]))[1]
+    assert res.displacements[1].uy == pytest.approx(-5 * Q * L**4 / (384 * E * I), rel=1e-9)
+    assert res.displacements[0].rz == pytest.approx(-Q * L**3 / (24 * E * I), rel=1e-9)
+    res = NativeSolver().solve_linear(beam_line(2, PINNED, nodal=[NodalLoad(node=1, fy=-P)]))[1]
+    assert res.displacements[1].uy == pytest.approx(-P * L**3 / (48 * E * I), rel=1e-9)
+    assert res.member_forces[0].M[1] == pytest.approx(P * L / 4, rel=1e-9)
 
 
-def test_adapter_rejects_partial_line_loads():
-    fem = legacy_portal()
-    fem.add_load(ff.LineLoad(1, fem.elements[0], [0.2, 0.6], [-1.0, -1.0], "y"))
-    with pytest.raises(ValueError):
-        model_from_framefem(fem)
+def test_fixed_fixed_midspan_point_load():
+    fixed = (Support(node=0, fixed=FIXED), Support(node=2, fixed=FIXED))
+    res = NativeSolver().solve_linear(beam_line(2, fixed, nodal=[NodalLoad(node=1, fy=-P)]))[1]
+    assert res.displacements[1].uy == pytest.approx(-P * L**3 / (192 * E * I), rel=1e-9)
+    assert res.reactions[0].mz == pytest.approx(P * L / 8, rel=1e-9)

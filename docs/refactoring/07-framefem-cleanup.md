@@ -76,3 +76,4 @@ explicit approval together with gate G5.
 ## Progress
 
 - Steps 1-3 done (f2c84c3 and the following commit): loads/, sections/, EBBeam3D removed (legacy 3D adapter dropped with it; 3D is NativeSolver only); result_exporter uses an explicit import; ten-bar and portal references run on NativeSolver. springs.py kept: still imported by the legacy metku/tests/test_framefem.py. Legacy characterization tests in test_framefem_reference.py remain until step 4.
+- Step 4 done: timber_member decoupled (its FEM imports were type-hint-only); `framefem.py`, `elements/` (incl. springs.py), `adapter.py`, `metku/tests/test_framefem.py` and `test_framefem_reference.py` deleted; uncovered analytic cases (end moment, simply supported udl/point, fixed-fixed point) ported to `test_fem_interface.py`; `metku.framefem` exports only the declarative API.

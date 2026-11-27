@@ -404,12 +404,3 @@ def test_buckling_2d_equals_3d_lift():
     a = NativeSolver().buckling(m2, 1, n_modes=2).critical_factors
     b = NativeSolver().buckling(m3, 1, n_modes=2).critical_factors
     assert b == pytest.approx(a, rel=1e-8)
-
-
-# --------------------------------------------------------- legacy 3D adapter
-def test_model_to_legacy_3d_is_not_supported():
-    from metku.framefem.adapter import framefem_from_model
-
-    m = column(2, [Support(node=0, fixed=FIXED3)])
-    with pytest.raises(NotImplementedError, match="3D"):
-        framefem_from_model(m, 1)
