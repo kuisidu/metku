@@ -21,8 +21,7 @@ import numpy as np
 import re
 
 
-from metku.frame2d.frame2d import SteelBeam
-from metku.frame2d.simple_truss import SimpleTruss, three_bar_truss, ten_bar_truss
+from metku.raami.raami_simple_truss import SimpleTruss, three_bar_truss, ten_bar_truss
 from metku.sections.steel import SteelSection
 import metku.optimization.structopt as sop
 from metku.sections.steel.catalogue import ipe_profiles, shs_profiles, hea_profiles

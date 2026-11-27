@@ -12,19 +12,11 @@ import pytest
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 KNOWN_BROKEN = {
-    "metku.examples.beam": "FrameMember.plot() has no 'color' argument",
-    "metku.examples.frame_optimization": "NameError: LoadIDs not defined",
-    "metku.examples.trussed_frame": "Frame2D.__init__() has no 'beams' argument",
     "metku.frame2d.frame_example": "imports top-level 'fem'",
     "metku.frame2d.plane_truss": "imports top-level 'loadIDs'",
     "metku.frame2d.robot3D": "imports top-level 'frame2d'",
     "metku.frame2d.test_frame2d": "imports top-level 'frame2d'",
-    "metku.optimization_problems.benchmarks.24m_truss": "module name starts with a digit (not importable)",
-    "metku.optimization_problems.problems.column_calculations": "SteelColumn has no 'steel_member' (runs script code at import)",
-    "metku.optimization_problems.problems.column_calculations_KM": "SteelColumn has no 'steel_member' (runs script code at import)",
     "metku.optimization_problems.problems.ibeam_test": "stale import metku.structopt",
-    "metku.optimization_problems.problems.truss": "NameError: LoadIDs not defined",
-    "metku.optimization_problems.results.renderer": "requires pygame (not a dependency)",
     "metku.structures.steel.beam": "imports top-level 'eurocode3' (syntax error fixed in WP-2)",
     "metku.sections.steel.sec2latex": "imports top-level 'sections'",
     "metku.sections.steel.test_ISection": "imports top-level 'ISection'",

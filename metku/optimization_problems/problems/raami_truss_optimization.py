@@ -14,7 +14,6 @@ import numpy as np
 import re
 
 
-from metku.frame2d.frame2d import SteelBeam
 from metku.raami.raami_simple_truss import SimpleTruss, three_bar_truss, ten_bar_truss
 from metku.sections.steel import SteelSection
 

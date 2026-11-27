@@ -2,18 +2,17 @@
 
 Domain-specific optimization problems that were moved out of
 `metku.optimization` so that the latter is a stand-alone library of generic
-solvers (it must not import frame2d, truss2d, raami, structures, sections,
+solvers (it must not import raami, structures, sections,
 eurocodes or other domain packages; enforced by
 `tests/fem_and_optcore/test_optimization_independence.py`).
 
-| Subpackage / module | Content | Status |
+| Module | Content | Status |
 |---|---|---|
-| `problems/` | structural, truss, column, end-plate problems | **pending migration to raami** (frame2d/truss2d-bound, moved as-is) |
-| `benchmarks/` | 3/10/15/52-bar truss, 24 m truss, ... | **pending migration to raami** (frame2d-bound) |
-| `calculations/` | portal frame / truss calculation scripts | **pending migration to raami** |
-| `results/` | result exporter, plotter, renderer | **pending migration to raami** |
-| `aco.py` | ant colony optimizer for truss structures (needs `problem.structure.members`) | truss-specific, moved from `optimization/solvers` |
-| `to_csv.py` | benchmark/solver result CSV script | depends on `benchmarks` |
+| `problems/raami_truss_optimization.py`, `problems/truss_milp.py` | truss size optimization on `raami.SimpleTruss` | raami-based |
+| `problems/end_plate.py`, `problems/ibeam_test.py` | end-plate problem, I-beam test | stale imports in places |
+| `aco.py` | ant colony optimizer for truss structures (needs `problem.structure.members`) | truss-specific |
+
+The frame2d/truss2d-bound problems, benchmarks, calculation scripts and result tools were removed with those packages (G5).
 
 Generic analytic benchmarks live in `metku.optimization.benchmarks`.
 Several modules here still use wildcard imports and stale import paths; they

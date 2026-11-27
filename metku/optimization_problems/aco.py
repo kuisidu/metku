@@ -14,7 +14,6 @@ Limitations:
 
 
 from metku.optimization.solvers import OptSolver
-from metku.frame2d import simple_truss
 from metku.optimization.structopt import Variable, OptimizationProblem, \
     IndexVariable, DiscreteVariable, IntegerVariable
 from metku.optimization.solvers.optsolver import OptSolver, G_TOL
