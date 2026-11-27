@@ -19,7 +19,7 @@ RAAMI_DIR = os.path.join(ROOT, "metku", "raami")
 
 MODULES = ["raami", "frame_member", "frame_loads", "frame_supports", "frame_node", "raami_functions",
            "exports", "raami_enums", "raami_plane_truss", "raami_simple_truss", "raami_portal_truss",
-           "raami_vierendeel", "raami_truss_opt", "fem_bridge"]
+           "raami_vierendeel", "raami_truss_opt", "fem_bridge", "frame_builders"]
 
 # Packages outside raami that raami modules import (per module), as of this characterization.
 # The FEM is reached only through fem_bridge (framefem.interface / framefem.native).
@@ -32,6 +32,7 @@ EXTERNAL_PACKAGES = {
     "raami_portal_truss.py": {"sections"},
     "raami_simple_truss.py": {"sections"},
     "raami_truss_opt.py": {"eurocodes", "optimization"},
+    "frame_builders.py": {"sections"},
     "raami_vierendeel.py": {"cost", "eurocodes", "sections"},
 }
 

@@ -19,7 +19,7 @@ checks), 3D, second-order analysis and buckling (new, better than frame2d's).
 | # | frame2d / truss2d feature | In raami | Used by | Recommendation |
 |---|---|---|---|---|
 | 1 | Semi-rigid beam-end joints: `FrameMember.Sj1/Sj2` (+ `alpha_to_Sj`, `Sj_to_alpha`, `Frame2D.rigid_joints()`, `hinge_joints()`, Robot `Hy=` release export) | only boolean `hinges` | frame optimisation examples, Robot export | **Port (P1).** The FEM interface already has `end_rotational_stiffness`; map Sj to it (small). |
-| 2 | Parametric frame generator `Frame2D(simple=[storeys, bays, H, L], supports=...)`, `generate_nodes/columns/beams/members/supports`, `beams`, `columns` | none (frames are assembled by hand) | `optimization_problems` (structural_problem, end_plate_cost, wi_column, portal_frame_calculations), examples | **Port (P1)** as a builder function (`simple_frame(...)`) on top of the raami API. |
+| 2 | Parametric frame generator `Frame2D(simple=[storeys, bays, H, L], supports=...)`, `generate_nodes/columns/beams/members/supports`, `beams`, `columns` | none (frames are assembled by hand) | `optimization_problems` (structural_problem, end_plate_cost, wi_column, portal_frame_calculations), examples | **Done (P1)** as `metku.raami.frame_builders.simple_frame(...)`. |
 | 3 | Serviceability checks and report: `Frame2D.print_info` (beam deflection L/300, L/200, column drift /150, accidental/fire load id with `R`), `check_members_strength` | `print_member_utilization` only (ULS utilisation); no deflection/drift limits | optimisation constraints, examples | **Port (P1)** the SLS deflection/drift checks (needs a decision on the limits, see open questions); fire to WP-19. |
 | 4 | Result plots: `plot_normal_force`, `plot_buckling`, `plot_results`/`sfd` (shear) | `bmd`, `plot_deflection`, `plot_deformed`; `fem.draw(buckling_mode=...)` exists | examples, renderer | **Port (P1/WP-17).** Small now that buckling modes are available. |
 | 5 | `TimberFrameMember` (timber members in frames, utility factors, fire) | steel only | timber examples | **Port (P2)** after `structures/timber/timber_member` is decoupled from frame2d (plan WP-10a). |
@@ -52,4 +52,17 @@ checks), 3D, second-order analysis and buckling (new, better than frame2d's).
 
 ## Port status
 
-Done: #1 semi-rigid joints (Sj1/Sj2), #6 LoadIDs spellings, #3 SLS checks (Raami.serviceability_check, defaults L/300 and H/150, adjustable), #4 plots (normal, shear, buckling). Done earlier: B1-B4, B6-B9. Open: #2 simple-frame generator, #8/#9 (P2), #5 timber, #10 decision, B5 (eurocodes joints).
+Done: #1 semi-rigid joints (Sj1/Sj2), #6 LoadIDs spellings, #3 SLS checks (Raami.serviceability_check, defaults L/300 and H/150, adjustable), #4 plots (normal, shear, buckling), #2 simple-frame generator (`simple_frame`). Done earlier: B1-B4, B6-B9. Open: B5 (eurocodes joints); remaining items are listed below.
+
+## Dropped on purpose
+
+Not ported, and no plan to port unless a consumer needs it:
+
+- #5 timber members in frames: depends on decoupling `structures/timber/timber_member` from frame2d (WP-10a); steel frames come first.
+- #7 `SteelBeam`/`SteelColumn`: `SteelFrameMember(mtype="beam"/"column")` replaces them; consumers are updated instead.
+- #8 `delete_member` (and `Raami.remove`, P2): frame2d's was a TODO stub; add `Raami.remove` only when a consumer needs it.
+- #9 resistance properties and geometry helpers (P2): resistances stay on `member.member`; geometry helpers have no consumer.
+- #10 `to_csv`/`to_robot_3D`: replaced by raami 3D models with `to_robot`; multi-frame Robot export not needed.
+- #11 `FrameOptimizer`: belongs to the optimization package (WP-15), not raami.
+- #12 `truss2d`: superseded by `PlaneTruss`/`PortalTruss`.
+- #13 `frame2d/{frame,member,geometry,loads,supports,materials}.py` stubs: unused duplicates, deleted at G5.
