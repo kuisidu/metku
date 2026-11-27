@@ -3131,8 +3131,29 @@ class TubularKGapJoint(TubularJoint):
         return self.calc_gap()
     
     def V0gap(self,load_id):
-        """ Shear force in the gap """
-        return max(self.fem_elements['gap'].fint[load_id]['fz'])
+        """ Shear force in the gap.
+
+        With explicit gap elements ("ecc_elements" model) the shear is read
+        from them. In the "no_eccentricity" and "en1993" models the chord is
+        continuous through the joint, so the largest chord shear at the
+        joint's chord FEM node (xc) is used instead.
+        """
+        gap = self.fem_elements['gap']
+        if gap is not None:
+            elements = gap if isinstance(gap, list) else [gap]
+            return max(max(el.fint[load_id]['fz']) for el in elements)
+
+        node = self.fem_nodes['xc']
+        shears = []
+        for chord in self.chords:
+            for el in chord.fem_elements:
+                for i, n in enumerate(el.nodes):
+                    if n is node:
+                        shears.append(abs(el.fint[load_id]['fz'][i]))
+        if not shears:
+            raise ValueError(f"No chord FEM element found at the chord node of {self!r}; "
+                             "run generate_fem and structural_analysis first.")
+        return max(shears)
     
     @property
     def angles(self):
@@ -3433,10 +3454,8 @@ class TubularKGapJoint(TubularJoint):
         #    joint_brace.Ned = brace.NEd[load_id]
         
         """ Load in the chord """
-        if abs(self.chords[0].NEd[load_id]) < abs(self.chords[1].NEd[load_id]):
-            N0 = self.chords[0].NEd[load_id]
-        else:
-            N0 = self.chords[1].NEd[load_id]
+        # Joints at a chord end have a single chord member.
+        N0 = min((chord.NEd[load_id] for chord in self.chords), key=abs)
         
         M0 = 0.0
         """

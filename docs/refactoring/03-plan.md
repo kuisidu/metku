@@ -58,7 +58,7 @@ Not done: everything in §B beyond the above.
 | B2 | framefem wrong internal forces with several `LineLoad`s on one element in one load case | WP-6 (fix early, affects validation) |
 | B3 | `Raami.add()` rejects `MultiSpanSteelMember` | WP-12 |
 | B4 | `ten_bar_truss` `design=True` AttributeError | WP-15 |
-| B5 | `VierendeelTruss`/`SlopedTruss` tubular joint design AttributeErrors (plane joints, standard RHS rules) | WP-10c / WP-13 |
+| B5 | **Done (AttributeErrors fixed; 3 xfails now tests):** `VierendeelTruss`/`SlopedTruss` tubular joint design AttributeErrors (plane joints, standard RHS rules) | WP-10c / WP-13 |
 | B6 | `FrameNode` coordinate setter after `generate_fem` | WP-12 |
 | B7 | `FrameMember.lcr` setter type | WP-12 |
 | B8 | `SteelFrameMember.optimum_design` default material TypeError | WP-12 |

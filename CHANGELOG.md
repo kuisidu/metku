@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - framefem: `support_method='ZERO'` (AttributeError), `EBSemiRigidBeam` `transformation_matrix`/`equivalent_nodal_loads` signatures (and load factor), missing `FEMNode` import in `EBBeam3D`.
 - raami: `Raami.add` accepts `MultiSpanMember` (B3); `ten_bar_truss(design=True)` runs (B4); `lcr` setter and shared default `hinges` list (B7); `catalogue.make_section` accepts steel grade names so `optimum_design` works (B8); `to_abaqus` default options and `ISection.abaqus` (B9).
+- raami (B5): `SlopedTruss.design_joints` works for K gap joints in the `no_eccentricity` and `en1993` FEM models (chord shear in the gap is read from the continuous chord; joints at a chord end with one chord member are handled); `VierendeelTruss.generate_joints` no longer dereferences the unset `TubularYJoint.joint`. Calculation logic unchanged; results are regression-pinned, not verified against the standard.
 - raami: several line loads on one element no longer corrupt internal forces (B2); `PortalTruss` no longer applies truss line loads twice (B1); `FrameNode` coordinate setter after FEM generation works (B6). Legacy FEM rounded element lengths to 3 decimals; raami results now differ from older ones by up to ~2e-6.
 
 ### Removed

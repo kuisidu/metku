@@ -250,10 +250,8 @@ class VierendeelTruss(PlaneTruss):
                 for chord in joint['chord']:                
                     chord.joints.append(newJoint)
         
-        # Set the actual geometry for all joints
-        for joint in self.joints.values():  
-            angle = joint.brace_angle(joint.braces[0],geometry="actual")
-            joint.joint.angle = angle
+        # Y joint angles are computed from the actual geometry (TubularYJoint.angle),
+        # so there is nothing to update here.
     
     def generate_uniform_load(self,q,chord="top",load_id=LoadIDs['ULS'],ltype='live'):
         """ Creates a uniform line load to one of the chords """

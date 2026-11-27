@@ -230,13 +230,16 @@ class TestPlaneTrussFEM:
         gaps = [j.gap for j in t.joints.values() if isinstance(j, TubularKGapJoint)]
         assert gaps[:4] == pytest.approx([69.97, 59.8637, 50.9813, 43.1135], abs=1e-4)
 
-    @pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-        "BUG: SlopedTruss.design_joints -> TubularKGapJoint.V0gap reads fem_elements['gap'].fint but the "
-        "gap element is None for at least one joint, for both FEM models"))
     @pytest.mark.parametrize("model", ["no_eccentricity", "en1993"])
     def test_design_joints(self, model):
+        # B5: chord shear in the gap now comes from the continuous chord when no gap element exists.
+        # Values are regression pins of current behaviour, not verified against the standard.
         t = _k_truss(model)
         quiet(t.design_joints, t.load_ids[0])
+        u = [float(np.max(j.utilization[t.load_ids[0]])) for j in t.joints.values()]
+        assert len(u) == 17 and all(x > 0 for x in u)
+        assert u[0] == pytest.approx(u[8], rel=1e-6)  # symmetric truss, symmetric load
+        assert u[0] == pytest.approx({"no_eccentricity": 2.851, "en1993": 2.860}[model], abs=2e-3)
 
     def test_no_eccentricity_model_has_no_gap_elements(self):
         t = _k_truss("no_eccentricity")
@@ -308,11 +311,11 @@ class TestVierendeel:
         assert u["B8"] == pytest.approx(0.899258, abs=1e-6)
         assert u["B10"] == pytest.approx(0.016547, abs=1e-6)
 
-    @pytest.mark.xfail(strict=True, raises=AttributeError, reason=(
-        "BUG: VierendeelTruss.generate_joints creates TubularYJoint whose .joint (RHSYJoint) is never "
-        "assigned (constructor code is commented out), then does joint.joint.angle = ... on None"))
     def test_generate_joints(self):
-        quiet(self.make().generate_joints)
+        t = self.make()
+        quiet(t.generate_joints)
+        assert len(t.joints) > 0
+        assert all(j.angle > 0 for j in t.joints.values())
 
 
 # ------------------------------------------------------------ portal truss ----
