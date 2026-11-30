@@ -12,7 +12,9 @@ warnings.filterwarnings("ignore")
 
 from metku.optimization.solvers import get_solver
 from metku.optimization_problems.ten_bar import (A_MAX, A_MIN, PUBLISHED_AREAS, PUBLISHED_WEIGHT,
-                                                 TenBarModel)
+                                                 THESIS_CATALOG, THESIS_DISCRETE_AREAS,
+                                                 THESIS_DISCRETE_MASS, THESIS_SI, THESIS_SLP_AREAS,
+                                                 THESIS_SLP_MASS, THESIS_X0, TenBarModel)
 
 LOCAL_OPTIMUM_WEIGHT = 5076.6
 
@@ -71,3 +73,39 @@ def test_raami_adapter_agrees_with_framefem():
     model.response(areas)
     assert model.response(other)[1] == pytest.approx(
         TenBarModel.create("framefem").response(other)[1], rel=1e-8, abs=1e-10)
+
+
+# ---- thesis configuration (SI units, Sec. 5.1 of the master's thesis)
+def solve_thesis(m=0.1, backend="framefem", **options):
+    model = TenBarModel.create(backend, THESIS_SI)
+    solver = get_solver("slp", gradient="forward", move_limits=(m, m), gamma=0.01, beta=10.0,
+                        C=2e5, **options)
+    return model, solver.solve(model.problem(THESIS_X0), x0=np.full(10, THESIS_X0), maxiter=300,
+                               seed=0)
+
+
+@pytest.mark.parametrize("areas, mass", [(THESIS_SLP_AREAS, THESIS_SLP_MASS),
+                                         (THESIS_DISCRETE_AREAS, THESIS_DISCRETE_MASS)])
+def test_thesis_model_reproduces_the_thesis_masses(areas, mass):
+    model = TenBarModel.create("framefem", THESIS_SI)
+    assert model.weight(areas) == pytest.approx(mass, rel=1e-5)
+    assert model.max_violation(areas) == 0.0
+    assert model.active_constraints(areas) == ["uy2-"]
+    assert set(THESIS_DISCRETE_AREAS) <= set(THESIS_CATALOG)
+
+
+@pytest.mark.parametrize("options", [{}, {"adaptive_limits": False},
+                                     {"adaptive_limits": False, "penalty_update": "monotone"}])
+def test_slp_from_the_thesis_start_reaches_the_thesis_optimum(options):
+    model, res = solve_thesis(**options)
+    assert res.feasible
+    assert res.f == pytest.approx(THESIS_SLP_MASS, rel=5e-3)
+    assert model.max_violation(res.x) <= 1e-4
+
+
+def test_thesis_config_raami_adapter_agrees_with_framefem():
+    areas = np.array(THESIS_DISCRETE_AREAS)
+    fem = TenBarModel.create("framefem", THESIS_SI).response(areas)
+    raami = TenBarModel.create("raami", THESIS_SI).response(areas)
+    assert raami[0] == pytest.approx(fem[0], rel=1e-8)
+    assert raami[1] == pytest.approx(fem[1], rel=1e-8, abs=1e-10)

@@ -42,6 +42,9 @@ class SLPOptions:
     :param adaptive_limits: per-variable move-limit scale: a variable whose step reverses its
         direction (zig-zag) gets a shorter limit, one that keeps its direction recovers it
         (``shrink`` / ``expand`` factors)
+    :param penalty_update: ``"powell"`` (default) lets the merit penalty follow the LP
+        multipliers down as well as up; ``"monotone"`` only ever raises it (the earlier
+        behaviour, kept to reproduce published runs)
     """
 
     move_limits: tuple[float, float] = (0.05, 0.05)
@@ -55,6 +58,7 @@ class SLPOptions:
     x_tol: float = 1e-7
     expand: float = 2.0
     adaptive_limits: bool = True
+    penalty_update: str = "powell"
 
 
 class SLP(SequentialLinear):

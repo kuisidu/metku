@@ -128,7 +128,10 @@ class SequentialLinear(OptSolver):
                     # Powell's update: follow the multipliers down as well as up, so that a
                     # penalty inflated while the iterate was infeasible does not veto all later steps
                     rho_new = min(2.0 * float(np.max(np.abs(multipliers))), self.C)
-                    rho = max(rho_new, 0.5 * (rho + rho_new), 1.0)
+                    if getattr(opts, "penalty_update", "powell") == "monotone":
+                        rho = max(rho, rho_new)
+                    else:
+                        rho = max(rho_new, 0.5 * (rho + rho_new), 1.0)
                 if opts.update_beta and 0 < beta_sol < 1:
                     self.beta = beta_sol
                 trial = space.snap(x + d) if self.discrete_aware \

@@ -12,6 +12,11 @@ Two interchangeable analysis backends build the same :class:`TenBarModel`:
 * ``"raami"`` - a :class:`RaamiTrussAdapter` around a ``raami.SimpleTruss`` (raami is unit
   agnostic; mm/N/MPa are read as in/kip/ksi).
 
+A :class:`TenBarConfig` selects the data set: ``IMPERIAL`` (above, default) or ``THESIS_SI``
+(Huusko's master's thesis, Sec. 5.1: mm / N / MPa / kg, normalised constraints
+``|N|/(fy A) - 1 <= 0`` and ``|u|/u_max - 1 <= 0`` on both displacement components of every
+free node, catalogue areas of Table A.1).
+
 The model exposes plain callables (weight, smooth stress and displacement constraints), and
 :meth:`TenBarModel.problem` wraps them into an ``OptimizationProblem`` for any solver.
 """
@@ -37,27 +42,86 @@ LENGTHS = np.array([np.hypot(NODES[a - 1][0] - NODES[b - 1][0], NODES[a - 1][1] 
                     for a, b in ELEMENTS])
 
 
-def framefem_analysis() -> Callable[[Sequence[float]], tuple[np.ndarray, np.ndarray]]:
-    """``analyse(areas) -> (stress [ksi], uy of nodes 1-4 [in])`` with the native FEM solver."""
+@dataclass(frozen=True, slots=True)
+class TenBarConfig:
+    """Data set of the 10-bar truss. ``rho`` is the weight density (imperial) or mass density
+    (SI); ``normalized`` writes the limits as ``value / limit - 1 <= 0``; ``dofs`` lists the
+    displacement components of the free nodes 1-4 that are limited."""
+
+    name: str
+    bay: float
+    e_modulus: float
+    rho: float
+    load: float
+    stress_limit: float
+    displacement_limit: float
+    a_min: float
+    a_max: float
+    normalized: bool = False
+    dofs: tuple[str, ...] = ("uy",)
+
+    @property
+    def nodes(self):
+        b = self.bay
+        return [(2 * b, b), (2 * b, 0), (b, b), (b, 0), (0, b), (0, 0)]
+
+    @property
+    def lengths(self) -> np.ndarray:
+        n = self.nodes
+        return np.array([np.hypot(n[a - 1][0] - n[b - 1][0], n[a - 1][1] - n[b - 1][1])
+                         for a, b in ELEMENTS])
+
+    @property
+    def constraint_names(self) -> list[str]:
+        names = [f"stress{i + 1}{s}" for s in "+-" for i in range(10)]
+        return names + [f"{d}{i + 1}{s}" for s in "+-" for d in self.dofs for i in range(4)]
+
+
+IMPERIAL = TenBarConfig("imperial", 360.0, 1e4, 0.1, 100.0, 25.0, 2.0, 0.1, 40.0)
+# Fig. 5.1 of the thesis prints F = 44.537 kN and rho = 2720 kg/m^3, but its tables are the
+# imperial problem (100 kip = 444.82 kN, 0.1 lb/in^3 = 2768 kg/m^3): only those values give
+# u_y2 = -50.78 mm at the discrete optimum (limit 50.8) and 2489.95 kg; see
+# docs/refactoring/12-thesis-ten-bar.md.
+THESIS_SI = TenBarConfig("thesis_si", 9144.0, 68950.0, 2768e-9, 444.82e3, 172.23, 50.8, 1044.9,
+                         21607.5, normalized=True, dofs=("ux", "uy"))
+THESIS_CATALOG = (1044.9, 1161.0, 1283.55, 1373.85, 1535.1, 1689.9, 1696.35, 1857.6, 1889.85,
+                  1993.05, 2018.85, 2180.1, 2238.15, 2289.75, 2341.35, 2476.8, 2496.15, 2502.6,
+                  2696.1, 2721.9, 2896.05, 2960.55, 3096.0, 3205.65, 3302.4, 3702.3, 4656.9,
+                  5140.65, 7417.5, 8707.5, 8965.5, 9159.0, 9997.5, 10320.0, 10900.5, 12126.0,
+                  12835.5, 14190.0, 14770.5, 17092.5, 19350.0, 21607.5)
+THESIS_X0 = 12835.5
+# thesis Table 5.1: continuous SLP optimum (2487.01 kg) and the discrete optimum (2489.95 kg)
+THESIS_SLP_AREAS = (20771.91, 1044.9, 14977.08, 9809.49, 1044.9, 1044.9, 5404.22, 14688.99,
+                    13910.76, 1044.9)
+THESIS_SLP_MASS = 2487.01
+THESIS_DISCRETE_AREAS = (21607.5, 1044.9, 14770.5, 9159.0, 1044.9, 1044.9, 5140.65, 14770.5,
+                         14190.0, 1044.9)
+THESIS_DISCRETE_MASS = 2489.95
+
+
+def framefem_analysis(config: TenBarConfig = IMPERIAL
+                      ) -> Callable[[Sequence[float]], tuple[np.ndarray, np.ndarray]]:
+    """``analyse(areas) -> (stress, displacements)`` with the native FEM solver; the
+    displacements are the ``config.dofs`` components of nodes 1-4 (all ux, then all uy)."""
     from metku.framefem.interface import (Dof, Element, FEMModel, LoadCase, Material,
                                           NodalLoad, Node, Section, Support)
     from metku.framefem.native import NativeSolver
 
     def analyse(areas):
         model = FEMModel(
-            nodes=tuple(Node(id=k, x=x, y=y) for k, (x, y) in enumerate(NODES)),
-            materials=(Material(id=1, youngs_modulus=E_MODULUS),),
+            nodes=tuple(Node(id=k, x=x, y=y) for k, (x, y) in enumerate(config.nodes)),
+            materials=(Material(id=1, youngs_modulus=config.e_modulus),),
             sections=tuple(Section(id=k, area=float(a)) for k, a in enumerate(areas)),
             elements=tuple(Element(id=k, kind="truss", node_i=a - 1, node_j=b - 1, section=k,
                                    material=1) for k, (a, b) in enumerate(ELEMENTS)),
             supports=tuple(Support(node=n, fixed=(Dof.UX, Dof.UY)) for n in (4, 5)),
-            load_cases=(LoadCase(id=1, nodal_loads=(NodalLoad(node=1, fy=-LOAD),
-                                                    NodalLoad(node=3, fy=-LOAD))),),
+            load_cases=(LoadCase(id=1, nodal_loads=(NodalLoad(node=1, fy=-config.load),
+                                                    NodalLoad(node=3, fy=-config.load))),),
         )
         res = NativeSolver().solve_linear(model)[1]
         stress = np.array([res.member_forces[k].N[0] / a for k, a in enumerate(areas)])
-        uy = np.array([res.displacements[k].uy for k in range(4)])
-        return stress, uy
+        u = np.array([getattr(res.displacements[k], d) for d in config.dofs for k in range(4)])
+        return stress, u
 
     return analyse
 
@@ -70,8 +134,10 @@ class RaamiTrussAdapter:
     is member axial force over area; ``monitored_nodes`` give the vertical displacements.
     """
 
-    def __init__(self, truss, monitored_nodes: Sequence[int]) -> None:
+    def __init__(self, truss, monitored_nodes: Sequence[int],
+                 dofs: Sequence[str] = ("uy",)) -> None:
         self.truss = truss
+        self.dofs = list(dofs)
         self.members = list(truss.members.values())
         self.monitored_nodes = list(monitored_nodes)
 
@@ -81,18 +147,21 @@ class RaamiTrussAdapter:
         self.truss.calculate(support_method="REM", design=False)
         forces = np.array([m.nodal_forces[0]["N"][0] for m in self.members])
         stress = forces / np.asarray(areas, dtype=float)
-        uy = np.array([self.truss.nodes[i].fem_node.u[0][1] for i in self.monitored_nodes])
-        return stress, uy
+        comp = {"ux": 0, "uy": 1}
+        u = np.array([self.truss.nodes[i].fem_node.u[0][comp[d]] for d in self.dofs
+                      for i in self.monitored_nodes])
+        return stress, u
 
 
-def raami_analysis() -> RaamiTrussAdapter:
-    """The 10-bar truss as a ``raami.SimpleTruss`` (unit-agnostic raami: in/kip/ksi)."""
+def raami_analysis(config: TenBarConfig = IMPERIAL) -> RaamiTrussAdapter:
+    """The 10-bar truss as a ``raami.SimpleTruss`` (raami is unit agnostic: the units of the
+    config are used as they are)."""
     from metku.materials.base import Material
     from metku.raami.frame_loads import PointLoad
     from metku.raami.frame_supports import XYHingedSupport
     from metku.raami.raami_simple_truss import SimpleTruss
 
-    material = Material(E=E_MODULUS, rho=RHO, nu=0.3)
+    material = Material(E=config.e_modulus, rho=config.rho, nu=0.3)
 
     class BarSection:
         """Generic section: area only (raami optimization sections are duck typed)."""
@@ -102,41 +171,42 @@ def raami_analysis() -> RaamiTrussAdapter:
             self.material = material
             self.I = np.zeros(2)
             self.Iy = 0.0
-            self.density = RHO
+            self.density = config.rho
 
         @property
         def E(self):
             return self.material.young
 
-    nodes = [[float(x), float(y)] for x, y in NODES]
+    nodes = [[float(x), float(y)] for x, y in config.nodes]
     members = [[a - 1, b - 1] for a, b in ELEMENTS]
     truss = SimpleTruss(nodes, members, [BarSection(10.0) for _ in members], name="10-bar truss")
-    truss.add(PointLoad(truss.nodes[1], [0, -LOAD, 0]))
-    truss.add(PointLoad(truss.nodes[3], [0, -LOAD, 0]))
+    truss.add(PointLoad(truss.nodes[1], [0, -config.load, 0]))
+    truss.add(PointLoad(truss.nodes[3], [0, -config.load, 0]))
     truss.add(XYHingedSupport(truss.nodes[4]))
     truss.add(XYHingedSupport(truss.nodes[5]))
     truss.generate_fem()
-    return RaamiTrussAdapter(truss, monitored_nodes=range(4))
+    return RaamiTrussAdapter(truss, monitored_nodes=range(4), dofs=config.dofs)
 
 
 @dataclass(slots=True)
 class TenBarModel:
-    """Weight and smooth constraints of the 10-bar truss on top of an analysis backend.
+    """Weight (mass) and smooth constraints of the 10-bar truss on top of an analysis backend.
 
-    Every distinct design is analysed once (the 28 constraints share the analysis).
+    Every distinct design is analysed once (all constraint rows share the analysis).
     ``n_analyses`` counts the real FEM analyses.
     """
 
     analyse: Callable[[Sequence[float]], tuple[np.ndarray, np.ndarray]]
+    config: TenBarConfig = IMPERIAL
     n_analyses: int = 0
     _cache: dict = field(default_factory=dict)
 
     @classmethod
-    def create(cls, backend: str = "framefem") -> TenBarModel:
+    def create(cls, backend: str = "framefem", config: TenBarConfig = IMPERIAL) -> TenBarModel:
         if backend == "framefem":
-            return cls(framefem_analysis())
+            return cls(framefem_analysis(config), config)
         if backend == "raami":
-            return cls(raami_analysis())
+            return cls(raami_analysis(config), config)
         raise ValueError(f"unknown backend {backend!r}")
 
     def response(self, areas) -> tuple[np.ndarray, np.ndarray]:
@@ -149,15 +219,21 @@ class TenBarModel:
             hit = self._cache[key] = self.analyse(key)
         return hit
 
-    @staticmethod
-    def weight(areas) -> float:
-        return RHO * float(np.dot(areas, LENGTHS))
+    def weight(self, areas) -> float:
+        return self.config.rho * float(np.dot(areas, self.config.lengths))
+
+    def _limits(self) -> np.ndarray:
+        c = self.config
+        return np.concatenate((np.full(20, c.stress_limit),
+                               np.full(8 * len(c.dofs), c.displacement_limit)))
 
     def constraint_values(self, areas) -> np.ndarray:
-        """``g <= 0`` values: stress +- (10 x 2) then vertical displacement +- (4 x 2)."""
-        stress, uy = self.response(areas)
-        return np.concatenate(((stress - STRESS_LIMIT), (-stress - STRESS_LIMIT),
-                               (uy - DISPLACEMENT_LIMIT), (-uy - DISPLACEMENT_LIMIT)))
+        """``g <= 0`` values: stress +- (10 x 2) then the limited displacements +- (each dof
+        of nodes 1-4); ``value / limit - 1`` when the config is normalised."""
+        stress, u = self.response(areas)
+        g = np.concatenate((stress, -stress, u, -u))
+        limits = self._limits()
+        return g / limits - 1.0 if self.config.normalized else g - limits
 
     def max_violation(self, areas) -> float:
         return float(max(0.0, np.max(self.constraint_values(areas))))
@@ -165,25 +241,27 @@ class TenBarModel:
     def active_constraints(self, areas, tol: float = 1e-2) -> list[str]:
         """Names of the constraints within ``tol`` (relative to their limit) of being active."""
         g = self.constraint_values(areas)
-        limits = np.concatenate((np.full(20, STRESS_LIMIT), np.full(8, DISPLACEMENT_LIMIT)))
-        names = ([f"stress{i + 1}+" for i in range(10)] + [f"stress{i + 1}-" for i in range(10)]
-                 + [f"uy{i + 1}+" for i in range(4)] + [f"uy{i + 1}-" for i in range(4)])
-        return [n for n, v, lim in zip(names, g, limits) if v > -tol * lim]
+        scale = 1.0 if self.config.normalized else self._limits()
+        return [n for n, v, lim in zip(self.config.constraint_names, g, np.broadcast_to(
+            scale, g.shape)) if v > -tol * lim]
 
-    def problem(self, x0: float = 10.0):
-        """``OptimizationProblem`` with the absolute-value limits as pairs of smooth rows."""
+    def problem(self, x0: float = 10.0, catalog: Sequence[float] | None = None):
+        """``OptimizationProblem`` with the absolute-value limits as pairs of smooth rows;
+        ``catalog`` makes the areas discrete variables (e.g. ``THESIS_CATALOG``)."""
         from metku.optimization.constraints import NonLinearConstraint
         from metku.optimization.objective import ObjectiveFunction
         from metku.optimization.structopt import OptimizationProblem
-        from metku.optimization.variables import Variable
+        from metku.optimization.variables import DiscreteVariable, Variable
 
+        c = self.config
         p = OptimizationProblem("ten-bar")
         for i in range(10):
-            p.add(Variable(f"A{i + 1}", lb=A_MIN, ub=A_MAX, value=x0))
+            if catalog is None:
+                p.add(Variable(f"A{i + 1}", lb=c.a_min, ub=c.a_max, value=x0))
+            else:
+                p.add(DiscreteVariable(f"A{i + 1}", values=list(catalog), value=x0))
         p.add(ObjectiveFunction("W", self.weight))
-        names = ([f"stress{i + 1}+" for i in range(10)] + [f"stress{i + 1}-" for i in range(10)]
-                 + [f"uy{i + 1}+" for i in range(4)] + [f"uy{i + 1}-" for i in range(4)])
-        for j, name in enumerate(names):
+        for j, name in enumerate(c.constraint_names):
             p.add(NonLinearConstraint((lambda j: lambda x: self.constraint_values(x)[j])(j), "<",
                                       name))
         return p
