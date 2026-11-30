@@ -36,6 +36,13 @@ parallel hook), `test_optimization_solvers.py` (per-solver analytic problems wit
 `test_optimization_conformance.py` (every registered solver: Result type, bounds, seed
 determinism, maxiter, swap-by-name).
 
+## Result
+Done: items 1-7 above; contract, registry, typed options, `GradientProvider`, ten-bar SLP test
+(`gradient="forward"`, ends on the 5077 lb local optimum of the published 5060.85 lb).
+Registered: `slp`, `mislp`, `ga`, `vns`, `discrete-vns`, `slsqp`, `cobyla`, `trust-constr`.
+
 ## Open
-Ten-bar integration through the framefem/raami adapter, PSO/MMA/BnB/LP registration, removal of
-the legacy `OptimizationProblem.linearize`.
+PSO, MMA, BnB, LP/MILP, ALM, TwoPhase, SteepestDescent, SLQP, ACO still override `solve` (no
+`OptimizationResult`, not registered, `SLQP` still calls `problem.linearize` directly); removal of
+`OptimizationProblem.conlin/mma` NumGrad copies; moving `raami_truss_opt` out of raami (the
+import-linter ignores stay); an adapter-level cache for models whose constraints share one analysis.
