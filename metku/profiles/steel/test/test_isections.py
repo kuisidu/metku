@@ -70,16 +70,33 @@ class MyTestCase(unittest.TestCase):
         self.assertAlmostEqual(profile.It / 1e3, 6.727, places=2)
 
     def test_torsion_modulus(self):
-        # self.assertAlmostEqual(profile.Wt, 1.770e3)
-        raise NotImplementedError
+        # Wt = It / t_max; source column in 10^3 mm^3
+        self.assertAlmostEqual(profile.Wt / 1e3, 1.294, places=2)
 
     def test_warping_constant(self):
-        # Iw = Iz * (h - tf)^2 / 4 = 118.0e6 mm^6 (catalogue: 0.118e3 cm^6)
-        self.assertAlmostEqual(profile.Iw / 1e6, 118.0, delta=1.0)
+        # Source: Iw = 115.1e6 mm^6 (FE result, Kraus & Kindmann); the thin-walled
+        # formula tf b^3 (h - tf)^2 / 24 used here gives 118.0e6 (+2.5 %)
+        self.assertAlmostEqual(profile.Iw / 1e6, 115.1, delta=0.03 * 115.1)
 
     def test_warping_modulus(self):
-        # self.assertAlmostEqual(profile.Ww, 1.770e3)
-        raise NotImplementedError
+        # Ww = Iw / max(omega), max(omega) = b (h - tf) / 4; source column in 10^3 mm^4
+        self.assertAlmostEqual(profile.Ww / 1e3, 135.2, delta=0.02 * 135.2)
+
+    def test_torsion_and_warping_properties_of_other_ipe_profiles(self):
+        # (It [10^3 mm^4], Wt [10^3 mm^3], Iw [10^6 mm^6], Ww [10^3 mm^4]) from the same table
+        ref = {
+            "IPE200": (68.46, 8.054, 12746, 2683),
+            "IPE300": (197.5, 18.46, 124260, 11520),
+            "IPE400": (504.1, 37.34, 482890, 27930),
+            "IPE600": (1646, 86.63, 2814700, 88510),
+        }
+        for name, (it, wt, iw, ww) in ref.items():
+            p = getattr(ISections, name)
+            with self.subTest(name):
+                self.assertAlmostEqual(p.It / 1e3, it, delta=0.025 * it)
+                self.assertAlmostEqual(p.Wt / 1e3, wt, delta=0.025 * wt)
+                self.assertAlmostEqual(p.Iw / 1e6, iw, delta=0.03 * iw)
+                self.assertAlmostEqual(p.Ww / 1e3, ww, delta=0.02 * ww)
 
 
 if __name__ == '__main__':

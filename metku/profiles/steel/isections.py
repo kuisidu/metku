@@ -70,6 +70,16 @@ class ISection:
         return iformulas.warping_constant(*self.dimensions)
 
     @property
+    def Wt(self):
+        """Torsion modulus It / t_max [mm^3] (EN 1993-1-3 Annex C, thickest element)"""
+        return self.It / max(self.tf, self.tw)
+
+    @property
+    def Ww(self):
+        """Warping modulus Iw / max(omega) [mm^4], max(omega) = b (h - tf) / 4 (thin-walled)"""
+        return self.Iw / (self.b * (self.h - self.tf) / 4.0)
+
+    @property
     def Wply(self):
         return iformulas.plastic_section_modulus_y(*self.dimensions)
 
