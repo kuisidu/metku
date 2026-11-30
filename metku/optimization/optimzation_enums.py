@@ -58,6 +58,12 @@ class MoveLimitType(_LenientStrEnum):
     RELATIVE = "relative"
 
 
+class DifferenceScheme(_LenientStrEnum):
+    """Finite difference scheme: FORWARD costs n + 1 evaluations, CENTRAL 2 n."""
+    FORWARD = "forward"
+    CENTRAL = "central"
+
+
 class ScipyMethod(_LenientStrEnum):
     """Methods of the obsolete ``OptimizationProblem.solve`` wrapper."""
     SLSQP = "slsqp"
