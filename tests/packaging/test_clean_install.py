@@ -44,7 +44,7 @@ CORE_MODULES = [
 # Bare (non-package) imports in legacy code that are broken independently of dependencies.
 LEGACY_BARE_IMPORTS = {
     "ISection", "RHS", "cross_section", "eb_semi_rigid_beam", "ebbeam", "eurocode3", "fem",
-    "frame2d", "framefem", "loadIDs", "materials", "optimization", "rod", "sections",
+        "framefem", "loadIDs", "materials", "optimization", "rod", "sections",
     "structures", "eurocodes", "mpl_toolkits",
 }  # fmt: skip
 

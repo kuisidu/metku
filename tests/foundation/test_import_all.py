@@ -12,11 +12,7 @@ import pytest
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 KNOWN_BROKEN = {
-    "metku.optimization_problems.problems.ibeam_test": "stale import metku.structopt",
-    "metku.structures.steel.beam": "imports top-level 'eurocode3' (syntax error fixed in WP-2)",
     "metku.sections.steel.sec2latex": "imports top-level 'sections'",
-    "metku.sections.steel.test_ISection": "imports top-level 'ISection'",
-    "metku.sections.steel.test_rhs": "imports top-level 'RHS'",
 }
 
 
