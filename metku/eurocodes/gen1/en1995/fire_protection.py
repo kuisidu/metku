@@ -13,6 +13,9 @@ from metku.materials.timber_data import Timber, T
 
 
 class FireProtection:
+    # Whether t_f is derived from the charring rate (gypsum type F boards)
+    tf_from_charring: bool = False
+
     def __init__(self, t_ch: float, b: float, t_f: float | None = None, t_a: float | None = None):
         """
         RIL 205-2-2009 3.4.3
@@ -58,6 +61,8 @@ class GypsumPlasterboardA(FireProtection):
 
 
 class GypsumPlasterboardF(FireProtection):
+    tf_from_charring = True
+
     def __init__(self, sauma: float):
         if sauma < 2:
             super().__init__(28, 15)
@@ -82,6 +87,8 @@ class GypsumPlasterboardAA(FireProtection):
 
 
 class GypsumPlasterboardFF(FireProtection):
+    tf_from_charring = True
+
     def __init__(self, sauma: float):
         if sauma < 2:
             super().__init__(61, 30)
@@ -98,6 +105,8 @@ class GypsumPlasterboardHH(FireProtection):
 
 
 class GypsumPlasterboardAF(FireProtection):
+    tf_from_charring = True
+
     def __init__(self, sauma: float):
         if sauma < 2:
             super().__init__(46, 28)

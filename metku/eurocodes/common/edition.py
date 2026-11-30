@@ -11,15 +11,11 @@ the library: callers must always name the edition explicitly.
 
 from __future__ import annotations
 
-from enum import StrEnum
 from typing import Any
 
+from metku.common.edition import EurocodeGen
 
-class EurocodeGen(StrEnum):
-    """Generation of the Eurocode suite."""
-
-    GEN1 = "gen1"
-    GEN2 = "gen2"
+__all__ = ["EditionMismatchError", "EurocodeGen", "edition_of", "require_same_edition"]
 
 
 class EditionMismatchError(ValueError):
