@@ -18,8 +18,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 
 
-from metku.eurocodes.gen1.en1993 import en1993_1_1, en1993_1_5, constants
-from metku.eurocodes.gen1.en1994 import en1994_1_1
+from metku.sections.design_codes import get_design_code
     
 
 class ConcreteFilledTube:
@@ -430,12 +429,13 @@ class ConcreteFilledTube:
     def NbRd(self,axis="y",verb=False):
         """ Buckling strength """
         l = self.slenderness(axis)
+        code = get_design_code("steel")
         if self.reinforcement_ratio() <= 0.03:
-            imp_factor = en1993_1_1.buckling_curve["a"]
+            imp_factor = code.buckling_curve["a"]
         else:
-            imp_factor = en1993_1_1.buckling_curve["b"]
+            imp_factor = code.buckling_curve["b"]
             
-        chi = en1993_1_1.buckling_reduction_factor(l,imp_factor)
+        chi = code.buckling_reduction_factor(l,imp_factor)
     
         NbRd = chi*self.NplRd()
     
@@ -636,27 +636,3 @@ class ConcreteFilledTube:
         
         
         ax.set_aspect('equal')
-
-if __name__ == '__main__':
-    
-    from metku.sections.steel.RHS import SHS
-    from metku.eurocodes.gen1.en1992 import en1992_1_1, constants
-    
-    steel = SHS(300,8)
-    con = constants.Concrete("C40/50")
-    rebar = en1992_1_1.Rebar(20,"B500B")
-    ned = 2.4e6
-    nged = 1.7e6
-    med = [0,0]
-    
-    p = ConcreteFilledTube(6500,steel,con,rebar)
-    p.u = 30
-    p.ned = 2.118e6
-    p.nged = 767.696e3
-    p.design(True)
-    #p.NplRd(True)
-    #p.NaRd(True)
-    #p.NplRk(True)
-    p.steel_contribution_ratio(True)
-    #p.draw()
-    

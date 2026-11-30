@@ -22,7 +22,6 @@ ALLOWED = {
     "metku/examples/mathematical_optimization.py": 1,
     "metku/profiles/steel/__init__.py": 1,
     "metku/sections/steel/__init__.py": 6,
-    "metku/sections/timber/timber_section.py": 1,
     "metku/structures/timber/timber_member.py": 1,
 }
 

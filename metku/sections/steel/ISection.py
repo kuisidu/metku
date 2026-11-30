@@ -11,7 +11,6 @@ Hot-rolled I- and H-section
 """
 import math
 
-from metku.eurocodes.gen1.en1993 import en1993_1_1, constants
 from metku.sections.steel.steel_section import SteelSection
 from metku.sections.steel.catalogue import profile
 
@@ -76,16 +75,16 @@ class ISection(SteelSection):
                     buck_y = "c"
                     buck_z = "c"
 
-        self.imp_factor = [en1993_1_1.buckling_curve[buck_y],
-                           en1993_1_1.buckling_curve[buck_z]]
+        self.imp_factor = [self.code.buckling_curve[buck_y],
+                           self.code.buckling_curve[buck_z]]
         
         
         if H/B <= 2.0:
-            self.imp_factor_LT_gen = en1993_1_1.buckling_curve["a"]
-            self.imp_factor_LT = en1993_1_1.buckling_curve["b"]
+            self.imp_factor_LT_gen = self.code.buckling_curve["a"]
+            self.imp_factor_LT = self.code.buckling_curve["b"]
         else:
-            self.imp_factor_LT_gen = en1993_1_1.buckling_curve["b"]
-            self.imp_factor_LT = en1993_1_1.buckling_curve["c"]
+            self.imp_factor_LT_gen = self.code.buckling_curve["b"]
+            self.imp_factor_LT = self.code.buckling_curve["c"]
 
 
     def __repr__(self):
@@ -177,7 +176,7 @@ class ISection(SteelSection):
         """ Determine class of compressed flange """
         # cf = 0.5*(self.b - self.tw) - self.r
         rf = self.cf / self.tf
-        cFlange = en1993_1_1.outstand_part_in_compression(rf, self.eps)
+        cFlange = self.code.outstand_part_in_compression(rf, self.eps)
 
         if verb:
             print("Flange classification (outstand element):")
@@ -212,7 +211,7 @@ class ISection(SteelSection):
     def web_class_comp(self,verb=False):
         """ Determine class of compressed web """
         rw = self.hw / self.tw
-        cWeb = en1993_1_1.internal_part_in_compression(rw, self.eps)
+        cWeb = self.code.internal_part_in_compression(rw, self.eps)
 
         if verb:
             print("Web classification (internal part in compression):")
@@ -225,7 +224,7 @@ class ISection(SteelSection):
     def web_class_bend(self,verb=False):
         """ Determine class of web in bending """
         rw = self.hw / self.tw
-        cWeb = en1993_1_1.internal_part_in_bending(rw, self.eps)
+        cWeb = self.code.internal_part_in_bending(rw, self.eps)
 
         if verb:
             print("Web classification (internal part in bending):")
@@ -342,10 +341,10 @@ class ISection(SteelSection):
                 print("alpha = {0:4.3f}".format(a))
                 print("psi = {0:4.3f}".format(p))
             
-        #Ac = 0.5 * (self.A + Ned / (self.fy / constants.gammaM0))
+        #Ac = 0.5 * (self.A + Ned / (self.fy / self.code.gammaM0))
         #a = Ac / self.A
         #p = -1        
-        cWeb = en1993_1_1.internal_part_comp_bend(rw, self.eps, a, p)
+        cWeb = self.code.internal_part_comp_bend(rw, self.eps, a, p)
         
         if verb:
             print("Web class = {0}".format(cWeb))

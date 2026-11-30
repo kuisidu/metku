@@ -13,7 +13,6 @@ Circular hollow sections
 import math
 
 
-from metku.eurocodes.gen1.en1993 import en1993_1_1
 from metku.sections.steel.steel_section import SteelSection
 
 import warnings
@@ -42,7 +41,7 @@ class CHS(SteelSection):
         super().__init__(fy,A,I,Au,Wpl,Wel,Ashear)
         
 
-        self.imp_factor = [en1993_1_1.buckling_curve["c"],en1993_1_1.buckling_curve["c"]]
+        self.imp_factor = [self.code.buckling_curve["c"],self.code.buckling_curve["c"]]
 
     def __repr__(self):
         return f"{type(self).__name__} {self.D:.0f}X{self.T:.1f}"
@@ -81,17 +80,17 @@ class CHS(SteelSection):
 
     def web_class_bend(self, verb=False):
         r = self.D/self.T
-        cWeb = en1993_1_1.CHS_class(r,self.eps)
+        cWeb = self.code.CHS_class(r,self.eps)
         return cWeb
 
     def web_class_comp(self, verb=False):
         r = self.D/self.T
-        cWeb = en1993_1_1.CHS_class(r,self.eps)
+        cWeb = self.code.CHS_class(r,self.eps)
         return cWeb
         
     def web_class_comp_bend(self, verb=False):
         r = self.D/self.T
-        cWeb = en1993_1_1.CHS_class(r,self.eps)
+        cWeb = self.code.CHS_class(r,self.eps)
         return cWeb
 
     def flange_class(self, verb=False):

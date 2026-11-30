@@ -12,9 +12,8 @@ from abc import ABC, abstractmethod
 import numpy as np
 from scipy import integrate
 
-from metku.eurocodes.common.edition import EurocodeGen
-from metku.eurocodes.gen1.en1995 import en1995_1_1, en1995_1_2
-from metku.eurocodes.gen1.en1995.fire_protection import *
+from metku.common.edition import EurocodeGen
+from metku.sections.design_codes import FireProtectionLike as FireProtection, get_design_code
 from metku.materials.timber_data import Timber, T
 
 import matplotlib.pyplot as plt
@@ -93,7 +92,7 @@ class TimberSection:
         SFS-EN1995-1-2 Taulukko 3.1 Tai RIL-205-2-2009 Taulukon 3.2
         @return: None
         """
-        self.beta_0, self.beta_n = en1995_1_2.charring_speed(self.material.rhok, self.material.type,
+        self.beta_0, self.beta_n = get_design_code("timber").charring_speed(self.material.rhok, self.material.type,
                                                              self.material.hardness, min(self._B, self._H))
 
     @material.setter
@@ -107,31 +106,31 @@ class TimberSection:
         # Asetetaan palosuojille millainen materiaali suojataan jotta voidaan laskea ta ja tf
         if self.fire_protection_right:
             self.fire_protection_right.protected_material(self.material)
-            if isinstance(self.fire_protection_right, (GypsumPlasterboardF, GypsumPlasterboardFF, GypsumPlasterboardAF)):
+            if self.fire_protection_right.tf_from_charring:
                 self.fire_protection_right.set_tf_for_gypsumF()
             self.fire_protection_right.set_ta()
         if self.fire_protection_left:
             self.fire_protection_left.protected_material(self.material)
-            if isinstance(self.fire_protection_left, (GypsumPlasterboardF, GypsumPlasterboardFF, GypsumPlasterboardAF)):
+            if self.fire_protection_left.tf_from_charring:
                 self.fire_protection_left.set_tf_for_gypsumF()
             self.fire_protection_left.set_ta()
         if self.fire_protection_bottom:
             self.fire_protection_bottom.protected_material(self.material)
-            if isinstance(self.fire_protection_bottom, (GypsumPlasterboardF, GypsumPlasterboardFF, GypsumPlasterboardAF)):
+            if self.fire_protection_bottom.tf_from_charring:
                 self.fire_protection_bottom.set_tf_for_gypsumF()
             self.fire_protection_bottom.set_ta()
         if self.fire_protection_top:
             self.fire_protection_top.protected_material(self.material)
-            if isinstance(self.fire_protection_top, (GypsumPlasterboardF, GypsumPlasterboardFF, GypsumPlasterboardAF)):
+            if self.fire_protection_top.tf_from_charring:
                 self.fire_protection_top.set_tf_for_gypsumF()
             self.fire_protection_top.set_ta()
 
     @property
     def H(self) -> float:
         h = self._H
-        h -= en1995_1_2.d_char_n(self.fire_protection_bottom, self.R, self.beta_n)
+        h -= get_design_code("timber").d_char_n(self.fire_protection_bottom, self.R, self.beta_n)
         if self.sides_on_fire == 4:
-            h -= en1995_1_2.d_char_n(self.fire_protection_top, self.R, self.beta_n)
+            h -= get_design_code("timber").d_char_n(self.fire_protection_top, self.R, self.beta_n)
         if h <= 0:
             h = 1e-5
         return h
@@ -149,8 +148,8 @@ class TimberSection:
     @property
     def B(self) -> float:
         b = self._B
-        b -= en1995_1_2.d_char_n(self.fire_protection_right, self.R, self.beta_n)
-        b -= en1995_1_2.d_char_n(self.fire_protection_left, self.R, self.beta_n)
+        b -= get_design_code("timber").d_char_n(self.fire_protection_right, self.R, self.beta_n)
+        b -= get_design_code("timber").d_char_n(self.fire_protection_left, self.R, self.beta_n)
         if b <= 0:
             b = 1e-5
         return b
@@ -288,9 +287,9 @@ class TaperedSection(TimberSection, ABC):
 
         h = self.get_unmodified_h(x)
 
-        h -= en1995_1_2.d_char_n(self.fire_protection_bottom, self.R, self.beta_n)
+        h -= get_design_code("timber").d_char_n(self.fire_protection_bottom, self.R, self.beta_n)
         if self.sides_on_fire == 4:
-            h -= en1995_1_2.d_char_n(self.fire_protection_top, self.R, self.beta_n)
+            h -= get_design_code("timber").d_char_n(self.fire_protection_top, self.R, self.beta_n)
         if h <= 0:
             h = 1e-5
         return h

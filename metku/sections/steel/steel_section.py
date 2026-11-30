@@ -22,9 +22,8 @@ from abc import abstractclassmethod, ABCMeta
 
 import numpy as np
 
-from metku.eurocodes.common.edition import EurocodeGen
-from metku.eurocodes.gen1.en1993 import constants
-from metku.eurocodes.gen1.en1993 import en1993_1_1
+from metku.common.edition import EurocodeGen
+from metku.sections.design_codes import SteelSectionCode, get_design_code
 from metku.materials.steel_data import Steel
 
 
@@ -43,6 +42,17 @@ class SteelSection(metaclass=ABCMeta):
     
     """
 
+    _code: SteelSectionCode | None = None
+
+    @property
+    def code(self) -> SteelSectionCode:
+        """Design-code provider; defaults to the registered steel provider."""
+        return self._code if self._code is not None else get_design_code("steel")
+
+    @code.setter
+    def code(self, value: SteelSectionCode | None) -> None:
+        self._code = value
+
     # Constructor
     def __init__(self,
                  material,
@@ -56,7 +66,7 @@ class SteelSection(metaclass=ABCMeta):
                  Med=0.0,
                  Ved=0.0,
                  Ted=0.0,
-                 design_code=en1993_1_1):
+                 design_code: SteelSectionCode | None = None):
         """
 
         Parameters
@@ -88,7 +98,8 @@ class SteelSection(metaclass=ABCMeta):
         Ted: float, optional
             torque, The default is 0.0
         design_code : TYPE, optional
-            DESCRIPTION. The default is en1993_1_1.
+            Design-code provider. The default is the registered steel
+            provider (see metku.sections.design_codes).
 
         Returns
         -------
@@ -104,7 +115,8 @@ class SteelSection(metaclass=ABCMeta):
 
         self.material = material
 
-        self.E = constants.E
+        self.code = design_code
+        self.E = self.code.E
         self.A = A
         self.I = np.asarray(I)
         self.Au = Au
@@ -130,8 +142,7 @@ class SteelSection(metaclass=ABCMeta):
         self.Ted = Ted
 
         self.imp_factor = None
-        self.code = design_code
-        self.density = constants.density
+        self.density = self.code.density
         self.rotate = False
 
         # Cost of section, €/kg (or $/kg, or...)
@@ -425,7 +436,7 @@ class SteelSection(metaclass=ABCMeta):
 
     def weight(self):
         """ Weight per unit length kg/mm """
-        w = self.A * constants.density
+        w = self.A * self.code.density
         return w
 
     def self_weight(self):

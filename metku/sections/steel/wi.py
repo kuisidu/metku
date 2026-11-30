@@ -15,7 +15,6 @@ import matplotlib.patches as patches
 import matplotlib.pyplot as plt
 import numpy as np
 
-from metku.eurocodes.gen1.en1993 import en1993_1_1, en1993_1_5, constants
 from metku.sections.steel.steel_section import SteelSection
 
 
@@ -81,18 +80,18 @@ class WISection(SteelSection):
 
         """ Determine buckling curve: EN 1993-1-1, Table 6.2 """
         if max(tf) <= 40:
-            self.imp_factor = [en1993_1_1.buckling_curve["b"],
-                               en1993_1_1.buckling_curve["c"]]
+            self.imp_factor = [self.code.buckling_curve["b"],
+                               self.code.buckling_curve["c"]]
         else:
-            self.imp_factor = [en1993_1_1.buckling_curve["c"],
-                               en1993_1_1.buckling_curve["d"]]
+            self.imp_factor = [self.code.buckling_curve["c"],
+                               self.code.buckling_curve["d"]]
 
         if h / min(b) <= 2.0:
-            self.imp_factor_LT_gen = en1993_1_1.buckling_curve["c"]
-            self.imp_factor_LT = en1993_1_1.buckling_curve["c"]
+            self.imp_factor_LT_gen = self.code.buckling_curve["c"]
+            self.imp_factor_LT = self.code.buckling_curve["c"]
         else:
-            self.imp_factor_LT_gen = en1993_1_1.buckling_curve["d"]
-            self.imp_factor_LT = en1993_1_1.buckling_curve["d"]
+            self.imp_factor_LT_gen = self.code.buckling_curve["d"]
+            self.imp_factor_LT = self.code.buckling_curve["d"]
 
     def __repr__(self):
         s = f'WI{self.h:.0f}-{self.tw:.0f}-'
@@ -493,7 +492,7 @@ class WISection(SteelSection):
         """ Determine class of compressed flange """
         # cf = 0.5*(self.b - self.tw) - self.r
         rf = self.cf_top / self.tt
-        cFlange = en1993_1_1.outstand_part_in_compression(rf, self.eps)
+        cFlange = self.code.outstand_part_in_compression(rf, self.eps)
 
         self.flanges_class[0] = cFlange
 
@@ -508,7 +507,7 @@ class WISection(SteelSection):
     def web_class_comp(self, verb=False):
         """ Determine class of compressed web """
         rw = self.cw / self.tw
-        cWeb = en1993_1_1.internal_part_in_compression(rw, self.eps)
+        cWeb = self.code.internal_part_in_compression(rw, self.eps)
 
         self.web_class = cWeb
 
@@ -535,7 +534,7 @@ class WISection(SteelSection):
             alpha = (self.h - self.tt - math.sqrt(2) * self.weld_throat - dpl) \
                     / (self.h - self.tt - self.tb - 2 * math.sqrt(2))
 
-        cWeb = en1993_1_1.internal_part_comp_bend(rw, self.eps, alpha, psi)
+        cWeb = self.code.internal_part_comp_bend(rw, self.eps, alpha, psi)
 
         self.web_class = cWeb
 
@@ -556,11 +555,11 @@ class WISection(SteelSection):
         """
         # cw = self.h-2*self.tf-2*self.r
         rw = self.hw / self.tw
-        Ac = 0.5 * (self.A + Ned / (self.fy / constants.gammaM0))
+        Ac = 0.5 * (self.A + Ned / (self.fy / self.code.gammaM0))
         a = Ac / self.A
         p = -1
 
-        cWeb = en1993_1_1.internal_part_comp_bend(rw, self.eps, a, p)
+        cWeb = self.code.internal_part_comp_bend(rw, self.eps, a, p)
         self.web_class = cWeb
         if verb:
             print("Web classification (internal part in compression and "
@@ -600,7 +599,7 @@ class WISection(SteelSection):
         if fy is None:
             fy = self.fy
 
-        return en1993_1_5.shear_eta(fy) * self.hw * self.tw
+        return self.code.shear_eta(fy) * self.hw * self.tw
 
     def paint_area(self):
         """ Area to be painted (circumference of the section) """
@@ -763,7 +762,7 @@ class WISection(SteelSection):
         
         """
 
-        ksigma = en1993_1_5.buckling_factor_outstand(psi=1.0)
+        ksigma = self.code.buckling_factor_outstand(psi=1.0)
 
         """ Calculate straigth part of the outstand flange """
         if flange == "top":
@@ -774,8 +773,8 @@ class WISection(SteelSection):
             t = self.tb
 
         """ Calculate slenderness and reduction factor """
-        lp = en1993_1_5.lambda_p(c, t, self.eps, ksigma)
-        rho = en1993_1_5.reduction_factor_outstand(lp)
+        lp = self.code.lambda_p(c, t, self.eps, ksigma)
+        rho = self.code.reduction_factor_outstand(lp)
 
         """ Store reduction factor and negative part of the flange """
         if flange == "top":
@@ -797,11 +796,11 @@ class WISection(SteelSection):
             zel = self.effective_neutral_axis()
             psi = (-zel + self.tb) / (self.h - zel - self.tt)
 
-        ksigma = en1993_1_5.buckling_factor_internal(psi)
-        lp = en1993_1_5.lambda_p(cw, self.tw, self.eps, ksigma)
-        rho = en1993_1_5.reduction_factor_internal(lp, psi)
+        ksigma = self.code.buckling_factor_internal(psi)
+        lp = self.code.lambda_p(cw, self.tw, self.eps, ksigma)
+        rho = self.code.reduction_factor_internal(lp, psi)
 
-        beff, be = en1993_1_5.effective_width_internal(cw, psi, rho)
+        beff, be = self.code.effective_width_internal(cw, psi, rho)
 
         self.eff_web['rho'] = rho
         self.eff_web['be'] = be
@@ -840,7 +839,7 @@ class WISection(SteelSection):
         a = stiffener_spacing
         rw = hw / tw
         fyw = self.fy
-        eta = en1993_1_5.shear_eta(fyw)
+        eta = self.code.shear_eta(fyw)
 
         if verb:
             print("Shear buckling:")
@@ -856,10 +855,10 @@ class WISection(SteelSection):
                 print("hw/tw = {0:4.3f}/{1:4.3f} = {2:4.3f}".format(hw, tw, rw))
         else:
             """ Contribution from the web """
-            tau_cr = en1993_1_5.tau_crit(hw, a, tw, hw, verb)
-            slend_w = en1993_1_5.shear_buckling_slenderness(fyw, tau_cr, verb)
-            chi_w = en1993_1_5.shear_buckling_reduction_factor(slend_w, eta, end_post, verb)
-            Vbw_Rd = en1993_1_5.shear_buckling_web(chi_w, fyw, hw, tw, verb)
+            tau_cr = self.code.tau_crit(hw, a, tw, hw, verb)
+            slend_w = self.code.shear_buckling_slenderness(fyw, tau_cr, verb)
+            chi_w = self.code.shear_buckling_reduction_factor(slend_w, eta, end_post, verb)
+            Vbw_Rd = self.code.shear_buckling_web(chi_w, fyw, hw, tw, verb)
 
             if verb:
                 print("Web:")
@@ -888,7 +887,7 @@ class WISection(SteelSection):
 
                 bf = min(bf, 30 * self.eps * tf + tw)
 
-                Vbf_Rd = en1993_1_5.shear_buckling_flanges(bf, tf, fyw, a, hw, tw, fyw, rM, verb)
+                Vbf_Rd = self.code.shear_buckling_flanges(bf, tf, fyw, a, hw, tw, fyw, rM, verb)
 
             else:
                 raise NotImplementedError("shear_buckling_resistance rM >= 1 not implemented")
@@ -917,7 +916,7 @@ class WISection(SteelSection):
         if verb:
             print("Transverse force resistance:")
         
-        FRd = en1993_1_5.transverse_force_resistance(fyw, hw, tw, fyf, bf, tt, ss, a=stiffener_spacing, ltype=load_type,
+        FRd = self.code.transverse_force_resistance(fyw, hw, tw, fyf, bf, tt, ss, a=stiffener_spacing, ltype=load_type,
                                         c=end_distance, verb = verb)
     
         return FRd

@@ -146,37 +146,6 @@ layers = [
     "metku.materials",
 ]
 ignore_imports = [
-    # sections -> eurocodes: WP-9 (sections must not import eurocodes; checks move to members/eurocodes)
-    "metku.sections.composite.composite_beam -> metku.eurocodes.gen1.en1993.constants",
-    "metku.sections.composite.composite_beam -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.composite.composite_beam -> metku.eurocodes.gen1.en1993.en1993_1_5",
-    "metku.sections.composite.composite_beam -> metku.eurocodes.gen1.en1994.en1994_1_1",
-    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1992.constants",
-    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1992.en1992_1_1",
-    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1993.constants",
-    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1993.en1993_1_5",
-    "metku.sections.composite.composite_column -> metku.eurocodes.gen1.en1994.en1994_1_1",
-    "metku.sections.steel.CHS -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.steel.ISection -> metku.eurocodes.gen1.en1993.constants",
-    "metku.sections.steel.ISection -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.steel.RHS -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.steel.steel_section -> metku.eurocodes.common.edition",
-    "metku.sections.steel.steel_section -> metku.eurocodes.gen1.en1993.constants",
-    "metku.sections.steel.steel_section -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.steel.wbox -> metku.eurocodes.gen1.en1993.constants",
-    "metku.sections.steel.wbox -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.steel.wbox -> metku.eurocodes.gen1.en1993.en1993_1_5",
-    "metku.sections.steel.wi -> metku.eurocodes.gen1.en1993.constants",
-    "metku.sections.steel.wi -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.steel.wi -> metku.eurocodes.gen1.en1993.en1993_1_5",
-    "metku.sections.steel.wq -> metku.eurocodes.gen1.en1993.constants",
-    "metku.sections.steel.wq -> metku.eurocodes.gen1.en1993.en1993_1_1",
-    "metku.sections.steel.wq -> metku.eurocodes.gen1.en1993.en1993_1_5",
-    "metku.sections.timber.timber_section -> metku.eurocodes.common.edition",
-    "metku.sections.timber.timber_section -> metku.eurocodes.gen1.en1995.en1995_1_1",
-    "metku.sections.timber.timber_section -> metku.eurocodes.gen1.en1995.en1995_1_2",
-    "metku.sections.timber.timber_section -> metku.eurocodes.gen1.en1995.fire_protection",
     # eurocodes -> structures: WP-4 (remove upward import from eurocodes into members/joints)
     "metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints -> metku.structures.steel.steel_member",
     # materials -> eurocodes: WP-4 (materials stop importing eurocodes)
@@ -188,7 +157,7 @@ name = "Foundation imports no domain code"
 type = "forbidden"
 source_modules = [
     "metku.units", "metku.models", "metku.progress", "metku.log", "metku.log_to_file",
-    "metku.settings", "metku.helpers", "metku._version",
+    "metku.settings", "metku.helpers", "metku.common", "metku._version",
 ]
 forbidden_modules = [
     "metku.materials", "metku.sections", "metku.eurocodes", "metku.structures",

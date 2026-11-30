@@ -10,7 +10,6 @@ WQ sections (welded box beam)
 @author: kmela
 """
 
-from metku.eurocodes.gen1.en1993 import en1993_1_1, en1993_1_5, constants
 from metku.sections.steel.steel_section import SteelSection
 
 import matplotlib.pyplot as plt
@@ -49,8 +48,8 @@ class WQSection(SteelSection):
         self.Ashear = self.shear_area()
 
         """ Determine buckling curve: EN 1993-1-1, Table 6.2 """        
-        self.imp_factor = [en1993_1_1.buckling_curve["b"],
-                           en1993_1_1.buckling_curve["b"]]
+        self.imp_factor = [self.code.buckling_curve["b"],
+                           self.code.buckling_curve["b"]]
         
     @property
     def height(self):
@@ -125,7 +124,7 @@ class WQSection(SteelSection):
         """ Determine class of compressed flange """
         # cf = 0.5*(self.b - self.tw) - self.r
         rf = self.bt / self.tt
-        cFlange = en1993_1_1.internal_part_in_compression(rf, self.eps)
+        cFlange = self.code.internal_part_in_compression(rf, self.eps)
 
         if verb:
             print("Flange classification (internal element):")
@@ -138,7 +137,7 @@ class WQSection(SteelSection):
     def web_class_comp(self,verb=False):
         """ Determine class of compressed web """
         rw = self.hw / self.tw
-        cWeb = en1993_1_1.internal_part_in_compression(rw, self.eps)
+        cWeb = self.code.internal_part_in_compression(rw, self.eps)
 
         if verb:
             print("Web classification (internal part in compression):")
@@ -155,7 +154,7 @@ class WQSection(SteelSection):
         rw = self.hw / self.tw
         psi = zel/(self.height-zel)
         alpha = dpl/self.hw
-        cWeb = en1993_1_1.internal_part_comp_bend(rw, self.eps,alpha,psi)
+        cWeb = self.code.internal_part_comp_bend(rw, self.eps,alpha,psi)
 
         if verb:
             print("Web classification (internal part in compression and bending):")
@@ -173,11 +172,11 @@ class WQSection(SteelSection):
         """
         # cw = self.h-2*self.tf-2*self.r
         rw = self.hw / self.tw
-        Ac = 0.5 * (self.A + Ned / (self.fy / constants.gammaM0))
+        Ac = 0.5 * (self.A + Ned / (self.fy / self.code.gammaM0))
         a = Ac / self.A
         p = -1
 
-        cWeb = en1993_1_1.internal_part_comp_bend(rw, self.eps, a, p)
+        cWeb = self.code.internal_part_comp_bend(rw, self.eps, a, p)
 
         if verb:
             print("Web classification (internal part in compression and bending):")
@@ -210,7 +209,7 @@ class WQSection(SteelSection):
     
     def shear_area(self):
         """ Shear area """
-        return 2*en1993_1_5.shear_eta(self.fy)*self.hw*self.tw
+        return 2*self.code.shear_eta(self.fy)*self.hw*self.tw
     
     def paint_area(self):
         """ Area to be painted (circumference of the section) """

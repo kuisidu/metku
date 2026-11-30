@@ -16,8 +16,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 
-from metku.eurocodes.gen1.en1993 import en1993_1_1, en1993_1_5, constants
-from metku.eurocodes.gen1.en1994 import en1994_1_1
     
 
 class ConcreteSlab:
@@ -501,34 +499,3 @@ class CompositeIBeam:
         ax.set_ylim(-0.5*self.steel.h, 0.5*self.steel.h+self.slab.h)
         
         ax.set_aspect('equal')
-
-
-if __name__ == '__main__':
-    
-        
-    from sections.steel.ISection import IPE
-    from eurocodes.gen1.en1992 import en1992_1_1, constants
-
-
-    """    
-    steel = IPE(300)
-    #slab = ConcreteSlab(140,constants.Concrete("C25/30"))
-    slab = CompositeSlab(100,constants.Concrete("C25/30"),50)
-    
-    p = CompositeIBeam(12000,IPE(450),slab)
-    p.draw()
-    
-    print(p.slab.material.creep_coefficient(50,227,t=1e8,t0=28))
-    
-    print("Effective width of concrete flange {0:4.2f} mm".format(p.beff))    
-    print("Centroid of concrete {0:4.2f} mm".format(p.yc))
-    print("Centroid of steel part {0:4.2f} mm".format(p.ya))
-    print("Centroid {0:4.2f} mm".format(p.centroid()))
-    print("Bending stiffness of steel part: {0:4.2f} MNm".format(p.EIa*1e-12))
-    print("Bending stiffness of concrete part: ",p.EIc*1e-12)
-    print("Distance between centroids [mm]: ", p.distance_centroids())
-    print("Liittovaikutuskerroin: ", p.composite_coefficient())
-    print("Bending stiffness of composite section: ",p.EIcom()*1e-12)
-    print("Bending resistance: MplRd = {0:4.2f}".format(p.MplRd()*1e-6))
-    print("Bending resistanc of steel: Mpl,a,Rd = {0:4.2f}".format(p.steel.plastic_bending_resistance()*1e-6))
-    """

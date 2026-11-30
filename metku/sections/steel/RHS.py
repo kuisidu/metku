@@ -18,7 +18,6 @@ import matplotlib.patches as patches
 import matplotlib.lines as mlines
 
 
-from metku.eurocodes.gen1.en1993 import en1993_1_1
 from metku.sections.steel.steel_section import SteelSection
 
 
@@ -61,10 +60,10 @@ class RHS(SteelSection):
         self.T = T
         self.Iw = 0.0
         self.It = self.torsional_constant()
-        self.imp_factor = [en1993_1_1.buckling_curve["c"],
-                           en1993_1_1.buckling_curve["c"]]
-        self.imp_factor_LT_gen = en1993_1_1.buckling_curve["c"]  # TODO
-        self.imp_factor_LT = en1993_1_1.buckling_curve["c"]  # TODO
+        self.imp_factor = [self.code.buckling_curve["c"],
+                           self.code.buckling_curve["c"]]
+        self.imp_factor_LT_gen = self.code.buckling_curve["c"]  # TODO
+        self.imp_factor_LT = self.code.buckling_curve["c"]  # TODO
         
     @property
     def h(self):
@@ -189,7 +188,7 @@ class RHS(SteelSection):
         """ Determine class of compressed flange """
         cf = self.B - 2 * self.R
         rf = cf / self.T
-        cFlange = en1993_1_1.internal_part_in_compression(rf, self.eps)
+        cFlange = self.code.internal_part_in_compression(rf, self.eps)
         
         if verb:
             print("Flange classification (internal element):")
@@ -203,7 +202,7 @@ class RHS(SteelSection):
         """ Determine class of compressed web """
         cw = self.H - 2 * self.R
         rw = cw / self.T
-        cWeb = en1993_1_1.internal_part_in_compression(rw, self.eps)
+        cWeb = self.code.internal_part_in_compression(rw, self.eps)
 
         if verb:
             print("Web classification (internal part in compression):")
@@ -217,7 +216,7 @@ class RHS(SteelSection):
         """ Determine class of web in bending """
         cw = self.H - 2 * self.R
         rw = cw / self.T
-        cWeb = en1993_1_1.internal_part_in_bending(rw, self.eps)
+        cWeb = self.code.internal_part_in_bending(rw, self.eps)
         
         if verb:
             print("Web classification (internal part in bending):")
