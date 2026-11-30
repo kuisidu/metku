@@ -866,7 +866,6 @@ class SmallElementSection:
 
 
 if __name__ == '__main__':
-    import frame2d.frame2d as f2d
     from time import time
 
     ts = TimberSection(30, 50)

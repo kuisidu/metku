@@ -1028,11 +1028,6 @@ def test_non_sym():
 
 if __name__ == '__main__':
     # test_non_sym()
-    # from frame2d.frame2d import *
-    # frame = Frame2D()
-    # col = SteelColumn([[0, 0], [0, 5000]])
-    # frame.add(col)
-
     # p = WISection(1594, 7.0, [300.0, 300.0], [22.0, 22.0],fy=235,weld_throat=3.5)
     p = WISection(500, 10, 100, 15, fy=355, weld_throat=4)
     p.draw_eff()
