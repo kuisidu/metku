@@ -16,6 +16,8 @@ Limitations:
 from metku.optimization.solvers import OptSolver
 from metku.optimization.structopt import Variable, OptimizationProblem, \
     IndexVariable, DiscreteVariable, IntegerVariable
+from metku.optimization.constraints import NonLinearConstraint
+from metku.optimization.objective import ObjectiveFunction
 from metku.optimization.solvers.optsolver import OptSolver, G_TOL
 
 import numpy as np
@@ -62,20 +64,34 @@ class AntColonyOptimizer(OptSolver):
         :return: Minimum objective function value
         '''
         min_f = 0
-        for member in self.problem.structure.members.values():
+        for member in self._members():
             min_f += self.calculate_member_mass(member, min(self.design_variables))
         return min_f
 
+    def _members(self):
+        """ Members of the structure as a list (raami keeps them in a dict) """
+        members = self.problem.structure.members
+        return list(members.values()) if hasattr(members, "values") else list(members)
+
+    @staticmethod
+    def _member_length(member):
+        return member.length() if callable(member.length) else member.length
+
+    @staticmethod
+    def _member_density(member):
+        rho = getattr(member, "rho", None)
+        if rho is None:
+            rho = member.cross_section.density
+        return rho
+
     def calculate_member_mass(self, member, cross_section_area):
-        return member.length * cross_section_area * member.rho
+        return self._member_length(member) * cross_section_area * self._member_density(member)
 
     def initialize_heuristic_matrix(self):
         self.heuristic_matrix = np.full((self.i, self.j), 0, dtype=np.float64)
-        i = 0
-        for member in self.problem.structure.members.values():
+        for i, member in enumerate(self._members()):
             for j in range(self.j):
                 self.heuristic_matrix[i][j] = 1 / self.calculate_member_mass(member, self.design_variables[j])
-            i += 1
 
     def update_probabilities(self):
         self.probability_matrix = (self.pheromone_matrix ** self.alpha) * (
@@ -176,7 +192,7 @@ class AntColonyOptimizer(OptSolver):
             ants = []
 
             for k in range(self.number_of_ants):
-                ants.append(Ant(self.problem.structure.members))
+                ants.append(Ant(self._members()))
                 ants[k].choose_design_variables(self.probability_matrix, self.design_variables)
                 self.local_pheromone_update(ants[k])
 
@@ -239,14 +255,42 @@ class Ant:
     def get_fitness(self):
         return self.fval + self.penalty
 
+def ten_bar_truss_problem(areas=(500.0, 1000.0, 2000.0, 3000.0, 5000.0, 8000.0), fy=355.0):
+    """ Discrete-area sizing of the raami 10-bar truss with stress constraints.
+
+        The member forces are taken from the analysis of the initial truss (fixed forces).
+        :param areas: allowed cross-section areas [mm2]
+        :param fy: stress limit [MPa]
+    """
+    from metku.raami.raami_simple_truss import ten_bar_truss
+
+    truss = ten_bar_truss()
+    members = list(truss.members.values())
+    forces = [abs(float(m.NEd[0])) for m in members]
+    lengths = [m.length() for m in members]
+    rho = members[0].cross_section.density
+
+    problem = OptimizationProblem(name="10-bar truss, discrete areas", structure=truss)
+    for i in range(len(members)):
+        problem.add(DiscreteVariable(f"A{i}", values=list(areas), value=areas[-1]))
+
+    def weight(x):
+        problem.substitute_variables(x)
+        return sum(rho * L * A for L, A in zip(lengths, x))
+
+    problem.add(ObjectiveFunction(name="Weight", obj_fun=weight, obj_type="MIN"))
+    for i, N in enumerate(forces):
+        problem.add(NonLinearConstraint(lambda x, i=i, N=N: N / x[i] / fy - 1.0, "<", f"Stress {i}"))
+    return problem
+
+
 if __name__ == "__main__":
-    from metku.optimization_problems.benchmarks import simple_ten_bar_truss
+    np.random.seed(1)
+    problem = ten_bar_truss_problem()
 
-    problem = simple_ten_bar_truss.SimpleTenBarTruss('discrete')
-
-    solver = AntColonyOptimizer(pop_size=100, rho=1, alpha=1,
+    solver = AntColonyOptimizer(pop_size=50, rho=1, alpha=1,
                                 beta=0.5, xi=0.75, number_of_top_ants=4,
                                 penalty_factor=10000)
 
-    fopt, xopt = solver.solve(problem=problem, maxiter=100)
-    problem(xopt)
+    fopt, xopt = solver.solve(problem=problem, maxiter=50)
+    print(fopt, xopt)

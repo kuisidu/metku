@@ -11,8 +11,7 @@ Created on Tue May 21 19:24:45 2019
 import math
 from functools import partial
 from metku.sections.steel.wi import WISection
-#from structopt import Variable, LinearConstraint, Constraint, OptimizationProblem
-import metku.structopt as sop
+import metku.optimization.structopt as sop
 import numpy as np
 import copy
 
@@ -234,10 +233,10 @@ if __name__ == '__main__':
         x[3] .. thickness of flanges
     """
     dvars = []
-    dvars.append(sop.Variable("Height",lb=150,ub=1000,target={'property':'H','objects':[p]}))
-    dvars.append(sop.Variable("Web thickness",lb=5,ub=40,target={'property':'TW','objects':[p]}))
-    dvars.append(sop.Variable("Flange width",lb=50,ub=500,target={'property':'BF','objects':[p]}))
-    dvars.append(sop.Variable("Flange thickness",lb=5,ub=40,target={'property':'TF','objects':[p]}))
+    dvars.append(sop.Variable("Height",lb=150,ub=1000,value=300,target={'property':'H','objects':[p]}))
+    dvars.append(sop.Variable("Web thickness",lb=5,ub=40,value=10,target={'property':'TW','objects':[p]}))
+    dvars.append(sop.Variable("Flange width",lb=50,ub=500,value=100,target={'property':'BF','objects':[p]}))
+    dvars.append(sop.Variable("Flange thickness",lb=5,ub=40,value=15,target={'property':'TF','objects':[p]}))
     #dvars.append(sop.Variable("Web thickness",5,40))
     
     obj = partial(IBeamWeight,p,dvars)
@@ -272,5 +271,6 @@ if __name__ == '__main__':
     #print(sop.NumGrad(prob.obj,0.01*x0,x0))
     
     r0 = prob.solve("slsqp",x0=x)
+    print(r0.x, r0.fun)
     #r1 = prob.solve("trust-constr",x0=x)
     

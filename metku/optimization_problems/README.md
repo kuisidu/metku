@@ -9,8 +9,8 @@ eurocodes or other domain packages; enforced by
 | Module | Content | Status |
 |---|---|---|
 | `problems/raami_truss_optimization.py`, `problems/truss_milp.py` | truss size optimization on `raami.SimpleTruss` | raami-based |
-| `problems/end_plate.py`, `problems/ibeam_test.py` | end-plate problem, I-beam test | stale imports in places |
-| `aco.py` | ant colony optimizer for truss structures (needs `problem.structure.members`) | truss-specific |
+| `problems/end_plate.py`, `problems/ibeam_test.py` | end-plate problem, I-beam test | import and run (python -m ...) |
+| `aco.py` | ant colony optimizer for truss structures (needs `problem.structure.members`) | truss-specific; works on raami members (	en_bar_truss_problem) |
 
 The frame2d/truss2d-bound problems, benchmarks, calculation scripts and result tools were removed with those packages (G5).
 

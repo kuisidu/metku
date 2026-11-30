@@ -755,10 +755,8 @@ def run_optimization_series(conn,Starget,problem_type='rigid_joint',
 
 if __name__ == '__main__':
     
-    from eurocodes.gen1.en1993.en1993_1_8 import en1993_1_8
-
-    import structures.steel.end_plate_joint as ep
-    from optimization.solvers.trust_region import TrustRegionConstr
+    import metku.structures.steel.end_plate_joint as ep
+    from metku.optimization.solvers.trust_region import TrustRegionConstr
     #from structures.steel.end_plate_joint import example_1
     
     #conn = ep.example_1()

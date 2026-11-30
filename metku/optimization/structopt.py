@@ -666,12 +666,14 @@ class OptimizationProblem:
 
     def add_constraint(self, con):
         """ Adds new constraint to the problem """
+        if getattr(con, "problem", None) is None:
+            con.problem = self
         self.cons.append(con)
 
     def add_constraints(self, constraints):
         """ Adds new constraints to the problem """
         for con in constraints:
-            self.cons.append(con)
+            self.add_constraint(con)
 
     def add_structure(self, structure):
         """ Add structure to the problem """
