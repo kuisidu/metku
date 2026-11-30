@@ -146,60 +146,38 @@ class Variable:
         self.lb = self.lb / scaling_factor
         self.ub = self.ub / scaling_factor
 
+    def _target_value(self, prop, new_value):
+        """ Value written to the target property 'prop' for variable value 'new_value' """
+        if self.target_fun is not None:
+            try:
+                return self.target_fun[prop](new_value * self.scaling)
+            except KeyError:
+                pass
+        return new_value * self.scaling
+
+    def _set_target(self, obj, prop, new_value):
+        obj.__setattr__(prop, self._target_value(prop, new_value))
+
     def substitute(self, new_value):
         """
         Changes variable value and modifies target
         :param new_value:
         :return:
         """
-        if not self.locked:
-            """ Substitute a new value for the variable """
-            self.value = new_value
-            """ Modify target object(s) if any """
-            if self.target is not None:
-                for obj in self.target['objects']:
-                    prop = self.target['property']
-                    """ If the variable affects several properties at a time
-                        'prop' is a list of property names
-                    """
-                    if isinstance(prop, list):
-                        for p in prop:
-                            """ If the variable has a 'target_fun',
-                                evaluate it for right properties
-                            """
-                            if self.target_fun is not None:
-                                """ If 'p' is not a property that has a functional dependency,
-                                    then do regular substitution
-                                """
-                                try:
-                                    new_val = self.target_fun[p](new_value * self.scaling)
-                                except KeyError:
-                                    new_val = new_value * self.scaling
+        if self.locked:
+            return
 
-                                obj.__setattr__(p, new_val)
-                            else:
-                                obj.__setattr__(p, new_value)
+        self.value = new_value
+        if self.target is None:
+            return
 
-                    elif isinstance(self, IndexVariable):
-                        obj.__setattr__(prop, new_value)
-                    elif isinstance(self, BinaryVariable):
-                        """ If a binary variable has a target, assume that target
-                            is the section to be substituted. The section is
-                            given in the 'section' attribute of the variable.
-                        """
-                        if new_value == 1:
-                            if prop == 'profile' or prop == 'cross_section':
-                                obj.__setattr__(prop, self.section)
-                        else:
-                            """ If the target of a binary variable is a member,
-                                the binary variable is a member existence variable
-                                used in topology optimization. In that case,
-                                mark the member as passive.
-                            """
-                            if prop == 'member':
-                                obj.__setattr__('active', False)
-                    else:
-                        obj.__setattr__(prop, new_value * self.scaling)
+        props = self.target['property']
+        if not isinstance(props, list):
+            props = [props]
+
+        for obj in self.target['objects']:
+            for prop in props:
+                self._set_target(obj, prop, new_value)
 
     def discrete_violation(self, x):
         """ Identify the violation of value 'x' from allowable (Discrete)
@@ -292,6 +270,19 @@ class BinaryVariable(IntegerVariable):
         self.section = section
         self.objects = objects
 
+    def _set_target(self, obj, prop, new_value):
+        """ A binary variable with a 'profile'/'cross_section' target selects
+            its 'section'; with a 'member' target it is a member existence
+            variable (topology optimization) that activates or passivates the member.
+        """
+        if prop in ('profile', 'cross_section'):
+            if new_value == 1:
+                obj.__setattr__(prop, self.section)
+        elif prop == 'member':
+            obj.__setattr__('active', new_value == 1)
+        else:
+            super()._set_target(obj, prop, new_value)
+
 
 class IndexVariable(IntegerVariable):
     """
@@ -316,6 +307,10 @@ class IndexVariable(IntegerVariable):
             ub = None
 
         super().__init__(name, lb, ub, target=target, **kwargs)
+
+    def _set_target(self, obj, prop, new_value):
+        """ Index variables write the selected value (never scaled) """
+        obj.__setattr__(prop, new_value)
 
     def substitute(self, new_value):
         """ Substitute the profile corresponding to the integer new_value
@@ -420,43 +415,12 @@ class CrossSectionVariable(Variable):
 
     def __init__(self, name, lb=XLB, ub=XUB, target=None, profiles=None, value=None, target_fun=None):
 
-        super().__init__(name, lb, ub, target, profiles, value, target_fun=target_fun)
+        super().__init__(name, lb, ub, target=target, profiles=profiles, value=value,
+                         target_fun=target_fun)
 
-    def substitute(self, new_value):
-        """
-        Changes variable value and modifies target
-        :param new_value:
-        :return:
-        """
-        if not self.locked:
-            """ Substitute a new value for the variable """
-            self.value = new_value
-
-            for obj in self.target['objects']:
-                prop = self.target['property']
-                """ If the variable affects several properties at a time
-                    'prop' is a list of property names
-                """
-                if isinstance(prop, list):
-                    for p in prop:
-                        """ If the variable has a 'target_fun',
-                            evaluate it for right properties
-                        """
-                        if self.target_fun is not None:
-                            """ If 'p' is not a property that has a functional dependency,
-                                then do regular substitution
-                            """
-                            try:
-                                new_val = self.target_fun[p](new_value * self.scaling)
-                            except KeyError:
-                                new_val = new_value * self.scaling
-
-                            obj.__setattr__(p, new_val)
-                        else:
-                            obj.__setattr__(p, new_value)
-                else:
-                    obj.cross_section.__setattr__(prop, new_value * self.scaling)
-
+    def _set_target(self, obj, prop, new_value):
+        """ The property belongs to the cross-section of the target object """
+        obj.cross_section.__setattr__(prop, self._target_value(prop, new_value))
 
 if __name__ == "__main__":
     cont_var = Variable(

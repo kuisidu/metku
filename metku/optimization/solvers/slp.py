@@ -9,6 +9,7 @@ import numpy as np
 from ortools.linear_solver import pywraplp
 
 from metku.optimization.solvers.optsolver import OptSolver
+from metku.optimization.optimzation_enums import MoveLimitType
 
 class SLP(OptSolver):
     """ Solver class for Sequential Linear Programming Method (SLP) """
@@ -36,7 +37,7 @@ class SLP(OptSolver):
         self.update_beta = update_beta
         self.move_limits = np.asarray(move_limits)
         self.move_limits_hist = [np.asarray(move_limits)]
-        self.move_limit_type = move_limit_type
+        self.move_limit_type = MoveLimitType(move_limit_type)
         self.gamma = gamma
         self.C = C
         self.beta = beta

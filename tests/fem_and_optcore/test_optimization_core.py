@@ -18,6 +18,8 @@ warnings.filterwarnings("ignore")
 
 from metku.optimization.constraints import LinearConstraint, NonLinearConstraint
 from metku.optimization.objective import LinearObjective, ObjectiveFunction
+from metku.optimization.optimzation_enums import (ConstraintType, LPBackend, MoveLimitType,
+                                                  ObjectiveTypeEnum, ProblemType, ScipyMethod)
 from metku.optimization.opt_functions import NumGrad, conlin_fun, mma_fun
 from metku.optimization.solvers import SLP, SLSQP, COBYLA, GA, PSO, TrustRegionConstr
 from metku.optimization.solvers.lp import LP
@@ -74,8 +76,6 @@ def test_variable_scale_changes_bounds():
     assert (v.lb, v.ub, v.scaling) == (0.0, 0.1, 10.0)
 
 
-@pytest.mark.xfail(strict=False, reason="Variable.substitute ignores 'scaling' when the target "
-                   "property is wrapped in a list (target_property=...), contradicting scale() docs")
 def test_scaled_variable_scales_target_value():
     t = Target()
     v = Variable("v", lb=0, ub=1, target_object=t, target_property="A")
@@ -119,7 +119,31 @@ def test_binary_variable_substitutes_section_into_target():
     t = Target()
     v = BinaryVariable("b", section="IPE200", target_object=t, target_property="profile")
     v.substitute(1)
-    assert t.profile == 1  # characterization: section is not substituted
+    assert t.profile == "IPE200"
+    t.profile = "other"
+    v.substitute(0)
+    assert t.profile == "other"  # a profile is only assigned when the variable is 1
+
+
+def test_binary_member_variable_toggles_active():
+    t = Target()
+    v = BinaryVariable("b", target_object=t, target_property="member")
+    v.substitute(0)
+    assert t.active is False
+    v.substitute(1)
+    assert t.active is True
+
+
+def test_scaling_applies_to_every_target_property_and_not_to_index_values():
+    t = Target()
+    v = Variable("v", lb=0, ub=1, target_object=t, target_properties=["A", "B"])
+    v.scale(2.0)
+    v.substitute(3.0)
+    assert (t.A, t.B) == (6.0, 6.0)
+    iv = IndexVariable("iv", values=["a", "b"], target_object=t, target_property="prof")
+    iv.scale(2.0)
+    iv.substitute(1)
+    assert t.prof == "b"
 
 
 def test_index_variable_selects_value_and_keeps_index():
@@ -163,11 +187,8 @@ def test_max_objective_is_negated():
 def test_objective_rejects_noncallable_and_bad_type():
     with pytest.raises(ValueError):
         ObjectiveFunction("f", 5)
-    p = OptimizationProblem("o")
-    p.add(Variable("x", lb=0, ub=4, value=1.0))
-    p.add(ObjectiveFunction("f", lambda v: v[0], obj_type="FOO"))
     with pytest.raises(ValueError):
-        p.obj([1.0])
+        ObjectiveFunction("f", lambda v: v[0], obj_type="FOO")
 
 
 def test_linear_objective():
@@ -283,13 +304,11 @@ def test_conlin_approximation_matches_linearization_for_positive_gradient():
     assert approx(np.array([1.5, 2.5])) == pytest.approx(5.0 + 2.0 * 0.5 + 6.0 * 0.5)
 
 
-@pytest.mark.xfail(strict=False, reason="NumGrad uses removed alias np.float (NumPy >= 1.24)")
 def test_numgrad_forward_difference():
     g = NumGrad(lambda v: v[0] ** 2 + 3 * v[1], np.array([1.0, 2.0]))
     assert g == pytest.approx([2.0, 3.0], rel=1e-4)
 
 
-@pytest.mark.xfail(strict=False, reason="mma_fun uses removed alias np.float (NumPy >= 1.24)")
 def test_mma_approximation_is_exact_at_expansion_point():
     xk = np.array([1.0, 2.0])
     f = mma_fun(xk, 5.0, np.array([2.0, 6.0]), np.array([0.0, 0.0]), np.array([4.0, 4.0]))
@@ -306,11 +325,11 @@ def test_slsqp_quadratic_with_linear_constraint():
     assert s.best_x == pytest.approx([0.5, 0.5], abs=1e-4)
 
 
-@pytest.mark.xfail(strict=False, reason="COBYLA wrapper leaves best_f = inf although scipy converges to 0.5")
 def test_cobyla_quadratic_with_linear_constraint():
     s = COBYLA()
     s.solve(quad_problem(), x0=[2.0, 2.0])
     assert s.best_f == pytest.approx(0.5, abs=1e-4)
+    assert s.feasible
 
 
 def test_trust_region_quadratic_with_linear_constraint():
@@ -350,8 +369,9 @@ def test_problem_solve_wrapper_slsqp():
     assert res.fun == pytest.approx(0.5, abs=1e-6)
 
 
-def test_problem_solve_unknown_solver_returns_none():
-    assert quad_problem().solve("nonexistent", x0=np.array([1.0, 1.0])) is None
+def test_problem_solve_unknown_solver_raises():
+    with pytest.raises(ValueError):
+        quad_problem().solve("nonexistent", x0=np.array([1.0, 1.0]))
 
 
 def _arora_lp():
@@ -374,8 +394,6 @@ def test_lp_ortools_arora_example():
     assert p.obj(s.X) == pytest.approx(-8800.0)
 
 
-@pytest.mark.xfail(strict=False, reason="LP.solve never sets 'feasible' when the ortools "
-                   "backend is used (stays False)")
 def test_lp_ortools_sets_feasible_flag():
     s = LP("ortools")
     s.solve(_arora_lp())
@@ -413,15 +431,58 @@ def test_pso_smoke():
 
 
 def test_mma_solver_runs():
-    pytest.importorskip("numpy")
     from metku.optimization.solvers import MMA
     s = MMA()
     s.solve(quad_problem(), x0=np.array([2.0, 2.0]))
     assert s.best_f == pytest.approx(0.5, abs=1e-2)
 
 
-test_mma_solver_runs = pytest.mark.xfail(
-    strict=False, reason="MMA relies on np.float (removed in NumPy >= 1.24)")(test_mma_solver_runs)
+# --------------------------------------------------------------------------
+# Closed-set options are StrEnums (strings still coerce)
+# --------------------------------------------------------------------------
+def test_constraint_type_coercion():
+    assert LinearConstraint([1], 1, "<=").type is ConstraintType.LT
+    assert LinearConstraint([1], 1, ">=").type is ConstraintType.GT
+    c = NonLinearConstraint(lambda v: v[0], ConstraintType.EQ)
+    assert c.type == "="
+    c.type = ">"
+    assert c.type is ConstraintType.GT
+    with pytest.raises(ValueError):
+        LinearConstraint([1], 1, "!=")
+    with pytest.raises(ValueError):
+        c.type = "foo"
+
+
+def test_objective_type_coercion():
+    assert ObjectiveFunction("f", abs, obj_type="max").obj_type is ObjectiveTypeEnum.MAX
+    assert LinearObjective("l", [1], obj_type="MIN").obj_type is ObjectiveTypeEnum.MIN
+
+
+def test_move_limit_type_coercion():
+    assert SLP(move_limit_type="relative").move_limit_type is MoveLimitType.RELATIVE
+    assert SLP().move_limit_type is MoveLimitType.RANGE
+    with pytest.raises(ValueError):
+        SLP(move_limit_type="absolute")
+
+
+def test_lp_backend_coercion():
+    assert LP("ortools").algo is LPBackend.ORTOOLS
+    assert LP().algo is LPBackend.GUROBI
+    with pytest.raises(ValueError):
+        LP("cplex")
+
+
+def test_problem_type_coercion():
+    assert OptimizationProblem("p").prob_type is ProblemType.CONTINUOUS
+    assert OptimizationProblem("p", prob_type="discrete").prob_type is ProblemType.DISCRETE
+    with pytest.raises(ValueError):
+        OptimizationProblem("p", prob_type="mixed")
+
+
+def test_problem_solve_accepts_enum_and_mixed_case():
+    p = quad_problem()
+    assert p.solve(ScipyMethod.SLSQP, x0=np.array([2.0, 2.0])).fun == pytest.approx(0.5, abs=1e-6)
+    assert p.solve("SLSQP", x0=np.array([2.0, 2.0])).fun == pytest.approx(0.5, abs=1e-6)
 
 
 def test_bnb_knapsack():

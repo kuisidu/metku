@@ -18,7 +18,7 @@ Scope: `metku/optimization/**` only (the generic core). Domain problems in
 | 5 | `COBYLA` wrapper returns scipy result, `best_f = inf` | populate `best_f/best_x/X/feasible`, return `(f, x)` like SLSQP |
 | 6 | `CrossSectionVariable.__init__` passes positional args into wrong parameters | keyword arguments |
 | 7 | `OptimizationProblem.prob_type` referenced by solvers but never defined | add `prob_type` (default continuous) |
-| B4 | `ten_bar_truss(design=True)` AttributeError | lives in `optimization_problems`; fix only if small, else report |
+| B4 | `ten_bar_truss(design=True)` AttributeError | already fixed in raami (CHANGELOG, B4); nothing to do in the core |
 
 ## StrEnums (`optimzation_enums.py`)
 `ConstraintType` (`<`, `>`, `=`; `<=`/`>=` accepted as aliases), `LPBackend` (`ortools`,

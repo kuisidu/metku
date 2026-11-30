@@ -9,6 +9,7 @@ import numpy as np
 from collections.abc import Iterable
 
 from metku.optimization.constants import X_TOL, POT_ACT_TOL
+from metku.optimization.optimzation_enums import ConstraintType
 from metku.optimization.variables import Variable, IndexVariable
 import metku.optimization.opt_functions as opt_funs
 
@@ -92,6 +93,14 @@ class Constraint:
                     self.problem.fea(load_id)
                 elif not self.problem.fea_done[load_id]:
                     self.problem.fea(load_id)
+
+    @property
+    def type(self) -> ConstraintType:
+        return self._type
+
+    @type.setter
+    def type(self, value):
+        self._type = ConstraintType(value)
 
     def __repr__(self):
         return f"{type(self).__name__}: {self.name}"

@@ -25,9 +25,17 @@ class ObjectiveFunction:
         if not callable(obj_fun):
             raise ValueError("obj_fun must be a function!")
         self.obj_fun = obj_fun
-        self.obj_type = obj_type.upper()
+        self.obj_type = obj_type
         self.problem = problem
         self.fea_required = fea_required
+
+    @property
+    def obj_type(self) -> ObjectiveTypeEnum:
+        return self._obj_type
+
+    @obj_type.setter
+    def obj_type(self, value):
+        self._obj_type = ObjectiveTypeEnum(str(value).upper())
 
     def __call__(self, x):
         """ The method returns f(x) where x is an array with length

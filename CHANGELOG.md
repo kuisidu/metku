@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - raami (B5): `SlopedTruss.design_joints` works for K gap joints in the `no_eccentricity` and `en1993` FEM models (chord shear in the gap is read from the continuous chord; joints at a chord end with one chord member are handled); `VierendeelTruss.generate_joints` no longer dereferences the unset `TubularYJoint.joint`. Calculation logic unchanged; results are regression-pinned, not verified against the standard.
 - raami: several line loads on one element no longer corrupt internal forces (B2); `PortalTruss` no longer applies truss line loads twice (B1); `FrameNode` coordinate setter after FEM generation works (B6). Legacy FEM rounded element lengths to 3 decimals; raami results now differ from older ones by up to ~2e-6.
 
+- optimization core (WP-15, `docs/refactoring/09-optimization-core-fixes.md`): `NumGrad`, `mma_fun` and `MMA` no longer use the removed `np.float`; `Variable.scale` is now applied to every target property (list-wrapped properties ignored it; `IndexVariable` values are never scaled); `BinaryVariable` with a `profile`/`cross_section` target assigns its `section` (it used to write 1) and a `member` target is activated/passivated; `LP` (ortools) sets `feasible`; `COBYLA` fills `best_f`/`best_x`/`feasible` and returns `(f, x)` like `SLSQP` (it returned the scipy result); `CrossSectionVariable` passed its arguments to the wrong parameters; `OptimizationProblem.prob_type` exists (was read by solvers but never set).
+
 ### Removed
 
 - `metku.frame2d` and `metku.truss2d` (gate G5; clean break, no shims): use `metku.raami` (`Raami`, `PlaneTruss`, `PortalTruss`, `SimpleTruss`, `metku.raami.frame_builders.simple_frame`). See `docs/migration.md`.
@@ -36,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Core install is enough for raami (incl. trusses and joints), the FEM layer, member checks and the demo: `colorama` (cost printout) is now optional, `metku.optimization.solvers` loads GA/PSO/VNS/BnB/SLP lazily with an error naming the `experimental` extra, and the undeclared `plotly` was added to that extra. Clean-install checks: `tests/packaging` and the `clean-install` CI job.
 
 ### Changed
+
+- API (optimization): closed sets are `StrEnum`s in `metku.optimization.optimzation_enums`: `ConstraintType` (`Constraint.type`; `<`, `>`, `=`, also `<=`, `>=`), `LPBackend` (`LP`, `MILP`), `MoveLimitType` (`SLP`, `MISLP`), `ScipyMethod` (`OptimizationProblem.solve`), `ProblemType` (`OptimizationProblem(prob_type=...)`); `ObjectiveFunction.obj_type` is validated on assignment. Strings still work; invalid values raise `ValueError` when set (an unknown solver name in `OptimizationProblem.solve` raises instead of returning `None`; a bad objective type raises at construction, not at the first call).
 
 - Minimum Python is now 3.12; core dependencies reduced to numpy, scipy, pandas, matplotlib, pydantic.
 - Solver/legacy dependencies (deap, ortools, treelib, ...) moved to the `experimental` extra.

@@ -20,6 +20,7 @@ import time
 
 from metku.optimization.solvers.optsolver import OptSolver
 import metku.optimization.structopt as sopt
+from metku.optimization.optimzation_enums import LPBackend
 
 #from ortools.linear_solver import pywraplp
 
@@ -27,7 +28,7 @@ class MILP(OptSolver):
 
     def __init__(self,algorithm="gurobi"):
         super().__init__()
-        self.algo = algorithm
+        self.algo = LPBackend(algorithm)
         
 
     def solve(self,problem,verb=False):

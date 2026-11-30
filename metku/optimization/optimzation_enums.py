@@ -21,6 +21,49 @@ class ObjectiveTypeEnum(UpperStrEnum):
     MAX = auto()
 
 
+class _LenientStrEnum(StrEnum):
+    """StrEnum whose lookup ignores case and surrounding whitespace."""
+    @classmethod
+    def _missing_(cls, value):
+        if isinstance(value, str):
+            key = value.strip().lower()
+            for member in cls:
+                if member.value.lower() == key:
+                    return member
+        return None
+
+
+class ConstraintType(_LenientStrEnum):
+    """Constraint sense: g(x) < 0, g(x) > 0 or g(x) = 0 ('<=', '>=' and '==' are aliases)."""
+    LT = "<"
+    GT = ">"
+    EQ = "="
+
+    @classmethod
+    def _missing_(cls, value):
+        aliases = {"<=": cls.LT, ">=": cls.GT, "==": cls.EQ}
+        if isinstance(value, str) and value.strip() in aliases:
+            return aliases[value.strip()]
+        return super()._missing_(value)
+
+
+class LPBackend(_LenientStrEnum):
+    ORTOOLS = "ortools"
+    GUROBI = "gurobi"
+
+
+class MoveLimitType(_LenientStrEnum):
+    """RANGE: move limits relative to the variable range; RELATIVE: to the current value."""
+    RANGE = "range"
+    RELATIVE = "relative"
+
+
+class ScipyMethod(_LenientStrEnum):
+    """Methods of the obsolete ``OptimizationProblem.solve`` wrapper."""
+    SLSQP = "slsqp"
+    TRUST_CONSTR = "trust-constr"
+
+
 class ProblemType(StrEnum):
     CONTINUOUS = "continuous"
     DISCRETE = "discrete"

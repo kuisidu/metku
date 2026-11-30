@@ -189,7 +189,7 @@ class COBYLA(SLSQP):
                 x0.append(var.ub)
 
         options = {'maxiter': maxiter,
-                   'disp': True,
+                   'disp': False,
                    'rhobeg': 1e2}
 
         constraints = []
@@ -207,8 +207,12 @@ class COBYLA(SLSQP):
                        method='COBYLA',
                        constraints=constraints,
                        options=options)
-        # print(out)
-        return out
+        self.result = out
+        self.best_x = out.x
+        self.best_f = out.fun
+        self.X = out.x
+        self.feasible = bool(out.success)
+        return self.best_f, self.best_x
 
 
 if __name__ == '__main__':

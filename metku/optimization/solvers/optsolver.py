@@ -8,6 +8,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from metku.optimization.constants import GRAD_TOL, ABS_F_TOL, REL_F_TOL, G_TOL, X_TOL
+from metku.optimization.optimzation_enums import ProblemType
 
 class OptSolver:
     """
@@ -346,14 +347,14 @@ class OptSolver:
 
         X = [0] * self.problem.nvars()
         for i, var in enumerate(self.problem.vars):
-            if self.problem.prob_type == 'continuous':
+            if self.problem.prob_type == ProblemType.CONTINUOUS:
                 X[i] = var.lb + (var.ub - var.lb) * np.random.rand()
             else:
                 X[i] = np.random.randint(var.lb, var.ub)
         while np.any(self.calc_constraints(X) > -0.15):
 
             for i, var in enumerate(self.problem.vars):
-                if self.problem.prob_type == 'continuous':
+                if self.problem.prob_type == ProblemType.CONTINUOUS:
                     X[i] = var.lb + (var.ub - var.lb) * np.random.rand()
                 else:
                     X[i] = np.random.randint(var.lb, var.ub)

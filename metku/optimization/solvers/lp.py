@@ -18,14 +18,15 @@ import time
 
 from metku.optimization.solvers.optsolver import OptSolver
 import metku.optimization.structopt as sopt
+from metku.optimization.optimzation_enums import LPBackend
 
 #from ortools.linear_solver import pywraplp
 
 class LP(OptSolver):
 
-    def __init__(self,algorithm="gurobi"):
+    def __init__(self, algorithm=LPBackend.GUROBI):
         super().__init__()
-        self.algo = algorithm
+        self.algo = LPBackend(algorithm)
         
 
     def solve(self,problem,verb=False):
@@ -39,7 +40,7 @@ class LP(OptSolver):
             try:
                 lp = grb.Model("lp")
             except:
-                self.algo = 'ortools'
+                self.algo = LPBackend.ORTOOLS
                 from ortools.linear_solver import pywraplp
                 lp = pywraplp.Solver.CreateSolver('GLOP')
                 
@@ -129,6 +130,7 @@ class LP(OptSolver):
             # res = linprog(df, A, B, bounds=bounds)
         else:
             status = lp.Solve()
+            self.feasible = status in (lp.OPTIMAL, lp.FEASIBLE)
             
             X = []
             if status == lp.OPTIMAL:

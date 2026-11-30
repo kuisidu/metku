@@ -33,6 +33,7 @@ import scipy.optimize as sciop
 from metku.optimization.constants import XLB, XUB
 from metku.optimization.constraints import Constraint, LinearConstraint, NonLinearConstraint
 from metku.optimization.objective import ObjectiveFunction
+from metku.optimization.optimzation_enums import ProblemType, ScipyMethod
 from metku.optimization.opt_functions import NumGrad, conlin_fun, mma_fun
 from metku.optimization.variables import BinaryVariable, IndexVariable
 from metku.optimization.variables import Variable, DiscreteVariable, IntegerVariable
@@ -44,7 +45,8 @@ class OptimizationProblem:
     """ Class for defining and operating with optimization problems """
 
     def __init__(self, name="", variables=None, constraints=None, objective=None, \
-                 gradient=None, hess=None, structure=None, profiles=None):
+                 gradient=None, hess=None, structure=None, profiles=None,
+                 prob_type=ProblemType.CONTINUOUS):
         """ Constructor
 
             Parameters:
@@ -80,6 +82,7 @@ class OptimizationProblem:
                 :ivar gvals:
         """
         self.con_tol = 1e-4
+        self.prob_type = ProblemType(prob_type)
         self.name = name
         if variables:
             self.__vars = []
@@ -757,8 +760,9 @@ class OptimizationProblem:
                 **kwargs .. list of keyword argument
         """
         lb, ub = self.var_bounds()
+        solver = ScipyMethod(solver)
 
-        if solver == "slsqp":
+        if solver == ScipyMethod.SLSQP:
             jac = "2-point"
             bnds = sciop.Bounds(lb, ub)
 
@@ -802,7 +806,7 @@ class OptimizationProblem:
 
             res = sciop.minimize(self.obj, kwargs["x0"], method=solver, \
                                  jac=jac, bounds=bnds, constraints=cons)
-        elif solver == "trust-constr":
+        else:
             jac = "2-point"
             hess = "2-point"
             bnds = sciop.Bounds(lb, ub)
@@ -815,9 +819,6 @@ class OptimizationProblem:
 
             res = sciop.minimize(self.obj, kwargs["x0"], method=solver, \
                                  jac=jac, hess=hess, bounds=bnds)
-        else:
-            print("Solver unidentified.")
-            res = None
 
         return res
 
