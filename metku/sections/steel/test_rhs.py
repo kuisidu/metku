@@ -9,7 +9,7 @@ Created on Fri Nov 30 11:43:48 2018
 """
 
 import unittest
-from RHS import RHS
+from metku.sections.steel.RHS import RHS
 # 0  1   2   3    4     5    6   7    8     9    10
 # A, It, Wt, Iy, Wely, Wply, iy, Iz, Welz, Wplz, iz
 ARGS1 = [9.59*1e2, 215.8*1e4, 43.23*1e3, 195.8*1e4, 32.63*1e3,
@@ -42,8 +42,8 @@ class TestRHS(unittest.TestCase):
     def test_It(self):
         rhs1 = RHS(120,80,2.5)
         rhs2 = RHS(40,20,2)
-        self.assertAlmostEqual(rhs1.It, ARGS1[2], delta=0.01*ARGS1[2])
-        self.assertAlmostEqual(rhs2.It, ARGS2[2], delta=0.01*ARGS2[2])
+        self.assertAlmostEqual(rhs1.It, ARGS1[1], delta=0.01*ARGS1[1])
+        self.assertAlmostEqual(rhs2.It, ARGS2[1], delta=0.01*ARGS2[1])
     
     def test_Iy(self):
         rhs1 = RHS(120,80,2.5)
@@ -118,8 +118,8 @@ class TestRHS(unittest.TestCase):
     def test_VcplyRd(self):
         rhs1 = RHS(120,80,2.5)
         rhs2 = RHS(40,20,2)
-        self.assertAlmostEqual(rhs1.shear_force_resistance()/1e3, RD1[3], delta=1)
-        self.assertAlmostEqual(rhs2.shear_force_resistance()/1e3, RD2[3], delta=1)       
+        self.assertAlmostEqual(rhs1.shear_force_resistance()/1e3, RD1[4], delta=1)
+        self.assertAlmostEqual(rhs2.shear_force_resistance()/1e3, RD2[4], delta=1)       
         
         
 if __name__ == '__main__':

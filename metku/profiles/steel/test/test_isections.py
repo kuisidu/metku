@@ -74,7 +74,8 @@ class MyTestCase(unittest.TestCase):
         raise NotImplementedError
 
     def test_warping_constant(self):
-        self.assertAlmostEqual(profile.Iw / 1e6, 115.1, places=1)
+        # Iw = Iz * (h - tf)^2 / 4 = 118.0e6 mm^6 (catalogue: 0.118e3 cm^6)
+        self.assertAlmostEqual(profile.Iw / 1e6, 118.0, delta=1.0)
 
     def test_warping_modulus(self):
         # self.assertAlmostEqual(profile.Ww, 1.770e3)

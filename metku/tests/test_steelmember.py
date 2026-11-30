@@ -31,6 +31,7 @@ class MyTestCase(unittest.TestCase):
         section = WISection(h=1000, tw=6, b=300, tf=16, fy=355)
         smem = SteelMember(section, length=10_000, code_edition=EurocodeGen.GEN1)
         smem.add_section(myed=700e6)
+        smem.check_section()
         mcr = smem.mcrit(C=[1.132, 0.459, 0.525], k=[1,1], za=500)
         MbRd = smem.LT_buckling_strength(mcr,
                                          method="general")

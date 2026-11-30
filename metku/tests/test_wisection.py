@@ -55,7 +55,7 @@ class MyTestCase(unittest.TestCase):
         self.assertAlmostEqual(self.WI.eff_web['be'][1], 187.4, delta=0.1)
 
     def test_Ashear(self):
-        self.assertAlmostEqual(self.WI.Ashear[0], 6969.6, delta=0.1)
+        self.assertAlmostEqual(self.WI.Ashear[1], 6969.6, delta=0.1)
 
     def test_shear_buckling(self):
         self.assertAlmostEqual(self.WI.shear_buckling_resistance(stiffener_spacing=1000, end_post="rigid") / 1e3, 763.5,

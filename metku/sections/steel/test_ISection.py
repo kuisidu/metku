@@ -9,7 +9,7 @@ Created on Fri Nov 30 11:43:48 2018
 """
 
 import unittest
-from ISection import IPE, HEA
+from metku.sections.steel.ISection import IPE, HEA
 
 
 # Values from Arcelormittal catalogue, units [mm]
@@ -40,7 +40,7 @@ class TestISection(unittest.TestCase):
     """
 
     def test_Avz(self):
-        self.assertAlmostEqual(ipe.Ashear, IPE200[5], delta=IPE200[5]*0.01)
+        self.assertAlmostEqual(ipe.Ashear[1], IPE200[5], delta=IPE200[5]*0.01)
 
     def test_Iz(self):
         self.assertAlmostEqual(ipe.I[1], IPE200[6], delta=IPE200[6]*0.01)
