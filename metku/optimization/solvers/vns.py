@@ -2,366 +2,239 @@
 # This source code is licensed under the MIT license. See LICENSE in the repository root directory.
 # Copyright 2022 Kristo Mela
 # -*- coding: utf-8 -*-
-import numpy as np
-import time
-import matplotlib.pyplot as plt
-from ortools.linear_solver import pywraplp
+"""Variable neighbourhood search.
 
-from metku.optimization.solvers.optsolver import OptSolver
-from metku.optimization.solvers.ga import GA
-from metku.optimization.solvers.slp import SLP
-from metku.optimization.solvers.mislp import MISLP
+* :class:`VNS` wraps *any* registered solver: it repeatedly restricts the variables to a
+  neighbourhood of the current design, runs the inner solver there and enlarges the
+  neighbourhood while the inner solver finds no improvement.
+* :class:`DiscreteVNS` is the classical basic VNS (shake + first-improvement local search) for
+  integer, index and discrete variables; it needs no inner solver.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+from metku.optimization.adapter import DesignEvaluator, Evaluation
 from metku.optimization.optimzation_enums import SolverName
-from metku.optimization.variables import DiscreteVariable, IndexVariable, IntegerVariable
+from metku.optimization.solvers.optsolver import DEFAULT_MAXITER, OptSolver
+from metku.optimization.solvers.registry import get_solver
+from metku.optimization.variable_space import VariableSpace
+
+logger = logging.getLogger(__name__)
+
+IMPROVEMENT_TOL = 1e-9
+
+
+def _improves(new: Evaluation, old: Evaluation) -> bool:
+    """``new`` is feasible while ``old`` is not, or better by more than a tolerance."""
+    if new.rank[0] != old.rank[0]:
+        return new.rank[0] < old.rank[0]
+    return old.rank[1] - new.rank[1] > IMPROVEMENT_TOL
+
+
+@dataclass(slots=True)
+class VNSOptions:
+    """Options of :class:`VNS`.
+
+    :param step_length: size of the first neighbourhood: allowed values to either side for
+        integer and discrete variables, ``step_length / 10`` of the range for continuous ones
+    :param pop_size: population size of the default inner solver (GA)
+    :param maxiter: iterations given to the inner solver in every neighbourhood
+    :param first_improvement: ask the inner solver to stop at its first improvement (GA)
+    :param solver: inner solver: registered name, ``OptSolver`` class or instance
+    :param solver_params: options of the inner solver (ignored for an instance)
+    :param max_expansion: neighbourhood enlargements without improvement before stopping
+    """
+
+    step_length: int = 1
+    pop_size: int = 5
+    maxiter: int = 3
+    first_improvement: bool = True
+    solver: Any = SolverName.GA
+    solver_params: dict | None = None
+    max_expansion: int = 10
 
 
 class VNS(OptSolver):
-    
-    def __init__(self, step_length=1, stochastic=False, pop_size=5, maxiter=3, first_improvement=True,
-                 solver=SolverName.GA, solver_params=None, max_expansion=10):
-        super().__init__()
-        self.step_length = step_length
-        self.initial_step_length = step_length
-        self.stochastic = stochastic
-        self.temp_X = np.array([])
-        self.fopt = 1e100
-        self.x0 = None
-        self.prev_x = []
-        self.pop_size = pop_size
-        self.maxiter = maxiter
-        self.space_expansion = 0
-        self.max_expansion = max_expansion
-        self.first_improvement = first_improvement
-        self.solver = SolverName(str(solver).upper())
-        self.solver_params = solver_params
-        
-    def take_action(self, recursive=False):
-        """
-        Defines action to take
-        :return:
-        """
+    """Variable neighbourhood search around an inner solver (see the module docstring)."""
 
+    Options = VNSOptions
+    name = "vns"
 
-        bounds = [(var.lb, var.ub) for var in self.problem.vars]
+    def __init__(self, options: VNSOptions | None = None, **overrides: Any) -> None:
+        super().__init__(options, **overrides)
+        self.step_length = self.options.step_length
+        self.inner = self._make_inner()
 
-        for var in self.problem.vars:
-            if isinstance(var, DiscreteVariable):
-                idx = np.argmin((np.asarray(var.values) - var.value) ** 2)
-                delta = (var.ub - var.lb) / (self.step_length * len(var.values))
-                lb, ub = var.lb - delta, var.ub + delta
+    def _make_inner(self) -> OptSolver:
+        opts = self.options
+        if isinstance(opts.solver, OptSolver):
+            return opts.solver
+        params = dict(opts.solver_params or {})
+        if str(opts.solver).lower() == SolverName.GA:
+            params.setdefault("pop_size", opts.pop_size)
+            params.setdefault("first_improvement", opts.first_improvement)
+        return get_solver(opts.solver, **params)
 
-                if idx == 0:
-                    ub = max(ub, var.values[1] - var.value)
-                elif idx == len(var.values) - 1:
-                    lb = max(lb, var.value - var.values[idx - 1])
-                else:
-                    lb = max(lb, var.value - var.values[idx - 1])
-                    ub = max(ub, var.values[idx + 1] - var.value)
-                var.lb = lb
-                var.ub = ub
-                if not recursive:
-                    self.prev_x.append(var.value)
-
-            elif isinstance(var, IndexVariable):
-                var.lb = max(0, var.value - self.step_length)
-                var.ub = min(var.ub, var.value + self.step_length)
-                if not recursive:
-                    self.prev_x.append(var.value)
-
+    @staticmethod
+    def _neighbourhood(space: VariableSpace, x: np.ndarray, k: int):
+        """Bounds of the neighbourhood of size ``k`` around ``x``."""
+        lb, ub = space.lb.copy(), space.ub.copy()
+        for i in range(space.n):
+            if space.discrete[i]:
+                lv = space.levels[i]
+                pos = int(np.argmin(np.abs(lv - x[i])))
+                lb[i] = lv[max(0, pos - k)]
+                ub[i] = lv[min(len(lv) - 1, pos + k)]
+            elif space.integer[i]:
+                lb[i], ub[i] = max(space.lb[i], x[i] - k), min(space.ub[i], x[i] + k)
             else:
-                delta = (var.ub - var.lb) / 10
-                var.lb = max(var.lb, var.value - delta * self.step_length)
-                var.ub = min(var.ub, var.value + delta * self.step_length)
+                reach = 0.1 * k * (space.ub[i] - space.lb[i])
+                lb[i], ub[i] = max(space.lb[i], x[i] - reach), min(space.ub[i], x[i] + reach)
+        return lb, ub
 
-                if not recursive:
-                    self.prev_x.append(var.value)
+    def _solve(self, problem, x0=None, maxiter: int = -1, maxtime: float = -1, verb: bool = False,
+               **_ignored):
+        opts = self.options
+        maxiter = maxiter if maxiter > 0 else DEFAULT_MAXITER
+        space = VariableSpace(problem.vars)
+        evaluate = DesignEvaluator(problem)
+        x = space.snap(self.initial_point(x0))
+        cur = evaluate(x)
+        self.record(x, cur.f, cur.feasible)
+        self.history.append(cur.f)
+        k, expansions = opts.step_length, 0
 
-        if self.space_expansion >= 10:
-            return np.zeros_like(self.best_x)
-
-
-        if self.x0 is None:
-            self.x0 = [var.value for var in self.problem.vars]
-
-        if type(self.solver).__name__ == 'GA':
-            self.solver.counter = 0
-
-        fopt, xopt = self.solver.solve(self.problem, maxiter=self.maxiter, x0=self.x0, plot=self.plot)
-
-        if fopt < self.fopt and np.all(xopt != self.prev_x):
-            self.fopt = fopt
-            self.x0 = xopt
-            self.solver.best_f, self.solver.prev_best = fopt, fopt
-            self.space_expansion = 0
-            for var, bound in zip(self.problem.vars, bounds):
-                var.lb, var.ub = bound
-            return np.asarray(xopt) - np.asarray(self.prev_x)
-
+        for it in range(maxiter):
+            if self.time_is_up():
+                self.message = "time limit reached"
+                break
+            self.n_iter = it + 1
+            variables = problem.vars
+            saved = [(v.lb, v.ub) for v in variables]
+            lbs, ubs = self._neighbourhood(space, x, k)
+            remaining = self._deadline - time.perf_counter()
+            try:
+                for v, lo, hi in zip(variables, lbs, ubs):
+                    v.lb, v.ub = lo, hi
+                res = self.inner.solve(problem, x0=x, maxiter=opts.maxiter,
+                                       maxtime=remaining if np.isfinite(remaining) else -1,
+                                       seed=int(self.rng.integers(2**31)))
+            finally:
+                for v, (lo, hi) in zip(variables, saved):
+                    v.lb, v.ub = lo, hi
+            cand = space.snap(res.x)
+            ev = evaluate(cand)
+            if _improves(ev, cur):
+                x, cur = cand, ev
+                self.record(x, cur.f, cur.feasible)
+                k, expansions = opts.step_length, 0
+            else:
+                expansions += 1
+                k += 1
+            self.history.append(self.best_f if self.best_x is not None else cur.f)
+            if verb:
+                logger.info("VNS iteration %d: f = %.6g, neighbourhood %d", it + 1, cur.f, k)
+            if expansions > opts.max_expansion:
+                self.message = f"no improvement after {opts.max_expansion} enlargements"
+                break
         else:
-            if self.space_expansion >= self.max_expansion:
-                print("EXPANDED OVER {} TIMES!".format(self.max_expansion))
-                return np.zeros_like(self.best_x)
-            print("EXPANDING SEARCH SPACE")
-            self.space_expansion += 1
-            for var, bound in zip(self.problem.vars, bounds):
-                var.lb, var.ub = bound
-            self.step_length += 1
+            self.message = "iteration limit reached"
 
-            return self.take_action(recursive=True)
-
-    def step(self, action):
-        """
-        Takes step
-        """
-        self.prev_x = []
-        # Reset step_length
-        self.step_length = self.initial_step_length
-        # Take step
-        self.X = np.asarray(self.X) + np.asarray(action)
+        if self.best_x is None:
+            self.best_x, self.best_f = x.copy(), cur.f
+        self.X = np.asarray(self.best_x, dtype=float).copy()
+        problem.substitute_variables(self.X)
+        return self.best_f, self.best_x
 
 
-        for i in range(len(self.X)):
-            self.X[i] = np.clip(self.X[i], self.problem.vars[i].lb,
-                                self.problem.vars[i].ub)
+@dataclass(slots=True)
+class DiscreteVNSOptions:
+    """Options of :class:`DiscreteVNS`.
 
-        return self.X.copy(), 1, False, 'INFO'
+    :param step_length: largest number of allowed values a variable moves in a shake
+    :param subset_size: number of variables changed by the first shake; -1 = 1
+    :param max_neighbourhood: largest number of variables changed by a shake; -1 = all
+    """
 
-
-    def solve(self, *args, **kwargs):
-
-        try:
-            self.plot = kwargs['plot']
-        except:
-            self.plot = False
-
-        if self.solver == SolverName.GA:
-            if self.solver_params is None:
-                def mutate(individual, prob=0.05, stepsize=1, multiplier=0.1):
-                    """
-                    Mutates individual
-                    :param individual:
-                    :param prob:
-                    :return: mutated individual
-                    """
-                    for i in range(len(individual)):
-                        if np.random.rand() < prob:
-                            var = self.problem.vars[i]
-                            if isinstance(var,
-                                          (IndexVariable, IntegerVariable)):
-                                step = min(var.ub - var.lb, stepsize)
-                                val = np.random.randint(0, step)
-                            else:
-                                val = np.random.uniform(var.lb, var.ub)
-                            if np.random.rand() < 0.5:
-                                val *= -1
-                            individual[i] += val
-
-                    return individual
-                self.solver_params = dict(
-                    pop_size=self.pop_size,
-                    mutation_fun=mutate,
-                    mutation_kwargs={'prob': 0.05,
-                                     "stepsize": 100,
-                                     "multiplier": self.step_length}
-                )
-                self.solver_params["first_improvement"] = self.first_improvement
-
-            self.solver = GA(**self.solver_params)
-
-
-        elif self.solver == SolverName.SLP:
-            self.solver = SLP(**self.solver_params)
-
-        elif self.solver == SolverName.MISLP:
-            self.solver = MISLP(**self.solver_params)
-
-
-        return super().solve(*args, **kwargs)
+    step_length: int = 1
+    subset_size: int = -1
+    max_neighbourhood: int = -1
 
 
 class DiscreteVNS(OptSolver):
-    """
-        Variable Neighborhood Search (VNS) solver for discrete optimization problems
-    """
+    """Basic VNS for integer, index and discrete variables (continuous ones are perturbed
+    with Gaussian moves)."""
 
-    def __init__(self, step_length=1, subset_size=-1):
-        self.step_length = int(step_length)
-        self.X = None
-        self.problem = None
-        self.constr_vals = None
-        self.fval = 10e3
-        self.best_fval = 10e3
-        self.subset_size = subset_size
+    Options = DiscreteVNSOptions
+    name = "discrete-vns"
 
+    def __init__(self, options: DiscreteVNSOptions | None = None, **overrides: Any) -> None:
+        super().__init__(options, **overrides)
+        self.step_length = int(self.options.step_length)
+        self.subset_size = self.options.subset_size
 
-    def shake(self):
-        action = np.random.randint(-self.step_length, self.step_length + 1, len(self.X))
-        x = np.clip(self.X.copy() + action, 0, self.problem.vars[0].ub)
-        return x
+    def _local_search(self, space: VariableSpace, evaluate, x: np.ndarray, ev: Evaluation):
+        """First-improvement descent over single-variable moves to the adjacent values."""
+        improved = True
+        while improved and not self.time_is_up():
+            improved = False
+            moves = [(i, s) for i in range(space.n) for s in (-1, 1)]
+            for j in self.rng.permutation(len(moves)):
+                i, s = moves[j]
+                cand = x.copy()
+                cand[i] = space.step(x, i, s)
+                if cand[i] == x[i]:
+                    continue
+                cev = evaluate(cand)
+                if _improves(cev, ev):
+                    x, ev, improved = cand, cev, True
+                    break
+        return x, ev
 
-    def first_improvement(self, x):
-        actions = []
-        r = -1
-        while r <= 0:
-            action = np.random.randint(-self.step_length, self.step_length + 1, len(x))
-            if list(action) not in actions:
-                actions.append(list(action))
-                s, r, d, _ = self.step(action, x)
+    def _solve(self, problem, x0=None, maxiter: int = -1, maxtime: float = -1, verb: bool = False,
+               **_ignored):
+        opts = self.options
+        maxiter = maxiter if maxiter > 0 else DEFAULT_MAXITER
+        space = VariableSpace(problem.vars)
+        evaluate = DesignEvaluator(problem)
+        x = space.snap(self.initial_point(x0))
+        x, ev = self._local_search(space, evaluate, x, evaluate(x))
+        self.record(x, ev.f, ev.feasible)
+        self.history.append(ev.f)
+        k_min = max(1, opts.subset_size)
+        k_max = space.n if opts.max_neighbourhood < 0 else min(space.n, opts.max_neighbourhood)
+        k = k_min
 
-        if d:
-            print(f"DONE! Obj.val: {self.best_fval}")
-            print(x)
-
-        return x
-
-
-    def neighbourhood_change(self, x):
-        self.X = x
-
-
-    def take_action(self):
-        """
-        Defines action to take
-        :return: action
-        """
-        if self.subset_size <= 0:
-            self.subset_size = len(self.X)
-        # Take random action in current neighborhood
-        action = np.random.randint(-self.step_length,
-                                   self.step_length + 1,
-                                   len(self.X))
-
-        # Choose random subset to stay still
-        subset = np.random.choice(len(self.X),
-                                  len(self.X) - self.subset_size,
-                                  replace=False)
-        action[subset] = 0
-
-        return action
-
-    def step(self, action, X=[]):
-        """
-        Takes a step
-        :param action: direction of the step
-        :param X: starting point of the step
-        :return: state, reward, done, info
-        """
-
-        if not len(X):
-            X = self.X.copy()
-        prev_cons_vals = self.constr_vals.copy()
-        X += action
-        X = np.clip(X, 0, self.problem.vars[0].ub)
-
-        for x, var in zip(X, self.problem.vars):
-            var.substitute(int(x))
-
-        # Calculate objective
-        fval = self.problem.obj(X)
-        dfval = self.best_fval - fval
-        self.fval = fval
-
-        self.calc_constraints(X)
-
-        prev_val = sum(np.clip(prev_cons_vals, 0, 100)**2)
-        cur_val = sum(np.clip(self.constr_vals, 0, 100)**2)
-
-        d_cons_vals = prev_val - cur_val
-
-        if dfval > 0 and d_cons_vals >= 0 and np.all(self.constr_vals <= 0):
-            self.best_fval = fval
-            reward = 1
-        #
-        # elif d_cons_vals > 0 and np.all(self.constr_vals <= 0):
-        #     print(d_cons_vals)
-        #     reward = 1
-
-        # if self.best_fval > self.problem.obj(X):
-        #     reward = 1
-        
-        else:
-            reward = -1
-
-        #done = np.all(self.constr_vals <= 0)
-        done = False
-
-        return X, reward, done, 'INFO'
-
-
-    def solve(self, problem, x0=None, maxiter=None, maxtime=None, verb=None, plot=False):
-        """
-        Solves given problem
-
-        :param problem: problem to be solved
-        :param maxiter: maximum number of iterations
-
-        :type problem: OptimizationProblem
-        :type maxiter: int
-
-        :return: fopt, xopt
-
-        """
-        if maxtime is not None:
-            maxiter = 10000000
-        elif maxiter is not None:
-            maxtime = 10000000
-        else:
-            maxiter = 100
-            maxtime = 100
-        
-        if plot:
-            fig = plt.figure()
-            ax = fig.add_subplot(111)
-            plt.ion()
-            plt.show()
-        
-        
-        self.problem = problem
-        # Srating point
-        if x0 is None:
-            self.X = np.zeros(len(problem.vars), dtype=int)
-            self.X += problem.vars[0].ub
-        else:
-            self.X = x0
-        problem.substitute_variables(self.X)
-        self.constr_vals = np.zeros(len(self.problem.cons))
-        self.calc_constraints()
-
-        start_time = time.time()
-        
-        for i in range(maxiter):
-            r = -1
-            actions = []
-            while r <= 0:
-
-                if time.time() - start_time >= maxtime:
-                    print("MAXTIME")
-                    i = maxiter
-                    return self.X, problem.obj(self.X)
-                if r != 1:
-                    action = np.random.randint(-self.step_length,
-                                               self.step_length + 1,
-                                               len(self.X))
-                if list(action) not in actions:
-                    actions.append(list(action))
-                    s, r, d, _ = self.step(action)
-            if plot:
-                self.update_plot(fig, ax)
-            self.X = s
+        for it in range(maxiter):
+            if self.time_is_up():
+                self.message = "time limit reached"
+                break
+            self.n_iter = it + 1
+            cand = x.copy()
+            for i in self.rng.choice(space.n, size=min(k, space.n), replace=False):
+                cand[i] = space.move(self.rng, cand, i, self.step_length)
+            cand = space.snap(cand)
+            cand, cev = self._local_search(space, evaluate, cand, evaluate(cand))
+            if _improves(cev, ev):
+                x, ev, k = cand, cev, k_min
+                self.record(x, ev.f, ev.feasible)
+            else:
+                k = k_min if k >= k_max else k + 1
+            self.history.append(self.best_f if self.best_x is not None else ev.f)
             if verb:
-                print("New Best! ", problem.obj(s))
-                print(self.X)
+                logger.info("DiscreteVNS iteration %d: f = %.6g, shake size %d", it + 1, ev.f, k)
+        else:
+            self.message = "iteration limit reached"
 
-        print("TIME: ", time.time() - start_time, " s")
-        print("X: ", list(self.X))
-        print(f"Weight: {problem.obj(self.X):2f}")
-        
-        return problem.obj(self.X), self.X
-
-        
-if __name__ == '__main__':
-    from metku.optimization.benchmarks import quadratic_problem
-
-    problem = quadratic_problem()
-    solver = VNS(step_length=1, stochastic=False)
-    solver.solve(problem, maxiter=5, x0=[2.0, 2.0])
+        if self.best_x is None:
+            self.best_x, self.best_f = x.copy(), ev.f
+        self.X = np.asarray(self.best_x, dtype=float).copy()
+        problem.substitute_variables(self.X)
+        return self.best_f, self.best_x

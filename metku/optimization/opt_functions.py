@@ -15,33 +15,13 @@ from metku.optimization.variables import CrossSectionVariable
 #from metku.optimization.constraints import LinearConstraint
 
 import metku.optimization.constraints as constr
+from metku.optimization.gradient import FiniteDifference, FunctionSet
 
 def NumGrad(fun, x):
-    """ Gradient by finite difference """
-    fx = fun(x)
-    n = len(x)
-
-    """ if only a single value for step length 'h' is given,
-        transform it to a list
-    """
-
-    # if isinstance(h, float):
-    #    h = h * np.ones(n)
-
-    df = np.zeros(n, dtype=float)
-    #    
-    for i in range(len(x)):
-        # print("Täällä")
-        # xh = deepcopy(x)
-        xh = np.asarray([val for val in x], dtype=float)
-        h = max(1e-6 * abs(xh[i]), 1e-8)
-        xh[i] += h
-
-        fh = fun(xh)
-
-        df[i] = (fh - fx) / h
-
-    return df
+    """ Forward-difference gradient of a scalar function (see ``gradient.FiniteDifference``) """
+    x = np.asarray(x, dtype=float)
+    fs = FunctionSet(fun, lb=np.full(len(x), -np.inf), ub=np.full(len(x), np.inf))
+    return FiniteDifference("forward", rel_step=1e-6, scale=1e-2, cache_size=0).gradients(fs, x)[0]
 
 
 def conlin_fun(xk, fk, dfk, pos_vars=True):
@@ -193,10 +173,8 @@ def Linearize(fun, x, grad=None):
 
     b = fun(x)
 
-    if grad == None:
-        h = 0.01 * x  # check if this is OK
-        # h = np.ones_like(x) * 1e-2
-        a = NumGrad(fun, x, h)
+    if grad is None:
+        a = NumGrad(fun, x)
     else:
         a = grad(x)
 

@@ -498,7 +498,12 @@ def test_bnb_knapsack():
     assert s.best_f == pytest.approx(-22.0)  # items 2 and 3
 
 
-@pytest.mark.skip(reason="DiscreteVNS did not terminate within 40 s on a 2-variable, "
-                  "25-point discrete problem (hang / very slow)")
-def test_discrete_vns_small_problem():
-    pass
+def test_discrete_vns_terminates_on_a_small_discrete_problem():
+    """Regression: the old DiscreteVNS did not terminate within 40 s on this problem."""
+    from metku.optimization.solvers import DiscreteVNS
+    p = OptimizationProblem("dvns")
+    p.add(DiscreteVariable("a", values=list(np.linspace(0.0, 4.0, 25)), value=4.0))
+    p.add(DiscreteVariable("b", values=list(np.linspace(0.0, 4.0, 25)), value=4.0))
+    p.add(ObjectiveFunction("f", lambda v: (v[0] - 1.0) ** 2 + (v[1] - 2.5) ** 2))
+    res = DiscreteVNS().solve(p, x0=[4.0, 4.0], maxiter=20, seed=0)
+    assert res.f == pytest.approx(0.0, abs=1e-9)

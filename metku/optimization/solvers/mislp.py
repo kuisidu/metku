@@ -2,224 +2,164 @@
 # Copyright 2022 Kristo Mela
 # This source code is licensed under the MIT license. See LICENSE in the repository root directory.
 # Author(s): Kristo Mela
+"""Mixed-Integer Sequential Linear Programming (MISLP).
+
+Each iteration solves a MILP built from the linearisation of the *continuous relaxation* at the
+current point (derivatives from the injected :class:`GradientProvider`; integer-like variables
+are differentiated with a unit step). Discreteness is enforced by the MILP itself:
+
+* binary variables are binary,
+* integer and index variables are integer with at least the neighbouring values reachable,
+* a :class:`DiscreteVariable` selects one allowed value through binary indicators.
+
+The MILP is solved with scipy's HiGHS; designs are snapped to the allowed values on exit.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+from scipy.optimize import Bounds, LinearConstraint, milp
 
-from ortools.linear_solver import pywraplp
+from metku.optimization.gradient import GradientProvider
+from metku.optimization.optimzation_enums import DifferenceScheme, MoveLimitType
+from metku.optimization.solvers._sequential import LinearizedStep, SequentialLinear
+from metku.optimization.variable_space import VariableSpace
 
-from metku.optimization.solvers.optsolver import OptSolver
-from metku.optimization.variables import DiscreteVariable, BinaryVariable
-from metku.optimization.optimzation_enums import MoveLimitType
 
-class MISLP(OptSolver):
+@dataclass(slots=True)
+class MISLPOptions:
+    """Options of :class:`MISLP`; the fields are those of :class:`SLPOptions` plus
+    ``only_potential`` (linearise only the potentially active constraints)."""
 
-    def __init__(self, move_limits=(0.1, 0.1), gamma=1e-3, C=2e5, beta=100, move_limit_type='range',only_potential=False):
-        super().__init__()
-        self.move_limits = np.asarray(move_limits)
-        self.move_limits_hist = [np.asarray(move_limits)]
-        self.move_limit_type = MoveLimitType(move_limit_type)
-        self.gamma = gamma
-        self.C = C
-        self.beta = beta
+    move_limits: tuple[float, float] = (0.1, 0.1)
+    gamma: float = 1e-3
+    C: float = 2e5
+    beta: float = 100.0
+    update_beta: bool = False
+    move_limit_type: MoveLimitType | str = MoveLimitType.RANGE
+    gradient: GradientProvider | DifferenceScheme | str | None = None
+    shrink: float = 0.5
+    x_tol: float = 1e-7
+    expand: float = 2.0
+    only_potential: bool = False
+
+
+class MISLP(SequentialLinear):
+    """Solver class for the Mixed-Integer Sequential Linear Programming method."""
+
+    Options = MISLPOptions
+    name = "mislp"
+    discrete_aware = True
+
+    def __init__(self, options: MISLPOptions | None = None, **overrides: Any) -> None:
+        super().__init__(options, **overrides)
+        self.only_potential = self.options.only_potential
+        self.gamma = self.options.gamma
         self.milp = None
-        self.binary_vars_exist = False
-        self.beta_vals = []
-        self.milps = []
-        self.only_potential = only_potential
-        
-    def take_action(self):
-        """
-        Defines action to take
-        :return: action
-        """
-        
-        
-        # Linearize problem
-        #print("X= ",self.X)
-        #A, B, df, fx = self.problem.linearize(*self.X.copy())
-        #print("Linearize...")
-        A, B, df, fx = self.problem.linearize(self.X,self.only_potential)
-        #print("Done")
-        # Create CBC solver
-        CBC_solver = pywraplp.Solver('MISLP',
-                           pywraplp.Solver.CBC_MIXED_INTEGER_PROGRAMMING)
+        self.beta_vals: list[float] = []
 
-        # Number of constraints
-        n = A.shape[0]
-        # Number of variables
-        m = A.shape[1]
+    def _window(self, data: LinearizedStep, space: VariableSpace, i: int):
+        """Move window of variable ``i`` widened so that the neighbouring value is reachable."""
+        x, dl, du = data.x[i], data.dl[i], data.du[i]
+        if space.discrete[i]:
+            lv = space.levels[i]
+            pos = int(np.argmin(np.abs(lv - x)))
+            if pos > 0:
+                dl = min(dl, lv[pos - 1] - x)
+            if pos < len(lv) - 1:
+                du = max(du, lv[pos + 1] - x)
+        elif space.integer[i]:
+            dl = min(dl, max(-1.0, space.lb[i] - x))
+            du = max(du, min(1.0, space.ub[i] - x))
+        return dl, du
 
-        if self.only_potential:
-            act_cons = [con for con in self.problem.cons if con.potential]            
-        else:
-            act_cons = self.problem.cons
+    def _step(self, data: LinearizedStep, space: VariableSpace):
+        n, m = len(data.x), len(data.c)
+        use_beta = data.beta_max > 0
+        beta = n  # column of beta (when used)
+        first_y = n + (1 if use_beta else 0)
 
-        # Create continuous variables
-        x = {}
-        # Save discrete variables' indices to map binary variables to
-        # these relaxed variables
-        discrete_ids = []
-        for i, var in enumerate(self.problem.vars):
-            #delta = var.ub - var.lb
-            #lb, ub = delta * self.move_limits
-            
-            # The variables in the linearized problem are direction vector
-            # components, i.e. d[i] = x[i] - X[i]
-            if self.move_limit_type == "range":
-                delta = var.ub - var.lb                        
-            elif self.move_limit_type == 'relative':
-                delta = var.value
-            
-            lb, ub = self.move_limits * delta
-
-            if isinstance(var, DiscreteVariable):
-                discrete_ids.append(i)
-                # Find discrete value closest to current variable value
-                idx = np.argmin((np.asarray(var.values) - var.value)**2)
-
-                if idx == 0:
-                    # The first value is closest
-                    ub = max(ub, var.values[1] - var.value)
-                elif idx == len(var.values) -1:
-                    # The last value is closest
-                    lb = max(lb, var.value - var.values[idx - 1])
-                else:
-                    # Closest value is not the first or last in the list
-                    lb = max(lb, var.value - var.values[idx - 1])
-                    ub = max(ub, var.values[idx + 1] - var.value)
-            
-            if isinstance(var,BinaryVariable):
-                x[i] = CBC_solver.BoolVar(var.name)
-                # If binary variables exist in the problem, assume
-                # they are related to linear constraints that
-                # control the cross-section of a member. In that case
-                # no additional binary variables are created in MISLP
-                self.binary_vars_exist = True
-            else:                
-                lb = max(var.value - lb, var.lb)
-                ub = min(var.value + ub, var.ub)
-
-                name = str(var.name) + str(i)
-                x[i] = CBC_solver.NumVar(float(lb),float(ub),name)
-                    
-        
-        beta = CBC_solver.NumVar(0, self.beta, 'Beta')
-        # Linear Constraints
-        # Ax <= B
-        
+        lo, hi = np.zeros(first_y), np.zeros(first_y)
+        integrality = np.zeros(first_y)
+        levels: dict[int, tuple[int, np.ndarray]] = {}  # variable -> (first y column, offsets)
+        n_y = 0
         for i in range(n):
-            if act_cons[i].type == '<':                
-                CBC_solver.Add(CBC_solver.Sum([A[i, j] * x[j]
-                                               for j in range(m)]) <= B[i] + beta)
-            elif act_cons[i].type == '=':
-                CBC_solver.Add(CBC_solver.Sum([A[i, j] * x[j]
-                                               for j in range(m)]) == B[i])
-        
-        if not self.binary_vars_exist:
-            # Create binary variables
-            discrete_vars = [var for var in
-                             self.problem.vars if isinstance(var, DiscreteVariable)]
-            y = {}
-            for i, var in enumerate(discrete_vars):
-                for j in range(len(var.values)):
-                    if (id(var), j) not in y.keys():
-                        y[id(var), j] = CBC_solver.BoolVar(f'y{id(var)},{j}')
-            #print(y)
-            # Create binary constraints
-            for i, var in enumerate(discrete_vars):
-                # Binary constraint
-                # sum(bin_vars) == 1            
-                CBC_solver.Add(CBC_solver.Sum([y[id(var), j]
-                                               for j in range(len(var.values))]) == 1)            
-                # Binary property constraint
-                # Ai == sum(A[i][bin_idx])
-                idx = discrete_ids[i]            
-                CBC_solver.Add(CBC_solver.Sum([y[id(var), j] * var.values[j]
-                                               for j in range(len(var.values))]) == x[idx])
+            if data.freeze[i]:
+                continue  # lo = hi = 0: the variable stays where it is
+            dl, du = self._window(data, space, i)
+            lo[i], hi[i] = dl, du
+            if space.integer[i]:
+                integrality[i] = 1
+            elif space.discrete[i]:
+                offsets = space.levels[i] - data.x[i]
+                keep = (offsets >= dl - 1e-12) & (offsets <= du + 1e-12)
+                levels[i] = (first_y + n_y, offsets[keep])
+                n_y += int(keep.sum())
+        n_vars = first_y + n_y
+        lo = np.concatenate((lo, np.zeros(n_y)))
+        hi = np.concatenate((hi, np.ones(n_y)))
+        integrality = np.concatenate((integrality, np.ones(n_y)))
+        if use_beta:
+            lo[beta], hi[beta] = 0.0, data.beta_max
 
-        # Objective
-        CBC_solver.Minimize(CBC_solver.Sum(df[i] * x[i] for i in range(m)) + self.C * beta)
+        rows, lbs, ubs = [], [], []
+        for j in range(m):
+            row = np.zeros(n_vars)
+            row[:n] = data.jac[j]
+            if use_beta:
+                row[beta] = -1.0
+            if data.is_eq[j]:
+                if use_beta:
+                    rows.append(row)
+                    lbs.append(-np.inf)
+                    ubs.append(-data.c[j])
+                    neg = -data.jac[j]
+                    row2 = np.zeros(n_vars)
+                    row2[:n] = neg
+                    row2[beta] = -1.0
+                    rows.append(row2)
+                    lbs.append(-np.inf)
+                    ubs.append(data.c[j])
+                else:
+                    rows.append(row)
+                    lbs.append(-data.c[j])
+                    ubs.append(-data.c[j])
+            else:
+                rows.append(row)
+                lbs.append(-np.inf)
+                ubs.append(-data.c[j])
+        for i, (start, offsets) in levels.items():
+            link = np.zeros(n_vars)
+            link[i] = 1.0
+            link[start:start + len(offsets)] = -offsets
+            rows.append(link)
+            lbs.append(0.0)
+            ubs.append(0.0)
+            pick = np.zeros(n_vars)
+            pick[start:start + len(offsets)] = 1.0
+            rows.append(pick)
+            lbs.append(1.0)
+            ubs.append(1.0)
 
-        # Solve
-        sol = CBC_solver.Solve()
-        self.beta_vals.append(beta.solution_value())
-        self.milp = CBC_solver
-        self.milps.append(CBC_solver)
-        
-        if sol == 2:
-            print("SOLUTION INFEASIBLE")
-            return np.zeros_like(self.X)
-
-        
-        # X = [j for i, var in enumerate(discrete_vars)
-        #      for j in range(len(var.values)) if y[var.id, j].solution_value() == 1.0]
-        #
-        #
-        # print("MISLP: ", [a.solution_value() for a in x.values()])
-        # for i in range(len(X), len(x)):
-        #     X.append(x[i].solution_value())
-        #
-        # print(X)
-        # # for i, var in enumerate(discrete_vars):
-        # #     print(x[i].solution_value())
-        # #     print(var.profiles[X[i]])
-        #
-        # # for i, var in enumerate(self.problem.vars):
-        # #     for j in range(var.ub):
-        # #         print(i, j, y[i,j].solution_value())
-        #
-        # X = np.asarray(X)
-        #
-        # print(X)
-        # for i in discrete_ids:
-        #     print(int(X[i]))
-        #     X[i] = discrete_vars[i].values[int(X[i])]
-        X = np.asarray([round(var.solution_value(), 3) for var in x.values()])
-        return X - self.X
-
-    def step(self, action):
-
-        self.move_limits *= (1 - self.gamma)
-        self.beta *= (1 - self.gamma)
-        self.move_limits_hist.append(list(self.move_limits))
-        self.X += action
-        # for i in range(len(self.X)):
-        #     self.X[i] = np.clip(self.X[i], self.problem.vars[i].lb,
-        #                         self.problem.vars[i].ub)
-
-        #self.problem.substitute_variables(self.X)
-
-        return self.X.copy(), 1, False, 'INFO'
-
-
-def ortools_mip_feasibility(milp,x=None):
-    """ Checks feasibility of 'x' for ortools problem 'milp' """
-    G_TOL = 1e-5
-    
-    if x is None:
-        x = np.array([var.SolutionValue() for x in milp.variables()])
-    else:
-        x = np.array(x)
-    
-    res = True
-    
-    cons = milp.constraints()
-    variables = milp.variables()
-    for con in cons:
-        a = np.array([con.GetCoefficient(var) for var in variables])
-        if a.dot(x) > con.ub() + G_TOL or a.dot(x) < con.lb() -G_TOL:
-            print("Infeasible constraint")
-            print(con.name())
-            res = False
-            break
-
-    return res
-
-if __name__ == '__main__':
-    from metku.optimization.benchmarks import knapsack_problem
-
-    problem = knapsack_problem()
-    solver = MISLP(move_limits=[0.3, 0.3], gamma=1e-2)
-    x0 = [var.ub for var in problem.vars]
-    solver.solve(problem, x0=x0, maxiter=50, log=False, verb=True)
-    print(solver.best_f, solver.best_x)
+        cost = np.zeros(n_vars)
+        cost[:n] = data.grad_f
+        if use_beta:
+            cost[beta] = self.C
+        constraints = LinearConstraint(np.array(rows), lbs, ubs) if rows else ()
+        res = milp(cost, constraints=constraints, integrality=integrality,
+                   bounds=Bounds(lo, hi))
+        self.milp = res
+        if res.x is None:
+            return None
+        beta_sol = float(res.x[beta]) if use_beta else 0.0
+        self.beta_vals.append(beta_sol)
+        d = res.x[:n].copy()
+        # no dual values from a MILP: estimate the multiplier scale as |grad f| / |row|
+        norms = np.linalg.norm(data.jac, axis=1) if m else np.zeros(0)
+        norms = norms[norms > 1e-9]
+        scale = np.max(np.abs(data.grad_f)) / max(norms.min(initial=np.inf), 1e-6) if len(norms) \
+            else 0.0
+        return d, beta_sol, np.array([scale])

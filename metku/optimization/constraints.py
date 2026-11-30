@@ -145,10 +145,7 @@ class LinearConstraint(Constraint):
             are included in the function evaluation.
         """
         for var in self.problem.all_vars:
-            if isinstance(var, IndexVariable):
-                X.append(var.idx)
-            else:
-                X.append(var.value)
+            X.append(var.value)
 
         if isinstance(self.b, Variable):
             b = self.b.value

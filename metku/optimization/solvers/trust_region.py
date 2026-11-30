@@ -3,12 +3,16 @@
 # Copyright 2022 Kristo Mela
 # -*- coding: utf-8 -*-
 
+import logging
+
 import numpy as np
 from scipy.optimize import minimize, NonlinearConstraint, Bounds
 from scipy.optimize import LinearConstraint as LinCon
 
 import metku.optimization.structopt as sopt
 from metku.optimization.solvers.optsolver import OptSolver
+
+logger = logging.getLogger(__name__)
 
 
 VAR_TOL = 1e-8
@@ -90,18 +94,19 @@ class TrustRegionConstr(OptSolver):
 
 
 
-    def solve(self, problem, maxiter=200, x0=None, verb=False):
+    def _solve(self, problem, x0=None, maxiter=-1, maxtime=-1, verb=False, **_ignored):
 
         """
         Solves given problem
 
         :param problem: problem to be solved
-        :param maxiter: number of maximum iterations
+        :param maxiter: number of maximum iterations (default 200)
         :param x0: initial guess
 
         :return: fopt, xopt
         """
 
+        maxiter = maxiter if maxiter > 0 else 200
         self.problem = problem
         
         constraints = []
@@ -155,11 +160,7 @@ class TrustRegionConstr(OptSolver):
 
         #constraints.append(bnd_cons)
 
-        # Create initial guess if one isn't provided
-        if x0 is None:
-            x0 = []
-            for var in problem.vars:
-                x0.append(var.ub)  # * np.random.uniform())
+        x0 = self.initial_point(x0)
         problem.substitute_variables(x0)
 
         #print(bounds.lb,bounds.ub)
@@ -241,18 +242,15 @@ class TrustRegionConstr(OptSolver):
             self.X = out.x
             self.result = out
 
-            if out.constr_violation > CON_TOL:
-                self.feasible = False
-                print("TEST PRINT", out.constr_violation, CON_TOL)
-            else:
-                self.feasible = True
-
+            self.feasible = out.constr_violation <= CON_TOL
+            self.n_iter = int(out.nit)
             return out.fun, out.x
 
-        except:
-            self.best_x = x0
-            self.best_f = -np.inf
-            return -np.inf, x0
+        except (ValueError, np.linalg.LinAlgError) as exc:
+            logger.warning("trust-constr failed (%s); returning the starting point", exc)
+            self.best_x = np.asarray(x0, dtype=float)
+            self.best_f = float(problem.obj(self.best_x))
+            return self.best_f, self.best_x
 
     def callback(self, xk, state):
         fval = self.problem.obj(xk)

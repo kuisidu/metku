@@ -44,11 +44,12 @@ def test_forward_accuracy_and_count():
 
 
 def test_central_accuracy_and_count():
-    fd = FiniteDifference(DifferenceScheme.CENTRAL)
-    df, dg = fd.gradients(fset(), X)
+    fd = FiniteDifference("central")
+    fs = fset()
+    df, dg = fd.gradients(fs, X)
     assert rel_err(df, grad_f(X)) < 1e-8 and rel_err(dg, jac_g(X)) < 1e-8
     assert fd.n_evals == 2 * 3
-    fd.linearize(fset(), X)
+    fd.linearize(fs, X)
     assert fd.n_evals == 2 * 3 + 1  # the base point is the only new evaluation
 
 
@@ -60,11 +61,14 @@ def test_linearize_returns_values_and_derivatives():
 
 def test_cache_hits_on_repeated_point_and_dedup_of_base():
     fd = FiniteDifference("forward")
-    fd.gradients(fset(), X)
+    fs = fset()
+    fd.gradients(fs, X)
     n = fd.n_evals
-    fd.gradients(fset(), X.copy())
+    fd.gradients(fs, X.copy())
     assert fd.n_evals == n and fd.cache_hits >= n
-    FiniteDifference("forward", cache_size=0).gradients(fset(), X)
+    fd.gradients(fset(), X)  # another function set: the memoised values do not apply
+    assert fd.n_evals == 2 * n
+    FiniteDifference("forward", cache_size=0).gradients(fs, X)
 
 
 @pytest.mark.parametrize("scheme", ["forward", "central"])

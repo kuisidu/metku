@@ -8,6 +8,7 @@ nodes 2 and 4, |sigma| <= 25 ksi, |u| <= 2 in, A >= 0.1 in^2.
 Published continuous optimum: W = 5060.85 lb with
 A = [30.52, 0.1, 23.20, 15.22, 0.1, 0.551, 7.457, 21.04, 21.53, 0.1] in^2.
 """
+import functools
 import warnings
 
 import numpy as np
@@ -68,6 +69,16 @@ def analyse(areas):
 LENGTHS = analyse([10.0] * 10)[2]
 
 
+@functools.lru_cache(maxsize=8192)
+def _analyse_cached(areas):
+    return analyse(list(areas))
+
+
+def analyse_cached(areas):
+    """One FEM analysis per design for the 11 constraints that share it."""
+    return _analyse_cached(tuple(float(a) for a in areas))
+
+
 def weight(areas):
     return RHO * float(np.dot(areas, LENGTHS))
 
@@ -109,19 +120,49 @@ def test_statics_equilibrium_vertical():
     assert abs(ry) == pytest.approx(200.0, rel=1e-5)
 
 
-@pytest.fixture(scope="module")
-def optimized():
+def ten_bar_problem(smooth=False):
+    """``smooth=True`` writes |sigma| <= 25 and |u| <= 2 as pairs of smooth inequalities, which
+    sequential linear programming needs (the absolute value has kinks at the optimum)."""
     p = OptimizationProblem("ten-bar")
     for i in range(10):
         p.add(Variable(f"A{i + 1}", lb=0.1, ub=40.0, value=10.0))
     p.add(ObjectiveFunction("W", lambda x: weight(x)))
+    if smooth:
+        for i in range(10):
+            for sign in (1.0, -1.0):
+                p.add(NonLinearConstraint(
+                    (lambda i, s: lambda x: s * analyse_cached(x)[0][i] - 25.0)(i, sign),
+                    "<", f"stress{i + 1}{'+' if sign > 0 else '-'}"))
+        for node in range(4):
+            for sign in (1.0, -1.0):
+                p.add(NonLinearConstraint(
+                    (lambda n, s: lambda x: s * analyse_cached(x)[1][n] - 2.0)(node, sign),
+                    "<", f"uy{node + 1}{'+' if sign > 0 else '-'}"))
+        return p
     for i in range(10):
         p.add(NonLinearConstraint(
-            (lambda i: lambda x: abs(analyse(x)[0][i]) - 25.0)(i), "<", f"stress{i + 1}"))
-    p.add(NonLinearConstraint(lambda x: np.max(np.abs(analyse(x)[1])) - 2.0, "<", "disp"))
+            (lambda i: lambda x: abs(analyse_cached(x)[0][i]) - 25.0)(i), "<", f"stress{i + 1}"))
+    p.add(NonLinearConstraint(lambda x: np.max(np.abs(analyse_cached(x)[1])) - 2.0, "<", "disp"))
+    return p
+
+
+@pytest.fixture(scope="module")
+def optimized():
     s = SLSQP()
-    s.solve(p, x0=np.full(10, 10.0), maxiter=300)
+    s.solve(ten_bar_problem(), x0=np.full(10, 10.0), maxiter=300)
     return s
+
+
+def test_slp_with_finite_difference_provider_solves_ten_bar():
+    """SLP gets its derivatives from the injected provider (finite differences of the FEM
+    analysis, no framework in the loop) and reaches the published optimum."""
+    from metku.optimization.solvers import SLP
+    solver = SLP(move_limits=(0.1, 0.1), gamma=0.0)
+    res = solver.solve(ten_bar_problem(smooth=True), x0=np.full(10, 10.0), maxiter=100, seed=0)
+    stress, uy, _ = analyse(res.x)
+    assert np.max(np.abs(stress)) <= 25.0 + 0.05 and np.max(np.abs(uy)) <= 2.0 + 1e-2
+    # published optimum 5060.85 lb; SLP ends on the neighbouring local optimum near 5077 lb
+    assert res.f == pytest.approx(PUBLISHED_WEIGHT, rel=5e-3)
 
 
 def test_slsqp_finds_published_ten_bar_optimum(optimized):

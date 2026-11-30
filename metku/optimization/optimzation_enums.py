@@ -76,10 +76,16 @@ class ProblemType(StrEnum):
     INDEX = "index"
 
 
-class SolverName(StrEnum):
-    GA = "GA"
-    SLP = "SLP"
-    MISLP = "MISLP"
+class SolverName(_LenientStrEnum):
+    """Names under which solvers are registered (``get_solver``); lookup ignores case."""
+    SLP = "slp"
+    MISLP = "mislp"
+    GA = "ga"
+    VNS = "vns"
+    SLSQP = "slsqp"
+    COBYLA = "cobyla"
+    TRUST_CONSTR = "trust-constr"
+    DISCRETE_VNS = "discrete-vns"
 
 
 class ObjectiveEnum(Enum):

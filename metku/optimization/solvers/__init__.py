@@ -1,14 +1,17 @@
 """Optimization solvers.
 
-Solvers that need optional packages (deap: GA, PSO; ortools: VNS; treelib: BnB; gurobi: LP
-backends) are imported on first use, so ``import metku.optimization.solvers`` and the
-scipy-based solvers work in a core install. Using one of them without its package raises an
-ImportError naming the extra (``pip install "metku[experimental]"``).
+Every solver is an :class:`OptSolver` with the contract ``solve(problem, ...) ->
+OptimizationResult``; ``get_solver`` picks one by name or class (see ``registry``). SLP, MISLP,
+GA, VNS and the scipy wrappers need no optional package. Solvers that need one (deap: PSO;
+treelib: BnB; gurobi: LP backends; ortools: LP/MILP) are imported on first use, so
+``import metku.optimization.solvers`` works in a core install. Using one of them without its
+package raises an ImportError naming the extra (``pip install "metku[experimental]"``).
 """
 
 import importlib
 
 from .optsolver import OptSolver
+from .registry import SolverInfo, get_solver, list_solvers, register_solver
 
 _SOLVERS = {
     "SLSQP": "slsqp",
@@ -26,7 +29,8 @@ _SOLVERS = {
 }
 _OPTIONAL_PACKAGES = {"deap", "ortools", "treelib", "gurobipy", "colorama", "sympy"}
 
-__all__ = ["OptSolver", *_SOLVERS]
+__all__ = ["OptSolver", "SolverInfo", "get_solver", "list_solvers", "register_solver",
+           *_SOLVERS]
 
 
 def __getattr__(name):

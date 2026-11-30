@@ -2,166 +2,95 @@
 # Copyright 2022 Kristo Mela
 # This source code is licensed under the MIT license. See LICENSE in the repository root directory.
 # Author(s): Kristo Mela
+"""Sequential Linear Programming (SLP) with move limits.
 
+Derivatives come from an injected :class:`GradientProvider` (``gradient=``, default forward
+finite differences); the LP of each iteration is solved with scipy's HiGHS.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+from scipy.optimize import linprog
 
-from ortools.linear_solver import pywraplp
+from metku.optimization.gradient import GradientProvider
+from metku.optimization.optimzation_enums import DifferenceScheme, MoveLimitType
+from metku.optimization.solvers._sequential import LinearizedStep, SequentialLinear
+from metku.optimization.variable_space import VariableSpace
 
-from metku.optimization.solvers.optsolver import OptSolver
-from metku.optimization.optimzation_enums import MoveLimitType
 
-class SLP(OptSolver):
-    """ Solver class for Sequential Linear Programming Method (SLP) """
-    move_limits: np.ndarray
+@dataclass(slots=True)
+class SLPOptions:
+    """Options of :class:`SLP` (also of :class:`MISLP`).
 
-    def __init__(self,
-                 move_limits=(0.05, 0.05),
-                 gamma=1e-2,
-                 C=2e5,
-                 beta=10,
-                 update_beta=True,
-                 move_limit_type='range'):
-        """ Constructor 
-            :param move_limits: (tuple) relative lower and upper move limits
-            :param gamma: parameter for reducing the relative move limits at each iteration
-            :param C: penalty factor for safe-guarding againts potential infeasibility of LP problems
-            :param beta: upper bound for the feasibility variable 'beta'. If beta = 0, then the feasibility variable
-                        is ignored
-            :param move_limit_type: type of move limits. 
-                        Possible values: 
-                            'range' .. move limits are taken with respect to the entire range of variable values. 
-                            'relative' .. move limits are taken with respect to the current variable values.
-        """
-        super().__init__()
-        self.update_beta = update_beta
-        self.move_limits = np.asarray(move_limits)
-        self.move_limits_hist = [np.asarray(move_limits)]
-        self.move_limit_type = MoveLimitType(move_limit_type)
-        self.gamma = gamma
-        self.C = C
-        self.beta = beta
-        
-        self.include_beta = True
-        
-        if beta == 0:
-            self.include_beta = False
+    :param move_limits: lower and upper move limit, fractions of the variable range
+        (``move_limit_type="range"``) or of the current value (``"relative"``)
+    :param gamma: relative reduction of the move limits after every accepted step
+    :param C: penalty factor of the feasibility variable ``beta`` in the LP objective
+    :param beta: upper bound of ``beta``, the allowed constraint violation of the linearised
+        problem; 0 removes ``beta`` (the LP may then be infeasible)
+    :param update_beta: tighten the bound of ``beta`` when the LP needs a small violation only
+    :param move_limit_type: ``"range"`` or ``"relative"``
+    :param gradient: ``GradientProvider``, ``"forward"``/``"central"`` or None (forward)
+    :param shrink: factor applied to the move limits when a step is rejected
+    :param x_tol: stop when the step is smaller than ``x_tol * max(1, |x|)``
+    :param expand: factor that lengthens the move limits (up to their initial values) after a
+        step whose actual merit reduction is at least 75 % of the predicted one
+    """
 
-    def take_action(self):
-        """
-        Defines action to take
-        :return:
-        """
-        A, B, df, fx = self.problem.linearize(self.X)
-        # bounds = [x*self.move_limits for x in self.X]
-        #
-        # res = linprog(df, A, B, bounds=bounds)
+    move_limits: tuple[float, float] = (0.05, 0.05)
+    gamma: float = 1e-2
+    C: float = 2e5
+    beta: float = 10.0
+    update_beta: bool = True
+    move_limit_type: MoveLimitType | str = MoveLimitType.RANGE
+    gradient: GradientProvider | DifferenceScheme | str | None = None
+    shrink: float = 0.5
+    x_tol: float = 1e-7
+    expand: float = 2.0
 
-        solver = pywraplp.Solver('SLP',
-                                 pywraplp.Solver.CLP_LINEAR_PROGRAMMING)
 
-        # Number of constraints
-        n = A.shape[0]
-        # Number of variables
-        m = A.shape[1]
+class SLP(SequentialLinear):
+    """Solver class for the Sequential Linear Programming method (continuous variables)."""
 
-        x = {}
-        # Variables
-        for i, var in enumerate(self.problem.vars):
-            # Delta is the range of variable values
-            # First, lb and ub are the allowable changes in the variable value
-            if self.move_limit_type == "range":
-                delta = var.ub - var.lb        
-                #lb, ub = self.move_limits * delta
-            elif self.move_limit_type == 'relative':
-                delta = var.value
-                #lb = self.move_limits[0]*var.value
-                #ub = self.move_limits[1]*var.value
-            
-            lb, ub = self.move_limits * delta
-            """ Set variable bounds, taking into account true upper and lower bounds """
-            lb = max(var.lb, var.value - lb)
-            ub = min(var.ub, var.value + ub)
-            x[i] = solver.NumVar(lb,
-                                 ub,
-                                 var.name)                     
-        # Beta        
-        if self.include_beta:
-            beta = solver.NumVar(0, self.beta, 'beta')
-        # Constraints
-        for i in range(n):
-            if self.include_beta:
-                solver.Add(solver.Sum([A[i, j] * x[j] for j in range(m)]) <= B[i] + beta)
+    Options = SLPOptions
+    name = "slp"
+
+    def __init__(self, options: SLPOptions | None = None, **overrides: Any) -> None:
+        super().__init__(options, **overrides)
+        self.update_beta = self.options.update_beta
+        self.gamma = self.options.gamma
+
+    def _step(self, data: LinearizedStep, space: VariableSpace):
+        n, m = len(data.x), len(data.c)
+        use_beta = data.beta_max > 0
+        ineq, eq = ~data.is_eq, data.is_eq
+        one = -np.ones((m, 1))
+        beta_col = (lambda k: one[:k]) if use_beta else (lambda k: np.zeros((k, 0)))
+        a_ub = [np.hstack((data.jac[ineq], beta_col(int(ineq.sum()))))]
+        b_ub = [-data.c[ineq]]
+        a_eq = b_eq = None
+        if eq.any():
+            if use_beta:
+                a_ub += [np.hstack((data.jac[eq], beta_col(int(eq.sum())))),
+                         np.hstack((-data.jac[eq], beta_col(int(eq.sum()))))]
+                b_ub += [-data.c[eq], data.c[eq]]
             else:
-                solver.Add(solver.Sum([A[i, j] * x[j] for j in range(m)]) <= B[i])
+                a_eq, b_eq = data.jac[eq], -data.c[eq]
+        a_ub, b_ub = np.vstack(a_ub), np.concatenate(b_ub)
+        if not len(b_ub):
+            a_ub = b_ub = None
 
-        # Objective
-        if self.include_beta:
-            solver.Minimize(solver.Sum([df[j] * x[j] for j in range(m)]) + self.C * beta)
-        else:
-            solver.Minimize(solver.Sum([df[j] * x[j] for j in range(m)]))
-
-
-        sol = solver.Solve()
-
-
-        # If solution if infeasible
-        if sol == 2:
-            #print("\r !Solution found was infeasible! ",end="")
-            # Return something != 0, otherwise iteration will
-            # stop because two consecutive iterations produce
-            # too similar results
-            return np.zeros_like(self.X)
-
-        if self.include_beta and beta.solution_value() < 1 and self.update_beta:
-            self.beta = beta.solution_value()
-
-        X = []
-        for i in range(len(x)):
-            X.append(x[i].solution_value())
-        X = np.asarray(X, dtype=np.float64)
-
-        return X - self.X
-
-    def step(self, action):
-
-        self.C += self.C * self.gamma
-        """ Reduce move limits by 'gamma'x100 percent"""        
-        self.move_limits -= self.move_limits * self.gamma        
-        self.move_limits_hist.append(list(self.move_limits))
-        #print(self.X,action)
-        self.X += action
-        for i in range(len(self.X)):
-            self.X[i] = np.clip(self.X[i], self.problem.vars[i].lb,
-                                self.problem.vars[i].ub)
-
-        self.problem.substitute_variables(self.X)
-
-        return self.X.copy(), 1, False, 'INFO'
-
-if __name__ == '__main__':
-    from metku.optimization.benchmarks import quadratic_problem
-
-    problem = quadratic_problem()
-    x0 = [var.ub for var in problem.vars]
-    solver = SLP(move_limits=[0.25, 0.25], gamma=1e-3)
-    fopt, xopt = solver.solve(problem, x0=x0, maxiter=100, log=False, verb=True, plot=False)
-    # #
-    # # import matplotlib.pyplot as plt
-    # #
-    # # plt.plot(solver.fvals)
-    # # plt.show()
-
-    # problem = OptimizationProblem("Quadratic Problem")
-    # problem.prob_type = 'continuous'
-    # problem.obj = lambda x: x[0] ** 2 + x[1] ** 2
-    # var1 = Variable("X1", 0, 5)
-    # var2 = Variable("X2", 0, 5)
-    # problem.add_variables([var1, var2])
-    # con1 = NonLinearConstraint(lambda x: x[0] ** 2 / 20 - x[1] + 1)
-    # con2 = NonLinearConstraint(lambda x: x[1] ** 2 / 20 - x[0] + 1)
-    # problem.add_constraints([con1, con2])
-    # solver = SLP()
-    # x0 = [0.1, 0.1]
-    # solver.solve(problem, x0=x0, maxiter=30)
-
+        cost = np.append(data.grad_f, self.C) if use_beta else data.grad_f
+        bounds = list(zip(data.dl, data.du))
+        if use_beta:
+            bounds.append((0.0, data.beta_max))
+        res = linprog(cost, A_ub=a_ub, b_ub=b_ub, A_eq=a_eq, b_eq=b_eq, bounds=bounds,
+                      method="highs")
+        if res.status != 0:
+            return None
+        duals = np.abs(res.ineqlin.marginals) if a_ub is not None else np.zeros(0)
+        return res.x[:n], (float(res.x[n]) if use_beta else 0.0), duals

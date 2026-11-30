@@ -5,7 +5,7 @@
 import time
 
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import Bounds, minimize
 
 from metku.optimization.solvers.optsolver import OptSolver
 
@@ -70,17 +70,18 @@ class SLSQP(OptSolver):
 
         return bounds
 
-    def solve(self, problem, maxiter=200, x0=None, verb=False):
+    def _solve(self, problem, x0=None, maxiter=-1, maxtime=-1, verb=False, **_ignored):
         """
         Solves given problem
 
         :param problem: problem to be solved
-        :param maxiter: number of maximum iterations
+        :param maxiter: number of maximum iterations (default 200)
         :param x0: initial guess
 
         :return: fopt, xopt
         """        
         
+        maxiter = maxiter if maxiter > 0 else 200
         self.verb = verb
         self.problem = problem
         self.maxiter = maxiter
@@ -88,13 +89,7 @@ class SLSQP(OptSolver):
         eqcons = self._create_eqcons()
         ieqcons = self._create_ieqcons()
         
-        #print(bounds)
-        
-        # Create initial guess if one isn't provided
-        if x0 is None:
-            x0 = []
-            for var in problem.vars:
-                x0.append(var.ub)  # * np.random.uniform())
+        x0 = self.initial_point(x0)
         problem.substitute_variables(x0)
         """
             'eps' is the step length in numerical differentiation
@@ -135,14 +130,11 @@ class SLSQP(OptSolver):
         #print(out)
 
         #print(self.calc_constraints(out.x))
-        if out.success == True:
-            self.feasible = True
-        else:
-            self.feasible = False
         self.result = out
         self.best_x = out.x
         self.best_f = out.fun
         self.X = out.x
+        self.n_iter = int(out.nit)
         return self.best_f, self.best_x
 
     def callback(self, xk, iterations=[]):
@@ -167,30 +159,29 @@ class SLSQP(OptSolver):
         
 class COBYLA(SLSQP):
 
-    def solve(self, problem, maxiter=100, x0=[]):
+    def _solve(self, problem, x0=None, maxiter=-1, maxtime=-1, **_ignored):
         """
         Solves given problem
 
         :param problem: problem to be solved
-        :param maxiter: number of maximum iterations
+        :param maxiter: number of maximum iterations (default 100)
         :param x0: initial guess
 
         :return: fopt, xopt
         """
 
+        maxiter = maxiter if maxiter > 0 else 100
         self.problem = problem
         eqcons = self._create_eqcons()
         ieqcons = self._create_ieqcons()
 
-        # Create initial guess if one isn't provided
-        if not len(x0):
-            x0 = []
-            for var in problem.vars:
-                x0.append(var.ub)
+        x0 = self.initial_point(x0)
 
+        lb, ub = problem.xlb().astype(float), problem.xub().astype(float)
+        maxiter = max(maxiter, problem.nvars() + 2)  # COBYLA's minimum; counts evaluations
         options = {'maxiter': maxiter,
                    'disp': False,
-                   'rhobeg': 1e2}
+                   'rhobeg': float(min(1e2, 0.1 * np.min(ub - lb)))}
 
         constraints = []
 
@@ -205,12 +196,14 @@ class COBYLA(SLSQP):
         out = minimize(self.problem.obj,
                        x0,
                        method='COBYLA',
+                       bounds=Bounds(lb, ub),
                        constraints=constraints,
                        options=options)
         self.result = out
         self.best_x = out.x
         self.best_f = out.fun
         self.X = out.x
+        self.n_iter = int(out.nfev)
         self.feasible = bool(out.success)
         return self.best_f, self.best_x
 

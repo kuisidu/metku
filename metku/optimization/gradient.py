@@ -89,6 +89,10 @@ class GradientProvider(Protocol):
 
     n_evals: int
 
+    def evaluate(self, fs: FunctionSet, x: Vector) -> tuple[float, Vector]:
+        """Return ``(f, g)`` at ``x``."""
+        ...
+
     def gradients(self, fs: FunctionSet, x: Vector) -> tuple[Vector, Vector]:
         """Return ``(grad_f, jac_g)`` with ``jac_g`` of shape ``(n_constraints, n)``."""
         ...
@@ -117,11 +121,14 @@ class AnalyticGradient:
             jac[j] = fs.constraint_gradients[j](x)
         return grad_f, jac
 
+    def evaluate(self, fs: FunctionSet, x: Vector) -> tuple[float, Vector]:
+        self.n_evals += 1
+        return fs.evaluate(np.asarray(x, dtype=float))
+
     def linearize(self, fs: FunctionSet, x: Vector) -> Linearization:
         x = np.asarray(x, dtype=float)
         grad_f, jac = self.gradients(fs, x)
-        f, g = fs.evaluate(x)
-        self.n_evals += 1
+        f, g = self.evaluate(fs, x)
         return Linearization(f, g, grad_f, jac)
 
 
@@ -160,6 +167,7 @@ class FiniteDifference:
         self.n_evals = 0
         self.cache_hits = 0
         self._cache: OrderedDict[bytes, tuple[float, Vector]] = OrderedDict()
+        self._cache_owner: FunctionSet | None = None
 
     def clear_cache(self) -> None:
         self._cache.clear()
@@ -171,6 +179,9 @@ class FiniteDifference:
     def _evaluate_many(
         self, fs: FunctionSet, points: Sequence[Vector]
     ) -> list[tuple[float, Vector]]:
+        if fs is not self._cache_owner:  # memoised values belong to one function set only
+            self._cache.clear()
+            self._cache_owner = fs
         keys = [p.tobytes() for p in points]
         missing: dict[bytes, Vector] = {}
         for key, p in zip(keys, points):
