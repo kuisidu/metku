@@ -155,14 +155,15 @@ def optimized():
 
 def test_slp_with_finite_difference_provider_solves_ten_bar():
     """SLP gets its derivatives from the injected provider (finite differences of the FEM
-    analysis, no framework in the loop) and reaches the published optimum."""
+    analysis, no framework in the loop) and ends at a ten-bar optimum: the published one
+    (5060.85 lb) or the neighbouring true local optimum at 5076.6 lb (A6 at its lower bound)."""
     from metku.optimization.solvers import SLP
     solver = SLP(move_limits=(0.1, 0.1), gamma=0.0)
     res = solver.solve(ten_bar_problem(smooth=True), x0=np.full(10, 10.0), maxiter=100, seed=0)
     stress, uy, _ = analyse(res.x)
     assert np.max(np.abs(stress)) <= 25.0 + 0.05 and np.max(np.abs(uy)) <= 2.0 + 1e-2
-    # published optimum 5060.85 lb; SLP ends on the neighbouring local optimum near 5077 lb
     assert res.f == pytest.approx(PUBLISHED_WEIGHT, rel=5e-3)
+    assert res.n_iter < 100
 
 
 def test_slsqp_finds_published_ten_bar_optimum(optimized):

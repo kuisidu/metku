@@ -39,6 +39,9 @@ class SLPOptions:
     :param x_tol: stop when the step is smaller than ``x_tol * max(1, |x|)``
     :param expand: factor that lengthens the move limits (up to their initial values) after a
         step whose actual merit reduction is at least 75 % of the predicted one
+    :param adaptive_limits: per-variable move-limit scale: a variable whose step reverses its
+        direction (zig-zag) gets a shorter limit, one that keeps its direction recovers it
+        (``shrink`` / ``expand`` factors)
     """
 
     move_limits: tuple[float, float] = (0.05, 0.05)
@@ -51,6 +54,7 @@ class SLPOptions:
     shrink: float = 0.5
     x_tol: float = 1e-7
     expand: float = 2.0
+    adaptive_limits: bool = True
 
 
 class SLP(SequentialLinear):

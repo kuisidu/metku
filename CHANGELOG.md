@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- optimization: SLP/MISLP merit penalty now follows the LP multipliers down as well as up (Powell); it used to stay at its infeasible-start value, so steps along curved constraints were rejected and the move limits collapsed (10-bar truss runs stalled at 5400+ lb). New SLP option `adaptive_limits` (per-variable move limits shortened on zig-zag). 10-bar truss: `metku.optimization_problems.ten_bar`, results in `docs/refactoring/11-ten-bar-slp.md`, `examples/ten_bar_slp.py`.
 - framefem: `support_method='ZERO'` (AttributeError), `EBSemiRigidBeam` `transformation_matrix`/`equivalent_nodal_loads` signatures (and load factor), missing `FEMNode` import in `EBBeam3D`.
 - raami: `Raami.add` accepts `MultiSpanMember` (B3); `ten_bar_truss(design=True)` runs (B4); `lcr` setter and shared default `hinges` list (B7); `catalogue.make_section` accepts steel grade names so `optimum_design` works (B8); `to_abaqus` default options and `ISection.abaqus` (B9).
 - raami (B5): `SlopedTruss.design_joints` works for K gap joints in the `no_eccentricity` and `en1993` FEM models (chord shear in the gap is read from the continuous chord; joints at a chord end with one chord member are handled); `VierendeelTruss.generate_joints` no longer dereferences the unset `TubularYJoint.joint`. Calculation logic unchanged; results are regression-pinned, not verified against the standard.

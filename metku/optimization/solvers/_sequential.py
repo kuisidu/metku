@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 MERIT_TOL = 1e-10
 MIN_MOVE_LIMIT = 1e-9
+MIN_VAR_SCALE = 1e-3
+EXPAND_RATIO = 0.75
 
 
 @dataclass(slots=True)
@@ -99,6 +101,8 @@ class SequentialLinear(OptSolver):
         self.record(x, f, bool(viol.max(initial=0.0) <= tol))
         self.history.append(self.best_f if self.best_x is not None else f)
         previous_rejection = None
+        var_scale = np.ones(len(x))
+        last_step = np.zeros(len(x))
 
         for it in range(maxiter):
             if self.time_is_up():
@@ -106,8 +110,8 @@ class SequentialLinear(OptSolver):
                 break
             self.n_iter = it + 1
             delta = self._range(x, space)
-            dl = np.maximum(space.lb - x, -self.move_limits[0] * delta)
-            du = np.minimum(space.ub - x, self.move_limits[1] * delta)
+            dl = np.maximum(space.lb - x, -self.move_limits[0] * delta * var_scale)
+            du = np.minimum(space.ub - x, self.move_limits[1] * delta * var_scale)
             beta_cap = self.beta if self.beta <= 0 else max(self.beta, 1.5 * viol.max(initial=0.0))
             freeze_all = space.integer | space.discrete
             modes = (False, True) if self.discrete_aware and freeze_all.any() else (False,)
@@ -121,7 +125,10 @@ class SequentialLinear(OptSolver):
                     continue
                 d, beta_sol, multipliers = sub
                 if multipliers is not None and len(multipliers):
-                    rho = min(max(rho, 2.0 * float(np.max(np.abs(multipliers)))), self.C)
+                    # Powell's update: follow the multipliers down as well as up, so that a
+                    # penalty inflated while the iterate was infeasible does not veto all later steps
+                    rho_new = min(2.0 * float(np.max(np.abs(multipliers))), self.C)
+                    rho = max(rho_new, 0.5 * (rho + rho_new), 1.0)
                 if opts.update_beta and 0 < beta_sol < 1:
                     self.beta = beta_sol
                 trial = space.snap(x + d) if self.discrete_aware \
@@ -150,13 +157,21 @@ class SequentialLinear(OptSolver):
                 self.history.append(self.history[-1])
                 break
             if accepted:
+                if getattr(opts, "adaptive_limits", False):
+                    # a variable whose step reverses its direction is zig-zagging: shorten its
+                    # own limit; a variable that keeps its direction recovers the limit
+                    flipped = step * last_step < 0
+                    var_scale = np.where(flipped, var_scale * opts.shrink,
+                                         np.minimum(1.0, var_scale * opts.expand))
+                    var_scale = np.maximum(var_scale, MIN_VAR_SCALE)
+                    last_step = step
                 x, f, viol = trial, f_new, viol_new
                 lin = self._linearize(problem, fs, senses, x)
                 c, jac, is_eq = normalize(senses, lin.g, lin.jac_g)
                 self.X = x.copy()
                 self.record(x, f, bool(viol.max(initial=0.0) <= tol))
                 self.move_limits = self.move_limits * (1.0 - opts.gamma)
-                if ratio > 0.75:  # the linear model was good: allow longer steps again
+                if ratio > EXPAND_RATIO:  # the linear model was good: allow longer steps again
                     self.move_limits = np.minimum(self.move_limits * opts.expand, initial_limits)
                 previous_rejection = None
             else:
