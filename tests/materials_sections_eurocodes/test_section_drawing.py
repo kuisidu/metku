@@ -20,6 +20,7 @@ from metku.sections.drawing import OutlinePart, SectionDrawing, geometric_centro
 from metku.sections.steel.CHS import CHS  # noqa: E402
 from metku.sections.steel.ISection import HEA, IPE  # noqa: E402
 from metku.sections.steel.RHS import RHS, SHS  # noqa: E402
+from metku.sections.steel.wbox import WBSection  # noqa: E402
 from metku.sections.steel.wi import WISection  # noqa: E402
 from metku.sections.steel.wq import WQSection  # noqa: E402
 from metku.sections.timber.timber_section import TimberSection  # noqa: E402
@@ -42,6 +43,7 @@ MAKERS = {
     "CHS": lambda: CHS(168.3, 6.3),
     "WI": lambda: WISection(500, 8, [200, 250], [12, 15]),
     "WQ": lambda: WQSection(400, 8, [150, 250], [10, 12]),
+    "WB": lambda: WBSection(400, 8, 200, 12),
     "timber": lambda: TimberSection(100, 200, T.C24),
     "composite beam": _beam,
     "composite column": _column,
@@ -272,6 +274,19 @@ class TestHooksAndLegacy:
         mat = types.SimpleNamespace(density=2500, RH=50)
         assert ConcreteSlab(120, mat).draw(ax, 0, 1000) is ax
 
-    def test_welded_box_is_not_drawable_yet(self):
+    def test_welded_box_outline_area_and_markers(self):
+        s = WBSection(400, 8, 200, 12)
+        outer, hole = s.outline()[0].rings
+        assert abs(signed_area(outer)) - abs(signed_area(hole)) == approx(s.A)
+        ax = s.draw(origin=(5.0, 5.0))
+        assert _marker(ax, "centroid") == approx((5.0, 5.0))
+        assert _marker(ax, "shear centre") == approx((5.0, 5.0))
+
+    def test_welded_box_with_unequal_flanges_has_no_shear_centre_marker(self):
+        ax = WBSection(500, 10, 300, [10, 20]).draw()
+        assert "shear centre" not in {ln.get_gid() for ln in ax.lines}
+        assert _marker(ax, "centroid")[1] < 0.0  # heavier bottom flange
+
+    def test_base_mixin_without_outline_is_not_drawable(self):
         with pytest.raises(NotImplementedError):
             SectionDrawing().draw()

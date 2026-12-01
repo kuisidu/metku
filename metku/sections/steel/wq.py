@@ -29,6 +29,11 @@ class WQSection(SteelSection):
                   tf[1] thickness of bottom flange
             fy -- yield strength
         """
+        # scalar b / tf mean equal top and bottom flanges
+        if not isinstance(b, (list, tuple)):
+            b = [b, b]
+        if not isinstance(tf, (list, tuple)):
+            tf = [tf, tf]
         self.h = h
         self.b = b
         self.tf = tf

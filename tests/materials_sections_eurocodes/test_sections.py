@@ -203,14 +203,74 @@ class TestHollowSectionsHand:
         assert r.Iy > r.Iz
 
 
-class TestBrokenWeldedBoxAndMono:
-    @pytest.mark.xfail(strict=True, reason="WBSection copied from WQ: referenced undefined Ab/tt/tb, not constructible (WP-9: rebuild welded box from geometry)")
-    def test_wbsection_constructs(self):
-        assert WBSection(400, 8, 200, 12, 10).A > 0
+class TestWeldedBox:
+    """WBSection rebuilt from geometry; closed forms for the symmetric box, outline integration otherwise."""
 
-    @pytest.mark.xfail(strict=True, reason="WQSection requires per-flange lists b=[bt, bb], tf=[tt, tb]; scalar call fails (WP-9)")
-    def test_wqsection_scalar_construction(self):
-        assert WQSection(400, 8, 200, 12).A > 0
+    h, tw, b, tf = 400.0, 8.0, 200.0, 12.0
+
+    def test_symmetric_box_closed_forms(self):
+        s = WBSection(self.h, self.tw, self.b, self.tf)
+        hw, bi = self.h - 2 * self.tf, self.b - 2 * self.tw
+        assert s.A == approx(self.b * self.h - bi * hw)
+        assert s.Iy == approx((self.b * self.h ** 3 - bi * hw ** 3) / 12)
+        assert s.Iz == approx((self.h * self.b ** 3 - hw * bi ** 3) / 12)
+        assert s.Wely == approx(s.Iy / (self.h / 2)) and s.Welz == approx(s.Iz / (self.b / 2))
+        assert s.Wply == approx((self.b * self.h ** 2 - bi * hw ** 2) / 4)
+        assert s.Wplz == approx((self.h * self.b ** 2 - hw * bi ** 2) / 4)
+
+    def test_torsion_constant_bredt(self):
+        s = WBSection(self.h, self.tw, self.b, self.tf)
+        bm, hm = self.b - self.tw, self.h - self.tf
+        expected = 4 * (bm * hm) ** 2 / (2 * bm / self.tf + 2 * hm / self.tw)
+        assert s.It == approx(expected)
+        assert s.Iw == 0.0
+
+    def test_resistances_and_shear_area(self):
+        s = WBSection(self.h, self.tw, self.b, self.tf)
+        assert s.NRd == approx(s.A * 355)
+        assert s.MRd == approx(s.Wply * 355)
+        assert s.Ashear[1] == approx(2 * 1.2 * (self.h - 2 * self.tf) * self.tw)  # eta = 1.2 for fy <= 460
+        assert s.VRd == approx(s.Ashear[1] * 355 / math.sqrt(3))
+
+    def test_unequal_flanges_against_outline_integration(self):
+        s = WBSection(500, 10, 300, [10, 20])
+        outer, hole = s.outline()[0].rings
+        # outline is centred on mid-depth: integrate the outer rectangle minus the hole about the centroid
+        def rect(r):
+            xs, ys = [p[0] for p in r], [p[1] for p in r]
+            return (max(xs) - min(xs)), (max(ys) - min(ys)), 0.5 * (max(ys) + min(ys))
+        (wo, ho, yo), (wh, hh, yh) = rect(outer), rect(hole)
+        area = wo * ho - wh * hh
+        yc = (wo * ho * yo - wh * hh * yh) / area
+        iy = wo * ho ** 3 / 12 + wo * ho * (yo - yc) ** 2 - wh * hh ** 3 / 12 - wh * hh * (yh - yc) ** 2
+        assert s.A == approx(area) and s.Iy == approx(iy)
+        assert s.zel - 250 == approx(yc)
+        # plastic axis splits the area equally; Wpl exceeds Wel
+        zp = s.plastic_neutral_axis()
+        below = 300 * 20 + 2 * 10 * (zp - 20)
+        assert below == approx(s.A / 2)
+        assert s.Wply > s.Wely > 0
+
+    def test_classification_follows_slenderness(self):
+        stocky = WBSection(300, 12, 200, 16)
+        slender = WBSection(1000, 6, 400, 8)
+        assert stocky.section_class() == 1
+        slender.Ned = -100e3
+        assert slender.section_class() == 4
+
+    def test_invalid_geometry(self):
+        with pytest.raises(ValueError):
+            WBSection(20, 8, 200, 12)
+
+    def test_accepts_material(self):
+        from metku.materials.steel import Steel
+        assert WBSection(400, 8, 200, 12, fy=Steel.S235).fy == 235
+
+
+class TestWQScalarArguments:
+    def test_scalar_flange_arguments_mean_symmetric_flanges(self):
+        a, b = WQSection(400, 8, 200, 12), WQSection(400, 8, [200, 200], [12, 12])
+        assert a.A == approx(b.A) and a.Iy == approx(b.Iy)
 
     def test_wqsection_with_flange_lists_constructs(self):
         s = WQSection(400, 8, [200, 200], [12, 12])

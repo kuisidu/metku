@@ -6,8 +6,8 @@ Run from the repository root (core install is enough, matplotlib is a core depen
     python examples/section_drawing_demo.py --save sections.png  # also writes a file (relative path)
     python examples/section_drawing_demo.py --no-show           # no window (e.g. headless)
 
-The last panel of the first rows is the same I section rotated by 30 degrees. Welded box sections
-(``WBSection``) are not constructible yet and are left out; ``WQSection`` has no shear-centre
+The last panel of the first rows is the same I section rotated by 30 degrees; the welded box
+(``WBSection``) is included. ``WQSection`` has no shear-centre
 calculation, so it shows no S marker.
 """
 
@@ -29,6 +29,7 @@ from metku.sections.composite.composite_column import ConcreteFilledTube  # noqa
 from metku.sections.steel.CHS import CHS  # noqa: E402
 from metku.sections.steel.ISection import HEA, IPE  # noqa: E402
 from metku.sections.steel.RHS import RHS, SHS  # noqa: E402
+from metku.sections.steel.wbox import WBSection  # noqa: E402
 from metku.sections.steel.wi import WISection  # noqa: E402
 from metku.sections.steel.wq import WQSection  # noqa: E402
 from metku.sections.timber.timber_section import TimberSection  # noqa: E402
@@ -48,6 +49,7 @@ def build_examples():
         ("CHS 168.3x6.3", CHS(168.3, 6.3), {}),
         ("WI 500 (200/250)", WISection(500, 8, [200, 250], [12, 15]), {}),
         ("WQ 400 (150/250)", WQSection(400, 8, [150, 250], [10, 12]), {}),
+        ("WB 400x200", WBSection(400, 8, 200, 12), {}),
         ("Timber C24 100x200", TimberSection(100, 200, T.C24), {}),
         ("Timber C24, R30 fire", _burnt_timber(), {}),
         ("Composite I beam", beam, {}),
