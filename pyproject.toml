@@ -53,6 +53,8 @@ gurobi = ["gurobipy>=11"]
 # Interactive result viewer (metku.visualization).
 viz = ["plotly>=5"]
 opensees = ["openseespy"]
+# MCP server (metku-mcp, metku.mcp_server): official Python MCP SDK; never imported by the core.
+mcp = ["mcp>=1.10"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 dev = [
     "pytest>=8.3",
@@ -64,6 +66,9 @@ dev = [
     "import-linter>=2.0",
     "build>=1.2",
 ]
+
+[project.scripts]
+metku-mcp = "metku.mcp_server:main"
 
 [project.urls]
 Homepage = "https://github.com/kuisidu/metku"
@@ -130,7 +135,7 @@ ignore_missing_imports = false
 # TODO(WP-15): optimization_problems -> problems.   TODO(WP-5): add reports; WP-17: plotting.
 [tool.importlinter]
 root_package = "metku"
-include_external_packages = false
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Domain layering (spec section 3)"
@@ -236,6 +241,18 @@ ignore_imports = [
     "metku.raami.raami_truss_opt -> metku.optimization.structopt",
     "metku.raami.raami_truss_opt -> metku.optimization.variables",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Core never imports the MCP server or the MCP SDK (extra mcp)"
+type = "forbidden"
+source_modules = [
+    "metku.units", "metku.models", "metku.progress", "metku.log", "metku.settings",
+    "metku.helpers", "metku.common", "metku.materials", "metku.sections", "metku.eurocodes",
+    "metku.structures", "metku.framefem", "metku.raami", "metku.optimization",
+    "metku.optimization_problems", "metku.cost", "metku.design", "metku.profiles",
+    "metku.sandwich", "metku.visualization",
+]
+forbidden_modules = ["metku.mcp_server", "mcp"]
 
 [[tool.importlinter.contracts]]
 name = "Nothing imports examples"
