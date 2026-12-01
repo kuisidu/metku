@@ -8,8 +8,12 @@ Objective function class for optimization problems
 """
 
 import numpy as np
+from typing import TYPE_CHECKING
 
 from metku.optimization.optimzation_enums import ObjectiveTypeEnum
+
+if TYPE_CHECKING:
+    from metku.optimization.structopt import OptimizationProblem
 
 
 class ObjectiveFunction:

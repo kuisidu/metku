@@ -5,6 +5,8 @@ Created on Thu Oct  6 15:14:17 2022
 @author: kmela
 """
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 from collections.abc import Iterable
 
@@ -12,6 +14,9 @@ from metku.optimization.constants import X_TOL, POT_ACT_TOL
 from metku.optimization.optimzation_enums import ConstraintType
 from metku.optimization.variables import Variable, IndexVariable
 import metku.optimization.opt_functions as opt_funs
+
+if TYPE_CHECKING:
+    from metku.optimization.structopt import OptimizationProblem
 
 
 class Constraint:

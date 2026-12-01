@@ -4,20 +4,23 @@
 # -*- coding: utf-8 -*-
 """ Particle swarm optimization """
 
+import math
 import operator
 import random
 
 import matplotlib.pyplot as plt
 import numpy as np
-from deap import base, creator, tools
+from deap import base, benchmarks, creator, tools
 
 from metku.optimization.solvers.optsolver import OptSolver
+from metku.optimization.variables import IndexVariable, IntegerVariable
 
 
 class PSO(OptSolver):
     """ Particle swarm optimization solver """
     def __init__(self,pop_size=10, c = [2.05,2.05], inertia=0.9, craziness=0.1, 
-                 penalty=None,best_f = np.inf):
+                 penalty=None,best_f = np.inf, mut_rate=0.2,
+                 first_improvement=False):
         """ Constructor
             :param pop_size: population size
             :c: [c1,c2] weighting factors
@@ -36,7 +39,7 @@ class PSO(OptSolver):
         self.pop_size = pop_size
         self.mut_rate = mut_rate
         self.c = c
-        self.inertia = w
+        self.inertia = inertia
         self.craziness = craziness
         self.plot = False
         self.best_f = best_f
@@ -139,7 +142,21 @@ class PSO(OptSolver):
 
         return val
     
-    def generate(self, pmin, pmax, smin, smax):
+    def update_particle(self, part, best, phi1, phi2):
+        """ Standard PSO velocity and position update (DEAP formulation) """
+        u1 = [random.uniform(0, phi1) for _ in range(len(part))]
+        u2 = [random.uniform(0, phi2) for _ in range(len(part))]
+        v_u1 = map(operator.mul, u1, map(operator.sub, part.best, part))
+        v_u2 = map(operator.mul, u2, map(operator.sub, best, part))
+        part.speed = list(map(operator.add, part.speed, map(operator.add, v_u1, v_u2)))
+        for i, speed in enumerate(part.speed):
+            if abs(speed) < part.smin:
+                part.speed[i] = math.copysign(part.smin, speed)
+            elif abs(speed) > part.smax:
+                part.speed[i] = math.copysign(part.smax, speed)
+        part[:] = list(map(operator.add, part, part.speed))
+
+    def generate(self, size, pmin, pmax, smin, smax):
         part = creator.Particle(random.uniform(pmin, pmax) for _ in range(size)) 
         part.speed = [random.uniform(smin, smax) for _ in range(size)]
         part.smin = smin
@@ -160,9 +177,9 @@ class PSO(OptSolver):
                               creator.Individual,
                               self.toolbox.attribute, len(self.problem.vars))
 
-        self.toolbox.register("particle", generate, size=2, pmin=-6, pmax=6, smin=-3, smax=3)
-        self.toolbox.register("population", tools.initRepeat, list, toolbox.particle)
-        self.toolbox.register("update", updateParticle, phi1=2.0, phi2=2.0)
+        self.toolbox.register("particle", self.generate, size=2, pmin=-6, pmax=6, smin=-3, smax=3)
+        self.toolbox.register("population", tools.initRepeat, list, self.toolbox.particle)
+        self.toolbox.register("update", self.update_particle, phi1=2.0, phi2=2.0)
         self.toolbox.register("evaluate", benchmarks.h1)
 
     def new_population(self, offspring):
