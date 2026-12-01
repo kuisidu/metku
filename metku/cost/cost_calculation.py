@@ -5,15 +5,20 @@
 from metku.cost.cost_data import (
     BASIC_STEEL_PRICE as c_SMBPl,
     Diaz,
+    RE_maintenance,
+    STEEL_DENSITY,
     bolt_unit_cost_full_thread,
     bolt_unit_cost_part_thread,
+    c_En_unit,
+    c_construction,
+    c_land,
     nut_unit_cost,
     steel_grade_add_on as c_SMG,
     thickness_add_on as c_SMT,
     washer_unit_cost,
+    work_mins_in_a,
 )
 
-# TODO: `mat` (steel material table, was in the non-existent `tables_and_tuples`) is still unresolved.
 bolt_sizes = sorted(nut_unit_cost)
 
 # Cost calculations according to thesis:
@@ -56,7 +61,7 @@ class MaterialCost:
             rho = Diaz['rho']*1.0e-9            # [kg/mm^3]
             self.plate = k_s*volume*rho
         else:
-            rho = mat[material]["rho"]                                      # Material density [kg/m^3]
+            rho = STEEL_DENSITY                                             # Material density [kg/mm^3]
             self.plate_unit_cost = c_SMBPl*(1.0/1000.0)                     # [e/kg]
             self.steel_grade_add_on = c_SMG(material)*(1.0/1000.0)          # [e/kg]
             self.thickness_add_on = c_SMT(t_p)*(1.0/1000.0)                 # [e/kg]

@@ -12,6 +12,8 @@ c_construction = 900 + c_land                   # Real estate construction cost 
 RE_maintenance = 72.0                           # Real estate maintenance cost [e/(m^2*a)], Haapio, 4.3.6
 c_En_unit = 0.1                                 # Unit cost of electricity [e/kWh], Haapio, 4.3.5
 
+STEEL_DENSITY = 7850.0e-9                       # Density of structural steel [kg/mm^3]
+
 # Hot rolled plate
 
 # Steel basic price [e/tonne]
