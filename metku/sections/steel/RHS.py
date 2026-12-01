@@ -25,6 +25,8 @@ from metku.sections.steel.steel_section import SteelSection
 class RHS(SteelSection):
     """ Rectangular hollow sections """
 
+    doubly_symmetric = True
+
     def __init__(self, H, B, T, fy=355):
         """ Rectangular hollow sections
             

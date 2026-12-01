@@ -22,6 +22,8 @@ warnings.simplefilter("once", UserWarning)
 class CHS(SteelSection):
     """ Circular hollow sections """
 
+    doubly_symmetric = True
+
     def __init__(self,D,T,fy=355):
         """ Circular hollow section
             D -- diameter

@@ -1,5 +1,6 @@
 """Uniform section drawing: every section draws itself through ``SectionDrawing.draw`` (Agg smoke tests)."""
 
+import math
 import types
 import warnings
 
@@ -11,10 +12,11 @@ import pytest  # noqa: E402
 from pytest import approx  # noqa: E402
 
 import metku.eurocodes.gen1.en1992.en1992_1_1 as ec2  # noqa: E402
+from metku.eurocodes.gen1.en1994.constants import Concrete  # noqa: E402
 from metku.materials.timber_data import T  # noqa: E402
 from metku.sections.composite.composite_beam import CompositeIBeam, CompositeSlab, ConcreteSlab  # noqa: E402
 from metku.sections.composite.composite_column import ConcreteFilledTube  # noqa: E402
-from metku.sections.drawing import OutlinePart, SectionDrawing, signed_area  # noqa: E402
+from metku.sections.drawing import OutlinePart, SectionDrawing, geometric_centroid, rectangle, signed_area  # noqa: E402
 from metku.sections.steel.CHS import CHS  # noqa: E402
 from metku.sections.steel.ISection import HEA, IPE  # noqa: E402
 from metku.sections.steel.RHS import RHS, SHS  # noqa: E402
@@ -24,8 +26,7 @@ from metku.sections.timber.timber_section import TimberSection  # noqa: E402
 
 
 def _beam():
-    mat = types.SimpleNamespace(density=2500, RH=50)
-    return CompositeIBeam(6000, IPE(300), ConcreteSlab(120, mat))
+    return CompositeIBeam(6000, IPE(300), ConcreteSlab(120, Concrete("C30/37")))
 
 
 def _column():
@@ -127,8 +128,99 @@ class TestOutlineGeometry:
 
     def test_rotation_by_90_swaps_extent(self):
         s = RHS(200, 100, 8)
-        a, b = s.draw(), s.draw(theta=90)
+        a, b = s.draw(show_axes=False), s.draw(theta=90, show_axes=False)
         assert (b.dataLim.width, b.dataLim.height) == approx((a.dataLim.height, a.dataLim.width), rel=1e-6)
+
+
+def _marker(ax, gid):
+    (line,) = [ln for ln in ax.lines if ln.get_gid() == gid]
+    return float(line.get_xdata()[0]), float(line.get_ydata()[0])
+
+
+def _arrow(ax, label):
+    (a,) = [t for t in ax.texts if t.get_gid() == f"axis-{label}"]
+    return a.xyann, a.xy  # base, tip
+
+
+class TestCentroidShearCentreAxes:
+    @pytest.mark.parametrize("name", MAKERS)
+    def test_markers_and_axes_shown_by_default(self, name):
+        ax = MAKERS[name]().draw()
+        gids = {t.get_gid() for t in ax.texts} | {ln.get_gid() for ln in ax.lines}
+        assert {"centroid", "axis-y", "axis-z", "axis-label-y", "axis-label-z"} <= gids
+        has_shear_centre = "shear centre" in gids
+        assert has_shear_centre == (name not in ("WQ", "composite beam"))
+
+    @pytest.mark.parametrize("name", ["IPE", "HEA", "RHS", "SHS", "CHS", "timber", "composite column"])
+    def test_doubly_symmetric_shear_centre_is_centroid_at_origin(self, name):
+        ax = MAKERS[name]().draw(origin=(100.0, 50.0), theta=30)
+        assert _marker(ax, "centroid") == approx((100.0, 50.0))
+        assert _marker(ax, "shear centre") == approx((100.0, 50.0))
+
+    def test_welded_i_markers_match_section_properties(self):
+        s = WISection(500, 8, [200, 250], [12, 15])
+        ax = s.draw(origin=(10.0, 1000.0))
+        cx, cy = _marker(ax, "centroid")
+        assert (cx, cy) == approx((10.0, 1000.0 + s.elastic_neutral_axis() - 0.5 * s.h))
+        # polygon centroid of the outline agrees with the analytical property
+        assert geometric_centroid(s.outline())[1] == approx(s.elastic_neutral_axis() - 0.5 * s.h, abs=1e-6)
+        sx, sy = _marker(ax, "shear centre")
+        assert (sx, sy) == approx((10.0, cy + s.shear_centre()))
+        assert sy < cy  # towards the larger (bottom) flange
+        assert s.shear_centre() < 0.0
+
+    def test_welded_i_symmetric_shear_centre_is_centroid(self):
+        s = WISection(500, 8, [250, 250], [12, 12])
+        ax = s.draw()
+        assert _marker(ax, "shear centre") == approx(_marker(ax, "centroid"), abs=1e-6)
+
+    def test_wq_centroid_matches_property(self):
+        # D14: WQSection.elastic_neutral_axis counted only one of the two webs
+        s = WQSection(400, 8, [150, 250], [10, 12])
+        cy = s.elastic_neutral_axis() - 0.5 * (s.h + s.tb)
+        i_poly = sum(w * h ** 3 / 12 + w * h * (yc - cy) ** 2 for w, h, yc in (
+            (max(x for x, _ in r) - min(x for x, _ in r), max(y for _, y in r) - min(y for _, y in r),
+             0.5 * (max(y for _, y in r) + min(y for _, y in r))) for r in (p.rings[0] for p in s.outline())))
+        assert i_poly == approx(s.Iy)
+        ax = s.draw()
+        assert _marker(ax, "centroid") == approx((0.0, s.elastic_neutral_axis() - 0.5 * (s.h + s.tb)))
+        assert geometric_centroid(s.outline())[1] == approx(_marker(ax, "centroid")[1], abs=1e-6)
+
+    def test_composite_beam_centroid_matches_property(self):
+        b = _beam()
+        ax = b.draw()
+        assert _marker(ax, "centroid") == approx((0.0, 0.5 * b.steel.h + b.slab.h - b.centroid()))
+
+    @pytest.mark.parametrize("theta", [0.0, 30.0, 90.0])
+    def test_axes_are_orthogonal_arrows_from_centroid_rotated_with_theta(self, theta):
+        s = WISection(500, 8, [200, 250], [12, 15])
+        ax = s.draw(origin=(5.0, 7.0), theta=theta)
+        centroid = _marker(ax, "centroid")
+        (by, ty), (bz, tz) = _arrow(ax, "y"), _arrow(ax, "z")
+        assert by == approx(centroid) and bz == approx(centroid)
+        vy = (ty[0] - by[0], ty[1] - by[1])
+        vz = (tz[0] - bz[0], tz[1] - bz[1])
+        assert math.hypot(*vy) == approx(math.hypot(*vz)) and math.hypot(*vy) > 0
+        th = math.radians(theta)
+        unit = math.hypot(*vy)
+        assert (vy[0] / unit, vy[1] / unit) == approx((math.cos(th), math.sin(th)), abs=1e-9)
+        assert (vz[0] / unit, vz[1] / unit) == approx((-math.sin(th), math.cos(th)), abs=1e-9)
+
+    def test_toggles_are_independent(self):
+        s = WISection(500, 8, [200, 250], [12, 15])
+        only_axes = s.draw(show_centroid=False, show_shear_center=False)
+        assert not only_axes.lines and {t.get_gid() for t in only_axes.texts} >= {"axis-y", "axis-z"}
+        only_centroid = s.draw(show_shear_center=False, show_axes=False)
+        assert [ln.get_gid() for ln in only_centroid.lines] == ["centroid"]
+        only_shear = s.draw(show_centroid=False, show_axes=False)
+        assert [ln.get_gid() for ln in only_shear.lines] == ["shear centre"]
+
+    def test_geometric_centroid_of_l_shape_and_hole(self):
+        l_shape = [OutlinePart([rectangle(0, 0, 10, 2)]), OutlinePart([rectangle(0, 2, 2, 10)])]
+        # areas 20 and 16: centroids (5, 1) and (1, 6)
+        assert geometric_centroid(l_shape) == approx(((20 * 5 + 16 * 1) / 36, (20 * 1 + 16 * 6) / 36))
+        holed = [OutlinePart([rectangle(0, 0, 10, 10), rectangle(0, 0, 4, 10)])]
+        assert geometric_centroid(holed) == approx((7.0, 5.0))
 
 
 class TestHooksAndLegacy:
@@ -136,13 +228,13 @@ class TestHooksAndLegacy:
         with pytest.raises(NotImplementedError, match="not implemented"):
             IPE(300).draw(field=lambda x, y: 0.0)
 
-    def test_centroid_marker(self):
-        ax = WISection(500, 8, [200, 250], [12, 15]).draw(show_centroid=True)
-        (marker,) = ax.lines
-        assert marker.get_xdata()[0] == 0.0
+    def test_centroid_marker_can_be_switched_off(self):
+        ax = WISection(500, 8, [200, 250], [12, 15]).draw(show_centroid=False, show_shear_center=False,
+                                                           show_axes=False)
+        assert not ax.lines and not ax.texts
 
     def test_wi_centroid_is_off_mid_depth_for_asymmetric_section(self):
-        assert WISection(500, 8, [200, 250], [12, 15]).centroid_offset() != approx(0.0, abs=1.0)
+        assert WISection(500, 8, [200, 250], [12, 15]).centroid_point()[1] != approx(0.0, abs=1.0)
 
     @pytest.mark.parametrize("kw", [{"axes": True}, {"name": "x"}, {"plot_centroid": True}])
     def test_old_keywords_still_work_with_a_deprecation_warning(self, kw):

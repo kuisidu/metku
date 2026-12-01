@@ -25,7 +25,9 @@ from metku.sections.drawing import OutlinePart, SectionDrawing, circle
 class ConcreteFilledTube(SectionDrawing):
     """ Class for composite columns that are concrete filled tubes
     """
-    
+
+    doubly_symmetric = True
+
     def __init__(self,length,steel_part,concrete,rebar=None,rebar_pos=None):
         """ Constructor
             Input:

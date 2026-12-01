@@ -415,7 +415,8 @@ class CompositeIBeam(SectionDrawing):
         return (self.steel.outline()
                 + self.slab.outline(y0=0.5*self.steel.h, width=self.beff))
 
-    def centroid_offset(self):
-        """ Elastic centroid relative to the mid-depth of the steel section """
-        return 0.5*self.steel.h + self.slab.h - self.centroid()
+    def centroid_point(self):
+        """ Elastic centroid of the composite section (full interaction), relative to the
+            mid-depth of the steel section; no shear centre is available """
+        return (0.0, 0.5*self.steel.h + self.slab.h - self.centroid())
 

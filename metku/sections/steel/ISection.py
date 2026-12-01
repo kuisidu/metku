@@ -24,6 +24,8 @@ import numpy as np
 class ISection(SteelSection):
     """ Base class for I -sections """
 
+    doubly_symmetric = True
+
     def __init__(self, H, B, tf, tw, r, fy=355):
         """
             H -- height

@@ -5,7 +5,8 @@ first, then holes) in the section plane [mm]: ``x`` horizontal, ``y`` vertical, 
 of the bounding box's depth and on the vertical symmetry axis. :class:`SectionDrawing` turns those
 parts into a matplotlib drawing, so all sections share one ``draw`` signature::
 
-    ax = section.draw(ax=None, origin=(0, 0), theta=0.0, *, field=None, show_centroid=False, **style)
+    ax = section.draw(ax=None, origin=(0, 0), theta=0.0, *, field=None, show_centroid=True,
+                      show_shear_center=True, show_axes=True, **style)
 
 ``field`` is the hook for stress/strain overlays: later it takes a callable ``(x, y) -> value`` that
 :func:`_draw_field` paints over the parts. It is not implemented yet and raises ``NotImplementedError``.
@@ -110,10 +111,36 @@ def _draw_field(ax: Any, parts: Sequence[OutlinePart], values: Field) -> None:
     raise NotImplementedError("Field overlays (stresses/strains) are not implemented yet.")
 
 
+def geometric_centroid(parts: Sequence[OutlinePart]) -> tuple[float, float]:
+    """Area centroid of the parts' geometry (holes subtract), all parts weighted equally."""
+    a_tot = sx = sy = 0.0
+    for part in parts:
+        for i, ring in enumerate(part.rings):
+            a = signed_area(ring)
+            if a == 0:
+                continue
+            cx = sum((x0 + x1) * (x0 * y1 - x1 * y0)
+                     for (x0, y0), (x1, y1) in zip(ring, [*ring[1:], ring[0]])) / (6 * a)
+            cy = sum((y0 + y1) * (x0 * y1 - x1 * y0)
+                     for (x0, y0), (x1, y1) in zip(ring, [*ring[1:], ring[0]])) / (6 * a)
+            w = abs(a) * (1.0 if i == 0 else -1.0)
+            a_tot += w
+            sx += w * cx
+            sy += w * cy
+    return (sx / a_tot, sy / a_tot) if a_tot else (0.0, 0.0)
+
+
 def draw_parts(parts: Sequence[OutlinePart], ax: Any = None, origin: Sequence[float] = (0.0, 0.0),
-               theta: float = 0.0, *, field: Field | None = None, centroid_y: float | None = None,
-               **style: Any) -> Any:
-    """Draw ``parts`` on ``ax`` (a new figure if None) and return the Axes."""
+               theta: float = 0.0, *, field: Field | None = None,
+               centroid: tuple[float, float] | None = None,
+               shear_centre: tuple[float, float] | None = None,
+               axes_at: tuple[float, float] | None = None, **style: Any) -> Any:
+    """Draw ``parts`` on ``ax`` (a new figure if None) and return the Axes.
+
+    ``centroid`` and ``shear_centre`` are section-frame points (before ``origin``/``theta``); they get
+    distinct markers (red circle ``G``, blue cross ``S``). ``axes_at`` draws the local y (horizontal)
+    and z (vertical) axes as labelled arrows starting at that point.
+    """
     import matplotlib.pyplot as plt
     from matplotlib.patches import PathPatch
     from matplotlib.path import Path
@@ -144,9 +171,36 @@ def draw_parts(parts: Sequence[OutlinePart], ax: Any = None, origin: Sequence[fl
         kw = {**_DEFAULT_STYLE.get(part.kind, _DEFAULT_STYLE["steel"]), **style}
         ax.add_patch(PathPatch(Path(verts, codes), **kw))
 
-    if centroid_y is not None:
-        cx, cy = transform([(0.0, centroid_y)], origin, theta)[0]
-        ax.plot(cx, cy, "o", color="r", markersize=4, zorder=5)
+    raw = [p for part in parts for ring in part.rings for p in ring]
+    size = max(max(p[0] for p in raw) - min(p[0] for p in raw),
+               max(p[1] for p in raw) - min(p[1] for p in raw)) if raw else 1.0
+
+    if axes_at is not None:
+        base = axes_at
+        length = 0.35 * size
+        for label, direction in (("y", (1.0, 0.0)), ("z", (0.0, 1.0))):
+            tip = (base[0] + length * direction[0], base[1] + length * direction[1])
+            (x0, y0), (x1, y1) = transform([base, tip], origin, theta)
+            arrow = ax.annotate("", xy=(x1, y1), xytext=(x0, y0), zorder=6,
+                                arrowprops={"arrowstyle": "-|>", "color": "k", "lw": 1.0,
+                                            "shrinkA": 0, "shrinkB": 0})
+            arrow.set_gid(f"axis-{label}")
+            text = ax.text(x1 + 0.03 * size * (x1 - x0) / length, y1 + 0.03 * size * (y1 - y0) / length,
+                           label, ha="center", va="center", fontsize=9, style="italic", zorder=6)
+            text.set_gid(f"axis-label-{label}")
+            xs.append(x1)
+            ys.append(y1)
+
+    for point, name, marker, color, offset in ((centroid, "centroid", "o", "r", (-1, 1)),
+                                               (shear_centre, "shear centre", "X", "b", (1, -1))):
+        if point is None:
+            continue
+        px, py = transform([point], origin, theta)[0]
+        (line,) = ax.plot(px, py, marker, color=color, markersize=6, zorder=7, label=name)
+        line.set_gid(name)
+        ax.text(px + offset[0] * 0.04 * size, py + offset[1] * 0.04 * size, "G" if name == "centroid" else "S",
+                color=color, ha="center", va="center", fontsize=9, zorder=7)
+
     if xs:
         ax.update_datalim(list(zip(xs, ys)))
         ax.autoscale_view()
@@ -157,18 +211,28 @@ def draw_parts(parts: Sequence[OutlinePart], ax: Any = None, origin: Sequence[fl
 class SectionDrawing:
     """Mixin giving a section a uniform ``draw``; subclasses implement :meth:`outline`."""
 
+    #: True where the shear centre coincides with the centroid (two axes of symmetry)
+    doubly_symmetric = False
+
     def outline(self) -> list[OutlinePart]:
         """Material parts in the section plane (see module docstring); supplied by each section."""
         raise NotImplementedError(f"{type(self).__name__} does not describe its outline.")
 
-    def centroid_offset(self) -> float:
-        """Vertical position of the elastic centroid relative to the drawing origin."""
-        return 0.0
+    def centroid_point(self) -> tuple[float, float]:
+        """Centroid (x, y) in the section frame; default: geometric centroid of the outline."""
+        return geometric_centroid(self.outline())
+
+    def shear_centre_point(self) -> tuple[float, float] | None:
+        """Shear centre (x, y) in the section frame, or None when the section cannot provide it.
+
+        Doubly symmetric sections: the centroid. Others override; if not, no marker is drawn.
+        """
+        return self.centroid_point() if self.doubly_symmetric else None
 
     def draw(self, ax: Any = None, origin: Sequence[float] = (0.0, 0.0), theta: float = 0.0, *,
-             field: Field | None = None, show_centroid: bool = False, axes: Any = None,
-             name: str | None = None, plot_centroid: bool | None = None,
-             **style: Any) -> Any:
+             field: Field | None = None, show_centroid: bool = True, show_shear_center: bool = True,
+             show_axes: bool = True, axes: Any = None, name: str | None = None,
+             plot_centroid: bool | None = None, **style: Any) -> Any:
         """Draw the section and return the matplotlib Axes.
 
         Parameters
@@ -181,8 +245,9 @@ class SectionDrawing:
             Counter-clockwise rotation about ``origin`` [deg].
         field : callable (x, y) -> float, optional
             Reserved for stress/strain overlays; not implemented yet.
-        show_centroid : bool
-            Mark the elastic centroid.
+        show_centroid, show_shear_center, show_axes : bool
+            Mark the centroid (red circle, G), the shear centre (blue cross, S; skipped for sections
+            that cannot provide it) and the local y (horizontal) / z (vertical) axes. Default True.
         **style
             matplotlib patch properties (facecolor, edgecolor, hatch, ...) applied to all parts.
         axes, name, plot_centroid
@@ -198,9 +263,13 @@ class SectionDrawing:
             show_centroid = show_centroid or plot_centroid
         if name is not None:
             warnings.warn("draw(name=...) is deprecated and ignored", DeprecationWarning, stacklevel=2)
+        centre = self.centroid_point() if (show_centroid or show_axes) else None
         return draw_parts(self.outline(), ax, origin, theta, field=field,
-                          centroid_y=self.centroid_offset() if show_centroid else None, **style)
+                          centroid=centre if show_centroid else None,
+                          shear_centre=self.shear_centre_point() if show_shear_center else None,
+                          axes_at=centre if show_axes else None, **style)
 
 
 __all__ = ["OutlinePart", "SectionDrawing", "arc", "centred_rectangle", "circle", "draw_parts",
-           "i_polygon", "rectangle", "rounded_rectangle", "shift_parts", "transform"]
+           "geometric_centroid", "i_polygon", "rectangle", "rounded_rectangle", "shift_parts",
+           "transform"]

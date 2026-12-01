@@ -221,7 +221,7 @@ class WQSection(SteelSection):
         """ Elastic neutral axis 
             measured from the bottom of the section
         """
-        zel = (self.zb*self.Ab + self.zw*self.Aw + self.zt*self.At)/self.area()
+        zel = (self.zb*self.Ab + 2*self.zw*self.Aw + self.zt*self.At)/self.area()
         return zel
     
     def plastic_neutral_axis(self):
@@ -308,9 +308,9 @@ class WQSection(SteelSection):
                  rectangle(-0.5 * self.bt, y0 + h_tot - self.tt, 0.5 * self.bt, y0 + h_tot)]
         return [OutlinePart([ring], label=repr(self)) for ring in parts]
 
-    def centroid_offset(self):
-        """ Elastic centroid relative to mid-depth """
-        return self.elastic_neutral_axis() - 0.5 * (self.h + self.tb)
+    def centroid_point(self):
+        """ Elastic centroid (on the symmetry axis); no shear centre is available for this section """
+        return (0.0, self.elastic_neutral_axis() - 0.5 * (self.h + self.tb))
 
 if __name__ == '__main__':
     p = WQSection(390, 10, [200,400], [20,25])

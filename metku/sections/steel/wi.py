@@ -927,9 +927,13 @@ class WISection(SteelSection):
         return [OutlinePart([i_polygon(self.h, self.bt, self.tt, self.bb, self.tb, self.tw)],
                             label=repr(self))]
 
-    def centroid_offset(self):
-        """ Elastic centroid relative to mid-depth """
-        return self.elastic_neutral_axis() - 0.5 * self.h
+    def centroid_point(self):
+        """ Elastic centroid (on the symmetry axis), from the bottom-measured neutral axis """
+        return (0.0, self.elastic_neutral_axis() - 0.5 * self.h)
+
+    def shear_centre_point(self):
+        """ Shear centre: ``shear_centre()`` above the centroid (towards the larger flange) """
+        return (0.0, self.centroid_point()[1] + self.shear_centre())
 
     def draw_eff(self, psi: float = -1):
         """ Draw effective cross-section """

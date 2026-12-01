@@ -33,6 +33,7 @@ class TimberSection(SectionDrawing):
     """Timber cross-section (first generation Eurocodes, EN 1995-1-1/-1-2 gen1 modules)."""
 
     code_edition = EurocodeGen.GEN1
+    doubly_symmetric = True
 
     def outline(self):
         """Rectangle B x H (the residual section when a fire duration ``R`` is set)."""
