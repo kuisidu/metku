@@ -158,3 +158,11 @@ if __name__ == "__main__":
     if "--update" in sys.argv:
         SNAPSHOT.write_text(json.dumps(schemas(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("wrote", SNAPSHOT.name)
+
+def test_solve_fem_3d_through_the_client():
+    from test_tools import _cantilever_3d
+
+    res = call("solve_fem", {"request": {"model": _cantilever_3d()}})
+    assert not res.isError
+    tip = res.structuredContent["results"]["1"]["displacements"]["2"]
+    assert tip["uz"] == pytest.approx(-1e3 * 8 / (3 * 210e9 * 2e-5), rel=1e-9)

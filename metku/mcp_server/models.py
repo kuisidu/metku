@@ -166,7 +166,10 @@ class SectionCheckResponse(_Model):
 class SolveFemRequest(_Model):
     model: FEMModel = Field(
         description=("Declarative model in SI units: coordinates [m], areas [m2], inertia [m4], "
-                     "Young's modulus [Pa], forces [N], moments [N*m]. 2D: nodes without z."))
+                     "Young's modulus [Pa], forces [N], moments [N*m]. 2D: nodes without z (dofs ux, uy, "
+                     "rz). 3D: every node has z (6 dofs); beams need inertia, inertia_y and "
+                     "torsion_constant [m4]; local x along the member, local z = global Z unless "
+                     "`orientation` is set; trusses carry axial force only."))
     analysis: AnalysisType = Field(
         default=AnalysisType.LINEAR, description="'linear' or 'second_order' (P-delta).")
     load_ids: list[int] | None = Field(

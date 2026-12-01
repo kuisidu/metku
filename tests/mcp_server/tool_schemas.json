@@ -1037,7 +1037,7 @@
     "outputSchema": null
   },
   "solve_fem": {
-    "description": "Solve a declarative 2D or 3D frame/truss FEM model (metku FEMModel, SI units: m, N, Pa, N*m) with the native solver. Linear or second-order analysis; returns displacements, support reactions and member end forces per load case / combination.",
+    "description": "Solve a declarative 2D or 3D frame/truss FEM model (metku FEMModel, SI units: m, N, Pa, N*m) with the native solver. Linear or second-order analysis; returns displacements, support reactions and member end forces per load case / combination. 3D: give every node a z coordinate; beams then need inertia (I_z), inertia_y and torsion_constant, supports may fix ux, uy, uz, rx, ry, rz, loads may use fz, mx, my, mz and beams may set orientation. Without z the model is 2D (ux, uy, rz; fx, fy, mz).",
     "inputSchema": {
       "$defs": {
         "AnalysisType": {
@@ -1630,7 +1630,7 @@
             },
             "model": {
               "$ref": "#/$defs/FEMModel",
-              "description": "Declarative model in SI units: coordinates [m], areas [m2], inertia [m4], Young's modulus [Pa], forces [N], moments [N*m]. 2D: nodes without z."
+              "description": "Declarative model in SI units: coordinates [m], areas [m2], inertia [m4], Young's modulus [Pa], forces [N], moments [N*m]. 2D: nodes without z (dofs ux, uy, rz). 3D: every node has z (6 dofs); beams need inertia, inertia_y and torsion_constant [m4]; local x along the member, local z = global Z unless `orientation` is set; trusses carry axial force only."
             }
           },
           "required": [

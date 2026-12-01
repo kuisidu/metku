@@ -90,7 +90,10 @@ def build_server() -> FastMCP:
     @mcp.tool(description=(
         "Solve a declarative 2D or 3D frame/truss FEM model (metku FEMModel, SI units: m, N, Pa, "
         "N*m) with the native solver. Linear or second-order analysis; returns displacements, "
-        "support reactions and member end forces per load case / combination."))
+        "support reactions and member end forces per load case / combination. 3D: give every node "
+        "a z coordinate; beams then need inertia (I_z), inertia_y and torsion_constant, supports "
+        "may fix ux, uy, uz, rx, ry, rz, loads may use fz, mx, my, mz and beams may set "
+        "orientation. Without z the model is 2D (ux, uy, rz; fx, fy, mz)."))
     async def solve_fem(request: SolveFemRequest) -> SolveFemResponse:
         return await _offload(tools.solve_fem, request)
 

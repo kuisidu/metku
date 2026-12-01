@@ -23,7 +23,7 @@ existing public APIs. No GUI, no state kept between calls.
   catalogue name or dimensions, optional PNG of `draw()` with centroid, shear centre, axes; Agg
   backend), `check_section` (EN 1993-1-1 cross-section check, required `code_edition`; the edition
   is applied through the `metku.sections.design_codes` provider seam, gen2 reports "not
-  implemented"), `solve_fem` (declarative `FEMModel`, linear or second order), `run_optimizer`
+  implemented"), `solve_fem` (declarative `FEMModel`, 2D and 3D: nodes with `z`, 6-dof beams, space trusses; linear or second order), `run_optimizer`
   (`slp|mislp|ga|vns` on the built-in 10-bar benchmark; results carry the raw total FE-analysis
   count `n_evals`; hard limits on iterations, evaluations and wall-clock time).
 * **Errors:** invalid input becomes a readable `ValueError` text (field path + message), never a

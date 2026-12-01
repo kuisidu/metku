@@ -228,3 +228,53 @@ def test_run_optimizer_validates_input():
         RunOptimizerRequest(solver="newton")
     with pytest.raises(ValueError, match="start_areas must lie within"):
         tools.run_optimizer(RunOptimizerRequest(solver="slp", start_areas=[1000.0] * 10))
+
+def _cantilever_3d(L=2.0, E=210e9, Iz=1e-4, Iy=2e-5):
+    return {
+        "nodes": [{"id": 1, "x": 0.0, "y": 0.0, "z": 0.0}, {"id": 2, "x": L, "y": 0.0, "z": 0.0}],
+        "materials": [{"id": 1, "youngs_modulus": E}],
+        "sections": [{"id": 1, "area": 1e-2, "inertia": Iz, "inertia_y": Iy,
+                      "torsion_constant": 1e-5}],
+        "elements": [{"id": 1, "kind": "beam", "node_i": 1, "node_j": 2, "section": 1,
+                      "material": 1}],
+        "supports": [{"node": 1, "fixed": ["ux", "uy", "uz", "rx", "ry", "rz"]}],
+        "load_cases": [{"id": 1, "nodal_loads": [{"node": 2, "fy": -1e3, "fz": -1e3}]}],
+    }
+
+
+def test_solve_fem_3d_cantilever_tip_deflection_both_axes():
+    L, E, Iz, Iy, P = 2.0, 210e9, 1e-4, 2e-5, 1e3
+    out = tools.solve_fem(SolveFemRequest(model=_cantilever_3d())).results["1"]
+    tip = out["displacements"]["2"]
+    assert tip["uy"] == pytest.approx(-P * L**3 / (3 * E * Iz), rel=1e-9)  # strong axis (I_z)
+    assert tip["uz"] == pytest.approx(-P * L**3 / (3 * E * Iy), rel=1e-9)  # I_y
+    base = out["reactions"]["1"]
+    assert base["fy"] == pytest.approx(P) and base["fz"] == pytest.approx(P)
+    assert base["my"] == pytest.approx(-P * L, rel=1e-9) or abs(base["my"]) == pytest.approx(P * L)
+    mf = out["member_forces"]["1"]
+    assert mf["Vz"] is not None and abs(mf["M"][0]) == pytest.approx(P * L)
+
+
+def test_solve_fem_3d_space_truss_tripod():
+    E, A, P = 210e9, 1e-3, 1e3
+    base = [{"id": i + 1, "x": math.cos(a), "y": math.sin(a), "z": 0.0}
+            for i, a in enumerate((0, 2 * math.pi / 3, 4 * math.pi / 3))]
+    model = {
+        "nodes": [*base, {"id": 4, "x": 0.0, "y": 0.0, "z": 1.0}],
+        "materials": [{"id": 1, "youngs_modulus": E}], "sections": [{"id": 1, "area": A}],
+        "elements": [{"id": i, "kind": "truss", "node_i": i, "node_j": 4, "section": 1,
+                      "material": 1} for i in (1, 2, 3)],
+        "supports": [{"node": i, "fixed": ["ux", "uy", "uz"]} for i in (1, 2, 3)],
+        "load_cases": [{"id": 1, "nodal_loads": [{"node": 4, "fz": -P}]}],
+    }
+    out = tools.solve_fem(SolveFemRequest(model=model)).results["1"]
+    assert out["displacements"]["4"]["uz"] == pytest.approx(-2 * math.sqrt(2) * P / (3 * E * A))
+    assert out["member_forces"]["2"]["N"][0] == pytest.approx(-P * math.sqrt(2) / 3)
+    assert sum(r["fz"] for r in out["reactions"].values()) == pytest.approx(P)
+
+
+def test_solve_fem_3d_beam_needs_3d_section_properties():
+    model = _cantilever_3d()
+    model["sections"] = [{"id": 1, "area": 1e-2, "inertia": 1e-4}]
+    with pytest.raises(ValidationError, match="inertia_y"):
+        SolveFemRequest(model=model)
