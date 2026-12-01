@@ -126,6 +126,23 @@ class TestOutlineGeometry:
     def test_column_has_four_rebars(self):
         assert [p.kind for p in _column().outline()].count("rebar") == 4
 
+    def test_column_has_grey_concrete_core_inside_the_tube(self):
+        parts = _column().outline()
+        kinds = [p.kind for p in parts]
+        assert kinds.index("concrete") < kinds.index("steel") < kinds.index("rebar")
+        core = next(p for p in parts if p.kind == "concrete").rings[0]
+        tube_inner = next(p for p in parts if p.kind == "steel").rings[1]
+        assert abs(signed_area(core)) == approx(abs(signed_area(tube_inner)))
+
+    def test_concrete_is_grey_and_distinct_and_overridable(self):
+        ax = _column().draw()
+        colours = {tuple(round(c, 2) for c in p.get_facecolor()[:3]) for p in ax.patches}
+        grey = (0.78, 0.78, 0.78)
+        assert grey in colours and len(colours) == 3  # concrete, steel, rebar
+        slab = _beam().draw().patches[-1]
+        assert tuple(round(c, 2) for c in slab.get_facecolor()[:3]) == grey
+        assert all(p.get_facecolor()[:3] == (1.0, 1.0, 0.0) for p in _column().draw(facecolor="yellow").patches)
+
     def test_rotation_by_90_swaps_extent(self):
         s = RHS(200, 100, 8)
         a, b = s.draw(show_axes=False), s.draw(theta=90, show_axes=False)

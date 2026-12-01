@@ -620,8 +620,10 @@ class ConcreteFilledTube(SectionDrawing):
         
     
     def outline(self):
-        """ Steel tube plus the four corner rebars """
-        parts = self.steel.outline()
+        """ Concrete core, steel tube and the four corner rebars (drawn in this order) """
+        tube = self.steel.outline()
+        parts = [OutlinePart([list(ring)], kind="concrete", label="concrete")
+                 for part in tube for ring in part.rings[1:2]] + tube
         if self.rebar is not None:
             x, y = self.rebar_pos
             parts += [OutlinePart([circle(sx*x, sy*y, self.rebar.r, 16)], kind="rebar", label="rebar")

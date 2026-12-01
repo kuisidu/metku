@@ -27,7 +27,7 @@ Field = Callable[[float, float], float]
 
 _DEFAULT_STYLE: dict[str, dict[str, Any]] = {
     "steel": {"facecolor": "#c9d4e3", "edgecolor": "k", "linewidth": 1.2},
-    "concrete": {"facecolor": "#e2e2e2", "edgecolor": "k", "linewidth": 1.0, "hatch": "//"},
+    "concrete": {"facecolor": "#c8c8c8", "edgecolor": "k", "linewidth": 1.0},
     "rebar": {"facecolor": "k", "edgecolor": "k", "linewidth": 0.8},
     "timber": {"facecolor": "#e9d3a8", "edgecolor": "k", "linewidth": 1.2},
 }
