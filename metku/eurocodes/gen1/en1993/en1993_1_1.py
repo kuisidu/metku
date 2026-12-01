@@ -14,8 +14,10 @@ First generation (EN 1993-1-1:2005+AC:2006). Satisfies
 
 import math
 
+from metku.common.records import CalcInput, CalculationRecord, utilisation_of
 from metku.eurocodes.common.edition import EurocodeGen
 from metku.eurocodes.gen1.en1993.constants import gammaM0, gammaM1, gammaM2
+from metku.eurocodes.gen1.national_annex import FI as _NA
 
 EDITION = EurocodeGen.GEN1
 
@@ -409,3 +411,100 @@ def equivalent_moment_factor(Mend, Mspan=None, load="uniform"):
                             Cm = max(0.2 * (-p) - 0.8 * alpha, 0.4)
 
     return Cm
+
+
+# ----------------------------------------------------------------------------
+# Calculation records: the same checks as above, returned with their inputs,
+# formula, clause, intermediate values and (optionally) utilisation.
+# The numbers come from the plain functions above, so results are identical.
+# ----------------------------------------------------------------------------
+
+def _record(quantity, symbol, result, unit, formula, clause, inputs, intermediates=(),
+            action=None, notes=""):
+    return CalculationRecord(
+        quantity=quantity, symbol=symbol, result=result, unit=unit, formula=formula,
+        clause=f"EN 1993-1-1, {clause}", inputs=list(inputs), intermediates=list(intermediates),
+        action=action, utilisation=None if action is None else utilisation_of(action.value, result),
+        edition=EDITION.value, annex=_NA.country, notes=notes)
+
+
+def tension_resistance_record(A, fy, NEd=None):
+    """ Record of :func:`tension_resistance`; ``NEd`` [N] gives the utilisation """
+    value = tension_resistance(A, fy)
+    return _record(
+        "Design plastic resistance of the gross cross-section in tension", "N_pl,Rd", value, "N",
+        "N_pl,Rd = A * fy / gammaM0", "Eq. (6.6)",
+        [CalcInput("A", A, "mm**2", "gross area"), CalcInput("fy", fy, "MPa", "yield strength")],
+        [CalcInput("gammaM0", gammaM0, "", "partial factor")],
+        None if NEd is None else CalcInput("N_Ed", NEd, "N", "design axial force"))
+
+
+def compression_resistance_record(A, fy, NEd=None):
+    """ Record of :func:`compression_resistance` (class 1-3: gross area, class 4: effective area) """
+    value = compression_resistance(A, fy)
+    return _record(
+        "Design resistance of the cross-section in compression", "N_c,Rd", value, "N",
+        "N_c,Rd = A * fy / gammaM0", "Eq. (6.10)",
+        [CalcInput("A", A, "mm**2", "gross (class 1-3) or effective (class 4) area"),
+         CalcInput("fy", fy, "MPa", "yield strength")],
+        [CalcInput("gammaM0", gammaM0, "", "partial factor")],
+        None if NEd is None else CalcInput("N_Ed", abs(NEd), "N", "design axial force (compression)"))
+
+
+def bending_resistance_record(WRd, fy, MEd=None):
+    """ Record of :func:`bending_resistance`; ``WRd`` is Wpl (class 1-2), Wel (3) or Weff (4) """
+    value = bending_resistance(WRd, fy)
+    return _record(
+        "Design bending moment resistance of the cross-section", "M_c,Rd", value, "N*mm",
+        "M_c,Rd = W * fy / gammaM0", "Eqs. (6.13)-(6.15)",
+        [CalcInput("W", WRd, "mm**3", "plastic, elastic or effective section modulus"),
+         CalcInput("fy", fy, "MPa", "yield strength")],
+        [CalcInput("gammaM0", gammaM0, "", "partial factor")],
+        None if MEd is None else CalcInput("M_Ed", abs(MEd), "N*mm", "design bending moment"))
+
+
+def shear_resistance_record(Ashear, fy, VEd=None):
+    """ Record of :func:`shear_resistance` """
+    value = shear_resistance(Ashear, fy)
+    return _record(
+        "Design plastic shear resistance of the cross-section", "V_c,Rd", value, "N",
+        "V_c,Rd = A_v * (fy / sqrt(3)) / gammaM0", "Eq. (6.18)",
+        [CalcInput("A_v", Ashear, "mm**2", "shear area"), CalcInput("fy", fy, "MPa", "yield strength")],
+        [CalcInput("gammaM0", gammaM0, "", "partial factor")],
+        None if VEd is None else CalcInput("V_Ed", abs(VEd), "N", "design shear force"))
+
+
+def slenderness_record(A, fy, Ncr):
+    """ Record of :func:`slenderness` (non-dimensional slenderness for flexural buckling) """
+    value = slenderness(A, fy, Ncr)
+    return _record(
+        "Non-dimensional slenderness for flexural buckling", "lambda_bar", value, "",
+        "lambda_bar = sqrt(A * fy / N_cr)", "Eq. (6.50)",
+        [CalcInput("A", A, "mm**2", "area"), CalcInput("fy", fy, "MPa", "yield strength"),
+         CalcInput("N_cr", Ncr, "N", "elastic critical force")],
+        [CalcInput("A*fy", A * fy, "N", "squash load")])
+
+
+def buckling_reduction_factor_record(slend, imp_factor):
+    """ Record of :func:`buckling_reduction_factor` with the intermediate Phi """
+    value = buckling_reduction_factor(slend, imp_factor)
+    phi = 0.5 * (1 + imp_factor * (slend - 0.2) + slend ** 2)
+    return _record(
+        "Reduction factor for flexural buckling", "chi", value, "",
+        "chi = min(1 / (Phi + sqrt(Phi**2 - lambda_bar**2)), 1), "
+        "Phi = 0.5 * (1 + alpha * (lambda_bar - 0.2) + lambda_bar**2)", "Eq. (6.49)",
+        [CalcInput("lambda_bar", slend, "", "non-dimensional slenderness"),
+         CalcInput("alpha", imp_factor, "", "imperfection factor of the buckling curve")],
+        [CalcInput("Phi", phi, "")])
+
+
+def buckling_strength_record(A, fy, chi, NEd=None):
+    """ Record of :func:`buckling_strength` """
+    value = buckling_strength(A, fy, chi)
+    return _record(
+        "Design buckling resistance of a compression member", "N_b,Rd", value, "N",
+        "N_b,Rd = chi * A * fy / gammaM1", "Eqs. (6.47), (6.48)",
+        [CalcInput("A", A, "mm**2", "gross (class 1-3) or effective (class 4) area"),
+         CalcInput("fy", fy, "MPa", "yield strength"), CalcInput("chi", chi, "", "reduction factor")],
+        [CalcInput("gammaM1", gammaM1, "", "partial factor")],
+        None if NEd is None else CalcInput("N_Ed", abs(NEd), "N", "design axial force (compression)"))

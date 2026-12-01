@@ -542,6 +542,34 @@ class SteelSection(SectionDrawing, metaclass=ABCMeta):
 
         return C
 
+    def resistance_records(self):
+        """ Calculation records of the cross-section resistances N_Rd, M_Rd and V_Rd.
+
+        Uses the section's current ``Ned``, ``Med[0]`` and ``Ved[1]`` as actions (utilisation is
+        recorded for the non-zero ones) and the section class for the bending modulus.
+        The design-code provider must offer the ``*_record`` functions (gen1 EN 1993-1-1 does).
+        Returns a dict with keys ``"N_Rd"``, ``"M_Rd"``, ``"V_Rd"`` (and ``"class"``: the class used).
+        """
+        code = self.code
+        for name in ("tension_resistance_record", "compression_resistance_record",
+                     "bending_resistance_record", "shear_resistance_record"):
+            if not hasattr(code, name):
+                raise NotImplementedError(
+                    f"The design-code provider {type(code).__name__} has no calculation records ({name}).")
+        cls = self.section_class()
+        w = self.Wpl[0] if cls < 3 else self.Wel[0]
+        n_ed = self.Ned if abs(self.Ned) > 1e-9 else None
+        m_ed = self.Med[0] if abs(self.Med[0]) > 1e-9 else None
+        v_ed = self.Ved[1] if abs(self.Ved[1]) > 1e-9 else None
+        if self.Ned >= 0:
+            n_rec = code.tension_resistance_record(self.A, self.fy, n_ed)
+        else:
+            n_rec = code.compression_resistance_record(self.A, self.fy, n_ed)
+        m_rec = code.bending_resistance_record(w, self.fy, m_ed)
+        m_rec.notes = f"Section class {cls}: " + ("plastic" if cls < 3 else "elastic") + " modulus; " + repr(self)
+        v_rec = code.shear_resistance_record(self.Ashear[1], self.fy, v_ed)
+        return {"N_Rd": n_rec, "M_Rd": m_rec, "V_Rd": v_rec, "class": cls}
+
     def axial_force_resistance(self, verb=False):
         if self.Ned >= 0:
             NRd = self.code.tension_resistance(self.A, self.fy)
