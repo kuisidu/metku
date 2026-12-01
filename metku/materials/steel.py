@@ -56,10 +56,10 @@ class StainlessSteel:
     Default stainless steel materials
     Custom steel material can be created using SteelMaterial -class
     """
-    EN14301_coldstrip = SteelMaterial(fy=230, fu=540, E=200)
-    EN14301_hotsrip = SteelMaterial(fy=210, fu=520, E=200)
-    EN14301_hotplate = SteelMaterial(fy=210, fu=520, E=200)
-    EN14301_sections = SteelMaterial(fy=190, fu=500, E=200)
+    EN14301_coldstrip = SteelMaterial(fy=230, fu=540, E=200e3)
+    EN14301_hotsrip = SteelMaterial(fy=210, fu=520, E=200e3)
+    EN14301_hotplate = SteelMaterial(fy=210, fu=520, E=200e3)
+    EN14301_sections = SteelMaterial(fy=190, fu=500, E=200e3)
 
 if __name__ == '__main__':
     s235 = Steel.S235

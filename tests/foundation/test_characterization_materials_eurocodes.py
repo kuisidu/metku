@@ -27,7 +27,7 @@ class TestSteelMaterial:
 
     def test_stainless(self):
         m = StainlessSteel.EN14301_coldstrip
-        assert (m.fy, m.fu, m.E) == (230, 540, 200)
+        assert (m.fy, m.fu, m.E) == (230, 540, 200e3)  # D1: was 200 (unit slip), see docs/refactoring/13
 
 
 class TestTimberMaterial:

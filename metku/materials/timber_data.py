@@ -116,8 +116,11 @@ lvl = {T.Kerto_S: {"fmk": 44, "s": 0.12, "fm0flatk": 50, "ft0k": 35, "ft90edgek"
 
 
 class Timber(Material):
-    def __init__(self, timber_type: T=T.C14, hardness: str='softwood'):
+    def __init__(self, timber_type: T=T.C14, hardness: str | None = None):
         self.timber_type = timber_type
+        if hardness is None:
+            # EN 338 D-classes are hardwoods
+            hardness = 'hardwood' if timber_type.name.startswith('D') else 'softwood'
         self.hardness = hardness
         if timber_type in solid_timber:
             self.type = 'solid_timber'
