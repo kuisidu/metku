@@ -6,8 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- 78 undefined names (ruff F821) in legacy code: cost-centre constants and steel density (`cost_calculation`), `OptimizationProblem` annotations, `pso_deap` names, tubular gap joint imports and `SlopedTruss` heights in `raami_vierendeel`, `column_base_joint` imports, `cf_profs` `nseg`. `BeamWeldingCost.ProductiveTime` now raises `NotImplementedError`.
+
 ### Added
 
+- Lint baseline (WP-1/WP-22): `ruff check .`, `ruff format --check .` and `mypy` are green and blocking; legacy code is listed in `pyproject.toml` (shrink-only), `scripts/lint_baseline.py` and `tests/architecture/test_lint_baseline.py` guard it. See `docs/refactoring/18-lint-baseline.md`.
 - Regression gate: `docs/refactoring/17-wp-verification-matrix.md` (per-WP test procedure, acceptance, audit), fast per-WP intent checks `pytest -m wp_regression` (`tests/regression/test_wp_intents.py`), headless example test, definition of done in `03-plan.md` and `CONTRIBUTING.md`.
 
 - Timber section drawings show the burnt area (fire duration `R`) in dark grey around the residual section, with the charred depths noted under the drawing; the demo has fire-exposed timber panels.

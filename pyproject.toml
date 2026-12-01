@@ -59,8 +59,8 @@ docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 dev = [
     "pytest>=8.3",
     "pytest-cov>=5",
-    "ruff>=0.6",
-    "mypy>=1.11",
+    "ruff>=0.17",
+    "mypy>=2.4",
     "pandas-stubs",
     "scipy-stubs",
     "import-linter>=2.0",
@@ -107,10 +107,232 @@ ignore = []
 # Legacy code: star imports are being removed in WP-2/WP-3 (see docs/refactoring/03-plan.md).
 "metku/optimization_problems/**" = ["F403", "F405", "E402"]
 "**/__init__.py" = ["F401", "F403"]
-"tests/**" = ["E402", "F403", "F405"]
+# E741: `I`, `l` are the standard symbols for second moment of area and length in the tests.
+"tests/**" = ["E402", "E721", "E741", "F403", "F405"]
+# Legacy code that still violates a rule (the baseline may only shrink; F821 is never listed).
+# Regenerate/trim with `python scripts/lint_baseline.py --write`; see docs/refactoring/18-lint-baseline.md.
+# BEGIN legacy-baseline: lint
+"metku/cost/cost_calculation.py" = ["E741", "F841"]
+"metku/cost/workshop.py" = ["E741", "F841"]
+"metku/eurocodes/gen1/en1991/en1991.py" = ["E741", "F401", "F541"]
+"metku/eurocodes/gen1/en1991/en1991_1_4.py" = ["F841"]
+"metku/eurocodes/gen1/en1992/en1992_1_1.py" = ["E722", "E743", "F401"]
+"metku/eurocodes/gen1/en1993/en1993_1_2.py" = ["F401"]
+"metku/eurocodes/gen1/en1993/en1993_1_3/cf_profs.py" = ["F401", "F841"]
+"metku/eurocodes/gen1/en1993/en1993_1_3/en1993_1_3.py" = ["E722", "F401", "F841"]
+"metku/eurocodes/gen1/en1993/en1993_1_3/open_prof.py" = ["F401"]
+"metku/eurocodes/gen1/en1993/en1993_1_3/trapezoidal.py" = ["F401"]
+"metku/eurocodes/gen1/en1993/en1993_1_5.py" = ["E722"]
+"metku/eurocodes/gen1/en1993/en1993_1_8/component_method.py" = ["F401"]
+"metku/eurocodes/gen1/en1993/en1993_1_8/en1993_1_8.py" = ["E714", "E722", "F401", "F841"]
+"metku/eurocodes/gen1/en1993/en1993_1_8/rhs_joints.py" = ["E703", "F401", "F841"]
+"metku/eurocodes/gen1/en1994/en1994_1_1.py" = ["E722", "F401"]
+"metku/eurocodes/gen1/en1995/en1995_1_1.py" = ["E722", "F403", "F405"]
+"metku/eurocodes/gen1/en1995/fire_protection.py" = ["F401"]
+"metku/examples/example_raami.py" = ["F403", "F405"]
+"metku/examples/mathematical_optimization.py" = ["F403", "F405"]
+"metku/examples/raami_plane_truss_example.py" = ["F401", "F841"]
+"metku/log_to_file.py" = ["F541"]
+"metku/optimization/constraints.py" = ["F401"]
+"metku/optimization/opt_functions.py" = ["F401"]
+"metku/optimization/solvers/bnb.py" = ["E712", "F401", "F841"]
+"metku/optimization/solvers/lp.py" = ["E722", "F401"]
+"metku/optimization/solvers/milp.py" = ["F401"]
+"metku/optimization/solvers/optsolver.py" = ["F401"]
+"metku/optimization/solvers/pso.py" = ["F401", "F541", "F841"]
+"metku/optimization/solvers/pso_deap.py" = ["F541", "F841"]
+"metku/optimization/solvers/slsqp.py" = ["E712", "F841"]
+"metku/optimization/solvers/steepest.py" = ["F401"]
+"metku/optimization/solvers/trust_region.py" = ["F401", "F841"]
+"metku/optimization/structopt.py" = ["F841"]
+"metku/optimization/variable_group.py" = ["F401"]
+"metku/optimization/variables.py" = ["E722"]
+"metku/optimization_problems/aco.py" = ["F401", "F811"]
+"metku/optimization_problems/problems/end_plate.py" = ["E722", "F401", "F841"]
+"metku/optimization_problems/problems/ibeam_test.py" = ["F401"]
+"metku/optimization_problems/problems/raami_truss_optimization.py" = ["E711", "F401", "F841"]
+"metku/optimization_problems/problems/truss_milp.py" = ["F401"]
+"metku/profiles/steel/isections.py" = ["E743"]
+"metku/raami/frame_member.py" = ["E712", "E714", "F401", "F841"]
+"metku/raami/frame_node.py" = ["E714"]
+"metku/raami/raami.py" = ["E713", "E714", "F401", "F841"]
+"metku/raami/raami_enums.py" = ["F401"]
+"metku/raami/raami_plane_truss.py" = ["E711", "E713", "E714", "F401", "F841"]
+"metku/raami/raami_portal_truss.py" = ["E713", "E714", "E722", "F401", "F841"]
+"metku/raami/raami_simple_truss.py" = ["F401"]
+"metku/raami/raami_truss_opt.py" = ["F401"]
+"metku/raami/raami_vierendeel.py" = ["E713", "E714", "F401", "F841"]
+"metku/sandwich/sandwich.py" = ["E743"]
+"metku/sections/composite/composite_beam.py" = ["F401"]
+"metku/sections/composite/composite_column.py" = ["E741", "F401"]
+"metku/sections/cross_sections.py" = ["E741"]
+"metku/sections/steel/CHS.py" = ["E703", "E741", "F541"]
+"metku/sections/steel/ISection.py" = ["E741", "F401"]
+"metku/sections/steel/RHS.py" = ["E741", "F401", "F841"]
+"metku/sections/steel/catalogue.py" = ["W605"]
+"metku/sections/steel/steel_section.py" = ["E741", "F541", "F841"]
+"metku/sections/steel/test_ISection.py" = ["F401"]
+"metku/sections/steel/test_rhs.py" = ["F841"]
+"metku/sections/steel/wi.py" = ["E741", "F841"]
+"metku/sections/steel/wq.py" = ["E741", "F401"]
+"metku/sections/timber/timber_section.py" = ["E741", "E743"]
+"metku/structures/steel/beam.py" = ["E741"]
+"metku/structures/steel/cf_steel_member.py" = ["F401"]
+"metku/structures/steel/column_base_joint.py" = ["E714", "F401", "F841"]
+"metku/structures/steel/end_plate_joint.py" = ["E722", "F401", "F841"]
+"metku/structures/steel/fin_plate_joint.py" = ["E743", "F401", "F841"]
+"metku/structures/steel/roof_truss.py" = ["E712", "F841"]
+"metku/structures/steel/steel_member.py" = ["E722"]
+"metku/structures/steel/stressed_skin.py" = ["E741", "F401"]
+"metku/structures/steel/tapered_steel_member.py" = ["F841"]
+"metku/structures/timber/clt_slab.py" = ["F401", "F841"]
+"metku/structures/timber/timber_member.py" = ["E402", "E722", "E741", "F401", "F403", "F405", "F541"]
+"metku/structures/truss.py" = ["F401"]
+"metku/tests/test_steelmember.py" = ["F401"]
+# END legacy-baseline: lint
 
 [tool.ruff.format]
 quote-style = "double"
+# Legacy files that are not ruff-formatted yet (may only shrink).
+# BEGIN legacy-baseline: format
+exclude = [
+    "metku/__init__.py",
+    "metku/cost/__init__.py",
+    "metku/cost/cost_calculation.py",
+    "metku/cost/cost_data.py",
+    "metku/cost/workshop.py",
+    "metku/design/cross_section.py",
+    "metku/design/steel_section.py",
+    "metku/eurocodes/gen1/en1991/en1991.py",
+    "metku/eurocodes/gen1/en1991/en1991_1_4.py",
+    "metku/eurocodes/gen1/en1991/loadIDs.py",
+    "metku/eurocodes/gen1/en1992/__init__.py",
+    "metku/eurocodes/gen1/en1992/constants.py",
+    "metku/eurocodes/gen1/en1992/en1992_1_1.py",
+    "metku/eurocodes/gen1/en1993/constants.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_1.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_2.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_3/__init__.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_3/cf_profs.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_3/en1993_1_3.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_3/open_prof.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_3/trapezoidal.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_5.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_8/__init__.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_8/component_method.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_8/en1993_1_8.py",
+    "metku/eurocodes/gen1/en1993/en1993_1_8/rhs_joints.py",
+    "metku/eurocodes/gen1/en1994/__init__.py",
+    "metku/eurocodes/gen1/en1994/constants.py",
+    "metku/eurocodes/gen1/en1994/en1994_1_1.py",
+    "metku/eurocodes/gen1/en1995/constants.py",
+    "metku/eurocodes/gen1/en1995/en1995_1_1.py",
+    "metku/eurocodes/gen1/en1995/en1995_1_2.py",
+    "metku/eurocodes/gen1/en1995/fire_protection.py",
+    "metku/examples/example_raami.py",
+    "metku/examples/mathematical_optimization.py",
+    "metku/examples/raami_plane_truss_example.py",
+    "metku/framefem/__init__.py",
+    "metku/helpers/upper_str_enum.py",
+    "metku/log_to_file.py",
+    "metku/materials/__init__.py",
+    "metku/materials/steel.py",
+    "metku/materials/steel_data.py",
+    "metku/materials/timber_data.py",
+    "metku/optimization/benchmarks/__init__.py",
+    "metku/optimization/constants.py",
+    "metku/optimization/constraints.py",
+    "metku/optimization/objective.py",
+    "metku/optimization/opt_functions.py",
+    "metku/optimization/optimzation_enums.py",
+    "metku/optimization/solvers/__init__.py",
+    "metku/optimization/solvers/alm.py",
+    "metku/optimization/solvers/bnb.py",
+    "metku/optimization/solvers/ga.py",
+    "metku/optimization/solvers/grid_search.py",
+    "metku/optimization/solvers/lp.py",
+    "metku/optimization/solvers/milp.py",
+    "metku/optimization/solvers/mislp.py",
+    "metku/optimization/solvers/mma.py",
+    "metku/optimization/solvers/optsolver.py",
+    "metku/optimization/solvers/pso.py",
+    "metku/optimization/solvers/pso_deap.py",
+    "metku/optimization/solvers/slp.py",
+    "metku/optimization/solvers/slqp.py",
+    "metku/optimization/solvers/slsqp.py",
+    "metku/optimization/solvers/steepest.py",
+    "metku/optimization/solvers/trust_region.py",
+    "metku/optimization/solvers/two_phase.py",
+    "metku/optimization/solvers/vns.py",
+    "metku/optimization/structopt.py",
+    "metku/optimization/variable_group.py",
+    "metku/optimization/variables.py",
+    "metku/optimization_problems/aco.py",
+    "metku/optimization_problems/problems/end_plate.py",
+    "metku/optimization_problems/problems/ibeam_test.py",
+    "metku/optimization_problems/problems/raami_truss_optimization.py",
+    "metku/optimization_problems/problems/truss_milp.py",
+    "metku/profiles/steel/__init__.py",
+    "metku/profiles/steel/isection_formulas.py",
+    "metku/profiles/steel/isections.py",
+    "metku/profiles/steel/test/test_isections.py",
+    "metku/raami/__init__.py",
+    "metku/raami/exports.py",
+    "metku/raami/frame_loads.py",
+    "metku/raami/frame_member.py",
+    "metku/raami/frame_node.py",
+    "metku/raami/frame_supports.py",
+    "metku/raami/raami.py",
+    "metku/raami/raami_enums.py",
+    "metku/raami/raami_functions.py",
+    "metku/raami/raami_plane_truss.py",
+    "metku/raami/raami_portal_truss.py",
+    "metku/raami/raami_simple_truss.py",
+    "metku/raami/raami_truss_opt.py",
+    "metku/raami/raami_vierendeel.py",
+    "metku/sandwich/__init__.py",
+    "metku/sandwich/sandwich.py",
+    "metku/sections/IPE.py",
+    "metku/sections/__init__.py",
+    "metku/sections/composite/__init__.py",
+    "metku/sections/composite/composite_beam.py",
+    "metku/sections/composite/composite_column.py",
+    "metku/sections/cross_sections.py",
+    "metku/sections/steel/CHS.py",
+    "metku/sections/steel/ISection.py",
+    "metku/sections/steel/RHS.py",
+    "metku/sections/steel/catalogue.py",
+    "metku/sections/steel/profile_data.py",
+    "metku/sections/steel/sec2latex.py",
+    "metku/sections/steel/steel_section.py",
+    "metku/sections/steel/test_ISection.py",
+    "metku/sections/steel/test_rhs.py",
+    "metku/sections/steel/wbox.py",
+    "metku/sections/steel/wi.py",
+    "metku/sections/steel/wq.py",
+    "metku/sections/timber/timber_section.py",
+    "metku/settings/settings.py",
+    "metku/settings/units.py",
+    "metku/structures/__init__.py",
+    "metku/structures/steel/__init__.py",
+    "metku/structures/steel/cf_steel_member.py",
+    "metku/structures/steel/column_base_joint.py",
+    "metku/structures/steel/end_plate_joint.py",
+    "metku/structures/steel/fin_plate_joint.py",
+    "metku/structures/steel/plates.py",
+    "metku/structures/steel/roof_truss.py",
+    "metku/structures/steel/steel_member.py",
+    "metku/structures/steel/stressed_skin.py",
+    "metku/structures/steel/tapered_steel_member.py",
+    "metku/structures/timber/clt_slab.py",
+    "metku/structures/timber/timber_member.py",
+    "metku/structures/truss.py",
+    "metku/tests/test_steel.py",
+    "metku/tests/test_steel_section.py",
+    "metku/tests/test_steelmember.py",
+    "metku/tests/test_wisection.py",
+]
+# END legacy-baseline: format
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
@@ -119,13 +341,79 @@ files = ["metku"]
 ignore_missing_imports = true
 check_untyped_defs = false
 warn_unused_ignores = true
+warn_redundant_casts = true
 show_error_codes = true
 
 # Strict allowlist: new, fully typed modules only. Extend as modules are rewritten.
 [[tool.mypy.overrides]]
 module = ["metku.eurocodes.common", "metku.eurocodes.common.*"]
-strict = true
+# `strict = true` is not honoured per module (it leaks into the global config), so list the flags.
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_any_generics = true
+disallow_subclassing_any = true
+check_untyped_defs = true
+warn_return_any = true
+strict_equality = true
+extra_checks = true
 ignore_missing_imports = false
+
+# Legacy modules with mypy errors (may only shrink; new and refactored modules are checked).
+# BEGIN legacy-baseline: mypy
+[[tool.mypy.overrides]]
+module = [
+    "metku.cost.workshop",
+    "metku.design.steel_section",
+    "metku.eurocodes.gen1.en1992.en1992_1_1",
+    "metku.eurocodes.gen1.en1993.en1993_1_5",
+    "metku.eurocodes.gen1.en1994.en1994_1_1",
+    "metku.eurocodes.gen1.en1995.en1995_1_2",
+    "metku.eurocodes.gen1.en1995.fire_protection",
+    "metku.examples.mathematical_optimization",
+    "metku.framefem.opensees",
+    "metku.mcp_server.tools",
+    "metku.optimization.constraints",
+    "metku.optimization.gradient",
+    "metku.optimization.objective",
+    "metku.optimization.solvers._sequential",
+    "metku.optimization.solvers.ga",
+    "metku.optimization.solvers.ga_operators",
+    "metku.optimization.solvers.mislp",
+    "metku.optimization.solvers.mma",
+    "metku.optimization.solvers.optsolver",
+    "metku.optimization.solvers.slp",
+    "metku.optimization.solvers.vns",
+    "metku.optimization.variable_group",
+    "metku.optimization.variable_space",
+    "metku.optimization.variables",
+    "metku.optimization_problems.problems.ibeam_test",
+    "metku.profiles.steel.isections",
+    "metku.raami.fem_bridge",
+    "metku.raami.frame_loads",
+    "metku.raami.frame_node",
+    "metku.raami.raami",
+    "metku.sections.IPE",
+    "metku.sections.drawing",
+    "metku.sections.steel",
+    "metku.sections.steel.ISection",
+    "metku.sections.steel.steel_section",
+    "metku.sections.timber.timber_section",
+    "metku.settings.settings",
+    "metku.structures.steel.column_base_joint",
+    "metku.structures.steel.end_plate_joint",
+    "metku.structures.steel.steel_member",
+    "metku.structures.steel.tapered_steel_member",
+    "metku.structures.timber.timber_member",
+    "metku.tests.test_steel_section",
+    "metku.visualization.model_data",
+    "metku.visualization.primitives",
+    "metku.visualization.result_viewer",
+    "metku.visualization.traces",
+]
+ignore_errors = true
+# END legacy-baseline: mypy
 
 # ---------------------------------------------------------------- import-linter
 # Layering follows docs/refactoring/02-spec.md section 3. Run: `lint-imports`.
