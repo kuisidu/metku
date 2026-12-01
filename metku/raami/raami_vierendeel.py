@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 from copy import copy
 
 from metku.raami.raami import Raami
-from metku.raami.raami_plane_truss import PlaneTruss, TopChord, BottomChord, TrussBrace, TubularYJoint
+from metku.raami.raami_plane_truss import PlaneTruss, TopChord, BottomChord, TrussBrace, TubularYJoint, TubularKGapJoint, TubularKTGapJoint
 from metku.raami.raami_functions import divide_line_segment
 from metku.raami.frame_node import FrameNode
 from metku.raami.frame_member import FrameMember, SteelFrameMember, MultiSpanSteelMember, MemberGroup
@@ -542,8 +542,8 @@ class SlopedTruss(PlaneTruss):
             self.slope = np.degrees(np.arctan(dy/self.L1))
             
         
-        PlaneTruss.__init__(self,origin=(0, 0), span=span, left_height=height,
-                     mid_height=height, right_height=height, 
+        PlaneTruss.__init__(self,origin=(0, 0), span=span, left_height=h1,
+                     mid_height=h2, right_height=h1, 
                      bot_chord_dx_left = dx1, bot_chord_dx_right = dx2,
                      rotation = 0,
                      num_elements=6,
