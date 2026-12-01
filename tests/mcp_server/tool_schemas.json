@@ -1,0 +1,1704 @@
+{
+  "check_section": {
+    "description": "Eurocode EN 1993-1-1 cross-section check (class, N, V, M resistances and utilization) of a steel section. code_edition ('gen1' or 'gen2') is required and never assumed; gen2 is not implemented yet. Forces in kN / kNm, tension positive. Simplified (linear interaction, no member buckling); results are marked unverified.",
+    "inputSchema": {
+      "$defs": {
+        "CHSDimensions": {
+          "additionalProperties": false,
+          "description": "Circular hollow section given by its dimensions.",
+          "properties": {
+            "d_mm": {
+              "description": "Outer diameter d [mm].",
+              "exclusiveMinimum": 0,
+              "title": "D Mm",
+              "type": "number"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "t_mm": {
+              "description": "Wall thickness t [mm].",
+              "exclusiveMinimum": 0,
+              "title": "T Mm",
+              "type": "number"
+            },
+            "type": {
+              "const": "CHS",
+              "default": "CHS",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "d_mm",
+            "t_mm"
+          ],
+          "title": "CHSDimensions",
+          "type": "object"
+        },
+        "CatalogueSection": {
+          "additionalProperties": false,
+          "description": "A section from the built-in catalogue, selected by its name.",
+          "properties": {
+            "name": {
+              "description": "Catalogue name, e.g. 'IPE 300', 'HE 200 A', 'HE 200 M', 'RHS 200x100x8', 'SHS 100X100X5', 'CHS 168.3X5'. Use list_sections to discover names.",
+              "title": "Name",
+              "type": "string"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "type": {
+              "const": "catalogue",
+              "default": "catalogue",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "CatalogueSection",
+          "type": "object"
+        },
+        "ISectionDimensions": {
+          "additionalProperties": false,
+          "description": "Doubly symmetric rolled I section given by its dimensions.",
+          "properties": {
+            "b_mm": {
+              "description": "Flange width b [mm].",
+              "exclusiveMinimum": 0,
+              "title": "B Mm",
+              "type": "number"
+            },
+            "h_mm": {
+              "description": "Overall depth h [mm].",
+              "exclusiveMinimum": 0,
+              "title": "H Mm",
+              "type": "number"
+            },
+            "r_mm": {
+              "default": 0.0,
+              "description": "Root radius r [mm].",
+              "minimum": 0,
+              "title": "R Mm",
+              "type": "number"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "tf_mm": {
+              "description": "Flange thickness t_f [mm].",
+              "exclusiveMinimum": 0,
+              "title": "Tf Mm",
+              "type": "number"
+            },
+            "tw_mm": {
+              "description": "Web thickness t_w [mm].",
+              "exclusiveMinimum": 0,
+              "title": "Tw Mm",
+              "type": "number"
+            },
+            "type": {
+              "const": "I",
+              "default": "I",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "h_mm",
+            "b_mm",
+            "tf_mm",
+            "tw_mm"
+          ],
+          "title": "ISectionDimensions",
+          "type": "object"
+        },
+        "RHSDimensions": {
+          "additionalProperties": false,
+          "description": "Rectangular hollow section given by its dimensions.",
+          "properties": {
+            "b_mm": {
+              "description": "Overall width b [mm].",
+              "exclusiveMinimum": 0,
+              "title": "B Mm",
+              "type": "number"
+            },
+            "h_mm": {
+              "description": "Overall depth h [mm].",
+              "exclusiveMinimum": 0,
+              "title": "H Mm",
+              "type": "number"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "t_mm": {
+              "description": "Wall thickness t [mm].",
+              "exclusiveMinimum": 0,
+              "title": "T Mm",
+              "type": "number"
+            },
+            "type": {
+              "const": "RHS",
+              "default": "RHS",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "h_mm",
+            "b_mm",
+            "t_mm"
+          ],
+          "title": "RHSDimensions",
+          "type": "object"
+        },
+        "SHSDimensions": {
+          "additionalProperties": false,
+          "description": "Square hollow section given by its dimensions.",
+          "properties": {
+            "h_mm": {
+              "description": "Outer side length h = b [mm].",
+              "exclusiveMinimum": 0,
+              "title": "H Mm",
+              "type": "number"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "t_mm": {
+              "description": "Wall thickness t [mm].",
+              "exclusiveMinimum": 0,
+              "title": "T Mm",
+              "type": "number"
+            },
+            "type": {
+              "const": "SHS",
+              "default": "SHS",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "h_mm",
+            "t_mm"
+          ],
+          "title": "SHSDimensions",
+          "type": "object"
+        },
+        "SectionCheckRequest": {
+          "additionalProperties": false,
+          "properties": {
+            "M_Ed_y_kNm": {
+              "default": 0.0,
+              "description": "Bending moment about the strong axis y [kNm].",
+              "title": "M Ed Y Knm",
+              "type": "number"
+            },
+            "M_Ed_z_kNm": {
+              "default": 0.0,
+              "description": "Bending moment about the weak axis z [kNm].",
+              "title": "M Ed Z Knm",
+              "type": "number"
+            },
+            "N_Ed_kN": {
+              "default": 0.0,
+              "description": "Axial force, tension positive [kN].",
+              "title": "N Ed Kn",
+              "type": "number"
+            },
+            "V_Ed_kN": {
+              "default": 0.0,
+              "description": "Shear force along z (vertical) [kN].",
+              "title": "V Ed Kn",
+              "type": "number"
+            },
+            "code_edition": {
+              "description": "Eurocode generation, required, never assumed. 'gen1' = EN 1993-1-1:2005+AC; 'gen2' (2022 editions) is not implemented yet and returns an error.",
+              "enum": [
+                "gen1",
+                "gen2"
+              ],
+              "title": "Code Edition",
+              "type": "string"
+            },
+            "section": {
+              "description": "Steel section: catalogue name or dimensions.",
+              "discriminator": {
+                "mapping": {
+                  "CHS": "#/$defs/CHSDimensions",
+                  "I": "#/$defs/ISectionDimensions",
+                  "RHS": "#/$defs/RHSDimensions",
+                  "SHS": "#/$defs/SHSDimensions",
+                  "catalogue": "#/$defs/CatalogueSection"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/CatalogueSection"
+                },
+                {
+                  "$ref": "#/$defs/ISectionDimensions"
+                },
+                {
+                  "$ref": "#/$defs/RHSDimensions"
+                },
+                {
+                  "$ref": "#/$defs/SHSDimensions"
+                },
+                {
+                  "$ref": "#/$defs/CHSDimensions"
+                }
+              ],
+              "title": "Section"
+            }
+          },
+          "required": [
+            "section",
+            "code_edition"
+          ],
+          "title": "SectionCheckRequest",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/SectionCheckRequest"
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "title": "check_sectionArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "CalcRecord": {
+          "additionalProperties": false,
+          "description": "One line of the calculation: quantity, formula, clause, inputs, result.",
+          "properties": {
+            "clause": {
+              "title": "Clause",
+              "type": "string"
+            },
+            "formula": {
+              "title": "Formula",
+              "type": "string"
+            },
+            "inputs": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": "Inputs",
+              "type": "object"
+            },
+            "quantity": {
+              "title": "Quantity",
+              "type": "string"
+            },
+            "result": {
+              "title": "Result",
+              "type": "number"
+            },
+            "unit": {
+              "title": "Unit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "quantity",
+            "formula",
+            "clause",
+            "inputs",
+            "result",
+            "unit"
+          ],
+          "title": "CalcRecord",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "code_edition": {
+          "title": "Code Edition",
+          "type": "string"
+        },
+        "max_utilization": {
+          "title": "Max Utilization",
+          "type": "number"
+        },
+        "national_annex": {
+          "title": "National Annex",
+          "type": "string"
+        },
+        "passed": {
+          "description": "max_utilization <= 1.0",
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/CalcRecord"
+          },
+          "title": "Records",
+          "type": "array"
+        },
+        "section": {
+          "title": "Section",
+          "type": "string"
+        },
+        "section_class": {
+          "title": "Section Class",
+          "type": "integer"
+        },
+        "utilization": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "N, V, My, Mz and the conservative linear sum N + My + Mz (all dimensionless).",
+          "title": "Utilization",
+          "type": "object"
+        },
+        "validation_status": {
+          "description": "Only a human marks a module verified; until then results are unverified.",
+          "enum": [
+            "unverified",
+            "verified"
+          ],
+          "title": "Validation Status",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "section",
+        "code_edition",
+        "national_annex",
+        "section_class",
+        "utilization",
+        "max_utilization",
+        "passed",
+        "records",
+        "warnings",
+        "validation_status"
+      ],
+      "title": "SectionCheckResponse",
+      "type": "object"
+    }
+  },
+  "list_sections": {
+    "description": "Discovery: list catalogue steel section names (IPE, HE, RHS, SHS, CHS), optionally filtered by family or text, e.g. contains='300'. Names can be used in section_properties and check_section.",
+    "inputSchema": {
+      "$defs": {
+        "ListSectionsRequest": {
+          "additionalProperties": false,
+          "properties": {
+            "contains": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Case-insensitive text the name must contain, e.g. '300'.",
+              "title": "Contains"
+            },
+            "family": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "IPE",
+                    "HE",
+                    "RHS",
+                    "SHS",
+                    "CHS"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Only list this family (all when omitted).",
+              "title": "Family"
+            },
+            "limit": {
+              "default": 200,
+              "description": "Maximum number of names returned.",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          "title": "ListSectionsRequest",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/ListSectionsRequest"
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "title": "list_sectionsArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "families": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Families",
+          "type": "array"
+        },
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Names",
+          "type": "array"
+        },
+        "total_matching": {
+          "description": "Matches before applying `limit`.",
+          "title": "Total Matching",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "names",
+        "total_matching",
+        "families"
+      ],
+      "title": "ListSectionsResponse",
+      "type": "object"
+    }
+  },
+  "list_solvers": {
+    "description": "Discovery: list the optimizers registered in metku (name, description, whether they handle discrete variables, gradient based, stochastic) and which of them run_optimizer accepts.",
+    "inputSchema": {
+      "properties": {},
+      "title": "list_solversArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "SolverEntry": {
+          "additionalProperties": false,
+          "properties": {
+            "available_in_run_optimizer": {
+              "title": "Available In Run Optimizer",
+              "type": "boolean"
+            },
+            "description": {
+              "title": "Description",
+              "type": "string"
+            },
+            "discrete": {
+              "title": "Discrete",
+              "type": "boolean"
+            },
+            "gradient_based": {
+              "title": "Gradient Based",
+              "type": "boolean"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "stochastic": {
+              "title": "Stochastic",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "description",
+            "discrete",
+            "gradient_based",
+            "stochastic",
+            "available_in_run_optimizer"
+          ],
+          "title": "SolverEntry",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "solvers": {
+          "items": {
+            "$ref": "#/$defs/SolverEntry"
+          },
+          "title": "Solvers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "solvers"
+      ],
+      "title": "ListSolversResponse",
+      "type": "object"
+    }
+  },
+  "run_optimizer": {
+    "description": "Run a named optimizer (slp, mislp, ga, vns) on the built-in classic 10-bar truss benchmark (continuous imperial variant or thesis SI catalogue variant). Reports the raw total number of FE analyses. Bounded by max_iterations, max_evaluations (ga) and max_time_s.",
+    "inputSchema": {
+      "$defs": {
+        "RunOptimizerRequest": {
+          "additionalProperties": false,
+          "properties": {
+            "max_evaluations": {
+              "default": 3000,
+              "description": "Cap on FE analyses; enforced by ga (max_evals); other solvers stop on iterations or time and report the raw count.",
+              "maximum": 20000,
+              "minimum": 10,
+              "title": "Max Evaluations",
+              "type": "integer"
+            },
+            "max_iterations": {
+              "default": 50,
+              "description": "Iteration / generation / neighbourhood limit.",
+              "maximum": 300,
+              "minimum": 1,
+              "title": "Max Iterations",
+              "type": "integer"
+            },
+            "max_time_s": {
+              "default": 30.0,
+              "description": "Wall-clock limit [s]; the run stops at it.",
+              "exclusiveMinimum": 0,
+              "maximum": 300,
+              "title": "Max Time S",
+              "type": "number"
+            },
+            "seed": {
+              "default": 0,
+              "description": "Random seed (same seed, same result).",
+              "title": "Seed",
+              "type": "integer"
+            },
+            "solver": {
+              "description": "Registered optimizer to run.",
+              "enum": [
+                "slp",
+                "mislp",
+                "ga",
+                "vns"
+              ],
+              "title": "Solver",
+              "type": "string"
+            },
+            "start_areas": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 10,
+                  "minItems": 10,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Optional start design: 10 bar areas (in2 or mm2 as chosen by `variables`).",
+              "title": "Start Areas"
+            },
+            "variables": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "continuous",
+                    "catalogue"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "'continuous': published imperial benchmark (areas in in2, 0.1..40; weight in lb, optimum 5060.85). 'catalogue': thesis SI benchmark with discrete catalogue areas (mm2; mass in kg, thesis optimum 2489.95). Default: continuous for slp, catalogue for mislp/ga/vns.",
+              "title": "Variables"
+            }
+          },
+          "required": [
+            "solver"
+          ],
+          "title": "RunOptimizerRequest",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/RunOptimizerRequest"
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "title": "run_optimizerArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "area_unit": {
+          "title": "Area Unit",
+          "type": "string"
+        },
+        "areas": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Areas",
+          "type": "array"
+        },
+        "elapsed_s": {
+          "title": "Elapsed S",
+          "type": "number"
+        },
+        "feasible": {
+          "title": "Feasible",
+          "type": "boolean"
+        },
+        "max_violation": {
+          "title": "Max Violation",
+          "type": "number"
+        },
+        "n_distinct_designs": {
+          "title": "N Distinct Designs",
+          "type": "integer"
+        },
+        "n_fe_analyses": {
+          "description": "Raw total number of FE analyses requested (repeated designs count again, gradient evaluations included).",
+          "title": "N Fe Analyses",
+          "type": "integer"
+        },
+        "n_iterations": {
+          "title": "N Iterations",
+          "type": "integer"
+        },
+        "objective": {
+          "title": "Objective",
+          "type": "number"
+        },
+        "objective_name": {
+          "title": "Objective Name",
+          "type": "string"
+        },
+        "objective_unit": {
+          "title": "Objective Unit",
+          "type": "string"
+        },
+        "reference_optimum": {
+          "title": "Reference Optimum",
+          "type": "number"
+        },
+        "solver": {
+          "title": "Solver",
+          "type": "string"
+        },
+        "stop_reason": {
+          "title": "Stop Reason",
+          "type": "string"
+        },
+        "variables": {
+          "title": "Variables",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver",
+        "variables",
+        "objective_name",
+        "objective_unit",
+        "objective",
+        "feasible",
+        "max_violation",
+        "areas",
+        "area_unit",
+        "n_iterations",
+        "n_fe_analyses",
+        "n_distinct_designs",
+        "elapsed_s",
+        "stop_reason",
+        "reference_optimum"
+      ],
+      "title": "RunOptimizerResponse",
+      "type": "object"
+    }
+  },
+  "section_properties": {
+    "description": "Properties of a steel I, RHS, SHS or CHS section given by catalogue name or dimensions (mm): area, second moments, section moduli, radii of gyration, torsion constant, shear area, mass per metre, centroid and shear centre. Optionally returns a PNG drawing with centroid, shear centre and axes.",
+    "inputSchema": {
+      "$defs": {
+        "CHSDimensions": {
+          "additionalProperties": false,
+          "description": "Circular hollow section given by its dimensions.",
+          "properties": {
+            "d_mm": {
+              "description": "Outer diameter d [mm].",
+              "exclusiveMinimum": 0,
+              "title": "D Mm",
+              "type": "number"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "t_mm": {
+              "description": "Wall thickness t [mm].",
+              "exclusiveMinimum": 0,
+              "title": "T Mm",
+              "type": "number"
+            },
+            "type": {
+              "const": "CHS",
+              "default": "CHS",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "d_mm",
+            "t_mm"
+          ],
+          "title": "CHSDimensions",
+          "type": "object"
+        },
+        "CatalogueSection": {
+          "additionalProperties": false,
+          "description": "A section from the built-in catalogue, selected by its name.",
+          "properties": {
+            "name": {
+              "description": "Catalogue name, e.g. 'IPE 300', 'HE 200 A', 'HE 200 M', 'RHS 200x100x8', 'SHS 100X100X5', 'CHS 168.3X5'. Use list_sections to discover names.",
+              "title": "Name",
+              "type": "string"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "type": {
+              "const": "catalogue",
+              "default": "catalogue",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "CatalogueSection",
+          "type": "object"
+        },
+        "ISectionDimensions": {
+          "additionalProperties": false,
+          "description": "Doubly symmetric rolled I section given by its dimensions.",
+          "properties": {
+            "b_mm": {
+              "description": "Flange width b [mm].",
+              "exclusiveMinimum": 0,
+              "title": "B Mm",
+              "type": "number"
+            },
+            "h_mm": {
+              "description": "Overall depth h [mm].",
+              "exclusiveMinimum": 0,
+              "title": "H Mm",
+              "type": "number"
+            },
+            "r_mm": {
+              "default": 0.0,
+              "description": "Root radius r [mm].",
+              "minimum": 0,
+              "title": "R Mm",
+              "type": "number"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "tf_mm": {
+              "description": "Flange thickness t_f [mm].",
+              "exclusiveMinimum": 0,
+              "title": "Tf Mm",
+              "type": "number"
+            },
+            "tw_mm": {
+              "description": "Web thickness t_w [mm].",
+              "exclusiveMinimum": 0,
+              "title": "Tw Mm",
+              "type": "number"
+            },
+            "type": {
+              "const": "I",
+              "default": "I",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "h_mm",
+            "b_mm",
+            "tf_mm",
+            "tw_mm"
+          ],
+          "title": "ISectionDimensions",
+          "type": "object"
+        },
+        "RHSDimensions": {
+          "additionalProperties": false,
+          "description": "Rectangular hollow section given by its dimensions.",
+          "properties": {
+            "b_mm": {
+              "description": "Overall width b [mm].",
+              "exclusiveMinimum": 0,
+              "title": "B Mm",
+              "type": "number"
+            },
+            "h_mm": {
+              "description": "Overall depth h [mm].",
+              "exclusiveMinimum": 0,
+              "title": "H Mm",
+              "type": "number"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "t_mm": {
+              "description": "Wall thickness t [mm].",
+              "exclusiveMinimum": 0,
+              "title": "T Mm",
+              "type": "number"
+            },
+            "type": {
+              "const": "RHS",
+              "default": "RHS",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "h_mm",
+            "b_mm",
+            "t_mm"
+          ],
+          "title": "RHSDimensions",
+          "type": "object"
+        },
+        "SHSDimensions": {
+          "additionalProperties": false,
+          "description": "Square hollow section given by its dimensions.",
+          "properties": {
+            "h_mm": {
+              "description": "Outer side length h = b [mm].",
+              "exclusiveMinimum": 0,
+              "title": "H Mm",
+              "type": "number"
+            },
+            "steel_grade": {
+              "default": "S355",
+              "description": "Steel grade name, e.g. 'S235', 'S275', 'S355' (yield strength from EN 10025-2).",
+              "title": "Steel Grade",
+              "type": "string"
+            },
+            "t_mm": {
+              "description": "Wall thickness t [mm].",
+              "exclusiveMinimum": 0,
+              "title": "T Mm",
+              "type": "number"
+            },
+            "type": {
+              "const": "SHS",
+              "default": "SHS",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "h_mm",
+            "t_mm"
+          ],
+          "title": "SHSDimensions",
+          "type": "object"
+        },
+        "SectionPropertiesRequest": {
+          "additionalProperties": false,
+          "properties": {
+            "render_png": {
+              "default": true,
+              "description": "Also return a PNG drawing of the section with centroid (G), shear centre (S) and the y/z axes.",
+              "title": "Render Png",
+              "type": "boolean"
+            },
+            "section": {
+              "description": "Steel section: catalogue name or dimensions.",
+              "discriminator": {
+                "mapping": {
+                  "CHS": "#/$defs/CHSDimensions",
+                  "I": "#/$defs/ISectionDimensions",
+                  "RHS": "#/$defs/RHSDimensions",
+                  "SHS": "#/$defs/SHSDimensions",
+                  "catalogue": "#/$defs/CatalogueSection"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/CatalogueSection"
+                },
+                {
+                  "$ref": "#/$defs/ISectionDimensions"
+                },
+                {
+                  "$ref": "#/$defs/RHSDimensions"
+                },
+                {
+                  "$ref": "#/$defs/SHSDimensions"
+                },
+                {
+                  "$ref": "#/$defs/CHSDimensions"
+                }
+              ],
+              "title": "Section"
+            }
+          },
+          "required": [
+            "section"
+          ],
+          "title": "SectionPropertiesRequest",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/SectionPropertiesRequest"
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "title": "section_propertiesArguments",
+      "type": "object"
+    },
+    "outputSchema": null
+  },
+  "solve_fem": {
+    "description": "Solve a declarative 2D or 3D frame/truss FEM model (metku FEMModel, SI units: m, N, Pa, N*m) with the native solver. Linear or second-order analysis; returns displacements, support reactions and member end forces per load case / combination.",
+    "inputSchema": {
+      "$defs": {
+        "AnalysisType": {
+          "enum": [
+            "linear",
+            "second_order"
+          ],
+          "title": "AnalysisType",
+          "type": "string"
+        },
+        "CombinationTerm": {
+          "additionalProperties": false,
+          "properties": {
+            "factor": {
+              "title": "Factor",
+              "type": "number"
+            },
+            "load_case": {
+              "title": "Load Case",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "load_case",
+            "factor"
+          ],
+          "title": "CombinationTerm",
+          "type": "object"
+        },
+        "CoordinateSystem": {
+          "enum": [
+            "global",
+            "local"
+          ],
+          "title": "CoordinateSystem",
+          "type": "string"
+        },
+        "Dof": {
+          "description": "Node degrees of freedom. 2D models use only UX, UY, RZ.",
+          "enum": [
+            "ux",
+            "uy",
+            "uz",
+            "rx",
+            "ry",
+            "rz"
+          ],
+          "title": "Dof",
+          "type": "string"
+        },
+        "Element": {
+          "additionalProperties": false,
+          "properties": {
+            "end_rotational_stiffness": {
+              "anyOf": [
+                {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "End Rotational Stiffness"
+            },
+            "end_springs": {
+              "anyOf": [
+                {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "$ref": "#/$defs/EndSprings"
+                    },
+                    {
+                      "$ref": "#/$defs/EndSprings"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "End Springs"
+            },
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "kind": {
+              "$ref": "#/$defs/ElementKind"
+            },
+            "material": {
+              "title": "Material",
+              "type": "integer"
+            },
+            "node_i": {
+              "title": "Node I",
+              "type": "integer"
+            },
+            "node_j": {
+              "title": "Node J",
+              "type": "integer"
+            },
+            "orientation": {
+              "anyOf": [
+                {
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Orientation"
+            },
+            "section": {
+              "title": "Section",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "node_i",
+            "node_j",
+            "section",
+            "material"
+          ],
+          "title": "Element",
+          "type": "object"
+        },
+        "ElementKind": {
+          "enum": [
+            "beam",
+            "truss"
+          ],
+          "title": "ElementKind",
+          "type": "string"
+        },
+        "EndSprings": {
+          "additionalProperties": false,
+          "description": "Rotational springs [N*m/rad] at one beam end about the local x, y, z axes.\n\n``None`` = rigid (rotation follows the node), ``0`` = hinge (released).",
+          "properties": {
+            "rx": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Rx"
+            },
+            "ry": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ry"
+            },
+            "rz": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Rz"
+            }
+          },
+          "title": "EndSprings",
+          "type": "object"
+        },
+        "FEMModel": {
+          "additionalProperties": false,
+          "description": "Complete, immutable description of a 2D or 3D frame/truss analysis model.\n\nLoad cases and combinations share one id namespace: that id is the key of the\ncorresponding entry in the results. A combination is analysed as one load\n(superposition for linear analysis; the combined load for second-order and\nbuckling analysis).",
+          "properties": {
+            "combinations": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/LoadCombination"
+              },
+              "title": "Combinations",
+              "type": "array"
+            },
+            "elements": {
+              "items": {
+                "$ref": "#/$defs/Element"
+              },
+              "title": "Elements",
+              "type": "array"
+            },
+            "load_cases": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/LoadCase"
+              },
+              "title": "Load Cases",
+              "type": "array"
+            },
+            "materials": {
+              "items": {
+                "$ref": "#/$defs/Material"
+              },
+              "title": "Materials",
+              "type": "array"
+            },
+            "metku_version": {
+              "default": "1.0.0.dev0",
+              "title": "Metku Version",
+              "type": "string"
+            },
+            "nodes": {
+              "items": {
+                "$ref": "#/$defs/Node"
+              },
+              "title": "Nodes",
+              "type": "array"
+            },
+            "sections": {
+              "items": {
+                "$ref": "#/$defs/Section"
+              },
+              "title": "Sections",
+              "type": "array"
+            },
+            "supports": {
+              "items": {
+                "$ref": "#/$defs/Support"
+              },
+              "title": "Supports",
+              "type": "array"
+            }
+          },
+          "required": [
+            "nodes",
+            "materials",
+            "sections",
+            "elements",
+            "supports"
+          ],
+          "title": "FEMModel",
+          "type": "object"
+        },
+        "LineLoad": {
+          "additionalProperties": false,
+          "description": "Linearly varying load over the full element length (values in N/m).",
+          "properties": {
+            "coords": {
+              "$ref": "#/$defs/CoordinateSystem",
+              "default": "global"
+            },
+            "direction": {
+              "$ref": "#/$defs/LoadDirection",
+              "default": "y"
+            },
+            "element": {
+              "title": "Element",
+              "type": "integer"
+            },
+            "q_end": {
+              "title": "Q End",
+              "type": "number"
+            },
+            "q_start": {
+              "title": "Q Start",
+              "type": "number"
+            }
+          },
+          "required": [
+            "element",
+            "q_start",
+            "q_end"
+          ],
+          "title": "LineLoad",
+          "type": "object"
+        },
+        "LoadCase": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "line_loads": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/LineLoad"
+              },
+              "title": "Line Loads",
+              "type": "array"
+            },
+            "name": {
+              "default": "",
+              "title": "Name",
+              "type": "string"
+            },
+            "nodal_loads": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/NodalLoad"
+              },
+              "title": "Nodal Loads",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "title": "LoadCase",
+          "type": "object"
+        },
+        "LoadCombination": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "name": {
+              "default": "",
+              "title": "Name",
+              "type": "string"
+            },
+            "terms": {
+              "items": {
+                "$ref": "#/$defs/CombinationTerm"
+              },
+              "minItems": 1,
+              "title": "Terms",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "terms"
+          ],
+          "title": "LoadCombination",
+          "type": "object"
+        },
+        "LoadDirection": {
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ],
+          "title": "LoadDirection",
+          "type": "string"
+        },
+        "Material": {
+          "additionalProperties": false,
+          "properties": {
+            "density": {
+              "default": 0.0,
+              "title": "Density",
+              "type": "number"
+            },
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "poisson_ratio": {
+              "default": 0.3,
+              "title": "Poisson Ratio",
+              "type": "number"
+            },
+            "youngs_modulus": {
+              "exclusiveMinimum": 0,
+              "title": "Youngs Modulus",
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "youngs_modulus"
+          ],
+          "title": "Material",
+          "type": "object"
+        },
+        "NodalLoad": {
+          "additionalProperties": false,
+          "properties": {
+            "fx": {
+              "default": 0.0,
+              "title": "Fx",
+              "type": "number"
+            },
+            "fy": {
+              "default": 0.0,
+              "title": "Fy",
+              "type": "number"
+            },
+            "fz": {
+              "default": 0.0,
+              "title": "Fz",
+              "type": "number"
+            },
+            "mx": {
+              "default": 0.0,
+              "title": "Mx",
+              "type": "number"
+            },
+            "my": {
+              "default": 0.0,
+              "title": "My",
+              "type": "number"
+            },
+            "mz": {
+              "default": 0.0,
+              "title": "Mz",
+              "type": "number"
+            },
+            "node": {
+              "title": "Node",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "title": "NodalLoad",
+          "type": "object"
+        },
+        "Node": {
+          "additionalProperties": false,
+          "description": "A node. A model is 3D iff its nodes carry a z-coordinate (then all of them must).",
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "x": {
+              "title": "X",
+              "type": "number"
+            },
+            "y": {
+              "title": "Y",
+              "type": "number"
+            },
+            "z": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Z"
+            }
+          },
+          "required": [
+            "id",
+            "x",
+            "y"
+          ],
+          "title": "Node",
+          "type": "object"
+        },
+        "Section": {
+          "additionalProperties": false,
+          "description": "Beam cross-section properties.\n\n``inertia`` is the second moment of area for bending in the member's local\nx-y plane (I_z in 3D notation; the only bending in 2D). 3D beams also need\n``inertia_y`` (bending in the local x-z plane) and ``torsion_constant``.",
+          "properties": {
+            "area": {
+              "exclusiveMinimum": 0,
+              "title": "Area",
+              "type": "number"
+            },
+            "id": {
+              "title": "Id",
+              "type": "integer"
+            },
+            "inertia": {
+              "default": 0.0,
+              "minimum": 0,
+              "title": "Inertia",
+              "type": "number"
+            },
+            "inertia_y": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Inertia Y"
+            },
+            "torsion_constant": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Torsion Constant"
+            }
+          },
+          "required": [
+            "id",
+            "area"
+          ],
+          "title": "Section",
+          "type": "object"
+        },
+        "SolveFemRequest": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis": {
+              "$ref": "#/$defs/AnalysisType",
+              "default": "linear",
+              "description": "'linear' or 'second_order' (P-delta)."
+            },
+            "load_ids": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Load case / combination ids to solve (all when omitted).",
+              "title": "Load Ids"
+            },
+            "model": {
+              "$ref": "#/$defs/FEMModel",
+              "description": "Declarative model in SI units: coordinates [m], areas [m2], inertia [m4], Young's modulus [Pa], forces [N], moments [N*m]. 2D: nodes without z."
+            }
+          },
+          "required": [
+            "model"
+          ],
+          "title": "SolveFemRequest",
+          "type": "object"
+        },
+        "Support": {
+          "additionalProperties": false,
+          "properties": {
+            "fixed": {
+              "items": {
+                "$ref": "#/$defs/Dof"
+              },
+              "minItems": 1,
+              "title": "Fixed",
+              "type": "array"
+            },
+            "node": {
+              "title": "Node",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "node",
+            "fixed"
+          ],
+          "title": "Support",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/SolveFemRequest"
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "title": "solve_femArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "description": "Results per load id: displacements [m, rad], reactions [N, N*m], member end forces\n(start, end) [N, N*m].",
+      "properties": {
+        "analysis": {
+          "title": "Analysis",
+          "type": "string"
+        },
+        "metku_version": {
+          "title": "Metku Version",
+          "type": "string"
+        },
+        "results": {
+          "additionalProperties": true,
+          "title": "Results",
+          "type": "object"
+        }
+      },
+      "required": [
+        "analysis",
+        "results",
+        "metku_version"
+      ],
+      "title": "SolveFemResponse",
+      "type": "object"
+    }
+  }
+}
