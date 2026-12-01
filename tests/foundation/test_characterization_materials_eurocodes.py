@@ -20,7 +20,7 @@ class TestSteelMaterial:
         assert SteelMaterial(fy=355, fu=510, fy_40=335).fy_40 == 335
 
     @pytest.mark.parametrize("grade,fy,fu", [("S235", 235, 360), ("S275", 275, 430),
-                                              ("S355", 355, 510), ("S420", 420, 500)])
+                                              ("S355", 355, 510), ("S420", 420, 520)])
     def test_catalogue(self, grade, fy, fu):
         m = getattr(Steel, grade)
         assert (m.fy, m.fu) == (fy, fu)

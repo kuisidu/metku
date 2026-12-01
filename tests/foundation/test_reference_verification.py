@@ -202,12 +202,12 @@ class TestSteelMaterialReference:
         m = getattr(Steel, grade)
         assert (m.fy, m.fu, m.E, m.nu) == (fy, fu, 210e3, 0.3)
 
-    @pytest.mark.xfail(strict=False, reason="Steel.S420 fu=500 differs from EN 10025-3 (S420N/NL t<=40: fu=520)")
     def test_s420_fu(self):
+        # D15: EN 10025-3 S420N/NL (t <= 40 mm); needs human verification
         assert Steel.S420.fu == 520
 
-    @pytest.mark.xfail(strict=False, reason="Steel.S355/S275/S235 fy_40 equals fy; EN 10025-2 gives 335/255/215 for 40<t<=80 mm")
     def test_fy_40_values(self):
+        # EN 10025-2, 40 < t <= 80 mm
         assert (Steel.S355.fy_40, Steel.S275.fy_40, Steel.S235.fy_40) == (335, 255, 215)
 
 

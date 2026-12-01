@@ -54,7 +54,7 @@ gurobi = ["gurobipy>=11"]
 viz = ["plotly>=5"]
 opensees = ["openseespy"]
 # MCP server (metku-mcp, metku.mcp_server): official Python MCP SDK; never imported by the core.
-mcp = ["mcp>=1.10"]
+mcp = ["mcp>=1.10", "anyio>=4"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 dev = [
     "pytest>=8.3",
@@ -154,7 +154,7 @@ ignore_imports = [
     # eurocodes -> structures: WP-4 (remove upward import from eurocodes into members/joints)
     "metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints -> metku.structures.steel.steel_member",
     # materials -> eurocodes: WP-4 (materials stop importing eurocodes)
-    "metku.materials.steel_data -> metku.eurocodes.gen1.en1993.en1993_1_2",
+    "metku.materials.steel -> metku.eurocodes.gen1.en1993.en1993_1_2",
 ]
 
 [[tool.importlinter.contracts]]

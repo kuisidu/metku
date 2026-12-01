@@ -47,16 +47,17 @@ class ISection(SteelSection):
         super().__init__(fy, A, I, Au, Wpl, Wel, Ashear)
 
         """ Determine buckling curve: EN 1993-1-1, Table 6.2 """
+        fy_ = self.fy
         if H / B > 1.2:
             if tf <= 40:
-                if fy <= 420:
+                if fy_ <= 420:
                     buck_y = "a"
                     buck_z = "b"
                 else:
                     buck_y = "a0"
                     buck_z = "a0"
             else:
-                if fy <= 420:
+                if fy_ <= 420:
                     buck_y = "b"
                     buck_z = "c"
                 else:
@@ -64,14 +65,14 @@ class ISection(SteelSection):
                     buck_z = "a"
         else:
             if tf <= 100:
-                if fy <= 420:
+                if fy_ <= 420:
                     buck_y = "b"
                     buck_z = "c"
                 else:
                     buck_y = "a"
                     buck_z = "a"
             else:
-                if fy <= 420:
+                if fy_ <= 420:
                     buck_y = "d"
                     buck_z = "d"
                 else:

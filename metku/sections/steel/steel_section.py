@@ -25,6 +25,7 @@ import numpy as np
 from metku.common.edition import EurocodeGen
 from metku.sections.design_codes import SteelSectionCode, get_design_code
 from metku.sections.drawing import SectionDrawing
+from metku.materials.steel import SteelMaterial
 from metku.materials.steel_data import Steel
 
 
@@ -162,11 +163,20 @@ class SteelSection(SectionDrawing, metaclass=ABCMeta):
 
     @material.setter
     def material(self, val):
-        """ Sets the material of section """
-        if isinstance(val, str):
+        """ Sets the material of section: a SteelMaterial, a grade name or the fy of a catalogued grade """
+        if isinstance(val, SteelMaterial):
+            self.__material = val
+        elif isinstance(val, str):
             self.__material = Steel(val)
         elif isinstance(val, (float, int)):
-            self.__material = Steel("S" + str(int(val)))
+            try:
+                self.__material = Steel("S" + str(int(val)))
+            except KeyError:
+                raise ValueError(
+                    f"No catalogued steel grade for fy = {val}; pass a SteelMaterial "
+                    "(e.g. SteelMaterial(fy=..., fu=...)) for a custom grade.") from None
+        else:
+            raise TypeError(f"Unsupported material type: {type(val).__name__}")
 
     @property
     def G(self):

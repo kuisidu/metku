@@ -6,7 +6,7 @@ import pytest
 from pytest import approx
 
 from metku.materials.base import Material
-from metku.materials.steel import Steel, StainlessSteel, SteelMaterial
+from metku.materials.steel import GRADES, Steel, StainlessSteel, SteelMaterial
 from metku.materials import steel_data
 from metku.materials.timber_data import T, Timber, glt, lvl, solid_timber
 
@@ -87,6 +87,69 @@ class TestSteelData:
         # D2: eps = sqrt(235/fy * E/210000) for stainless steel
         s = steel_data.StainlessSteel()
         assert s.eps() == approx(math.sqrt(235 / s.fy * s.E / 210000))
+
+
+class TestOneMaterialModel:
+    """D15 and the unification: SteelMaterial is the single model, steel_data is a thin shim."""
+
+    def test_steel_material_is_a_material(self):
+        s = Steel.S355
+        assert isinstance(s, Material) and isinstance(s, SteelMaterial)
+        assert (s.young, s.E, s.density, s.rho) == (210e3, 210e3, 7850.0, 7850.0)
+        assert s.shear_modulus == s.G == approx(210e3 / 2.6)
+
+    def test_shim_equals_catalogue_object(self):
+        for grade in steel_data.steels:
+            assert steel_data.Steel(grade) == getattr(Steel, grade) == Steel.get(grade)
+
+    def test_shim_keeps_mm_density_but_density_is_si(self):
+        s = steel_data.Steel("S355")
+        assert s.rho == 7850e-9 and s.density == 7850.0
+
+    def test_steel_data_tables_are_views_of_the_grade_table(self):
+        assert set(steel_data.steels) == set(GRADES)
+        assert steel_data.steels["S420"]["fu"] == 520
+
+    def test_s420_and_fy_40(self):
+        assert Steel.S420.fu == 520
+        assert (Steel.S235.fy_40, Steel.S275.fy_40, Steel.S355.fy_40) == (215, 255, 335)
+        assert Steel.S460.fy_40 == Steel.S460.fy  # no reduction recorded: defaults to fy
+
+    def test_custom_material_and_equality(self):
+        m = SteelMaterial(fy=355, fu=510, fy_40=335, name="S355")
+        assert m.fy_40 == 335 and m == Steel.S355 and hash(m) == hash(Steel.S355)
+        assert SteelMaterial(fy=355, fu=490) != Steel.S355
+
+    def test_unknown_grade(self):
+        with pytest.raises(ValueError, match="S999"):
+            Steel.get("S999")
+
+    def test_from_quantities_converts_units(self):
+        m = SteelMaterial.from_quantities("355 MPa", "0.51 GPa", E="210 GPa", rho="7.85 g/cm**3")
+        assert (m.fy, m.fu, m.E) == approx((355, 510, 210e3))
+        assert m.rho == approx(7850.0)
+        assert SteelMaterial.from_quantities(355, 510).fy == 355
+
+    def test_from_quantities_rejects_wrong_dimension(self):
+        from metku.units import UnitError
+        with pytest.raises(UnitError):
+            SteelMaterial.from_quantities("355 mm", "510 MPa")
+
+    def test_stainless_is_the_same_model(self):
+        s = steel_data.StainlessSteel("1.4301", "cold_strip")
+        assert isinstance(s, SteelMaterial) and s == StainlessSteel.EN14301_coldstrip
+        assert s.eps() == approx(math.sqrt(235 / 230 * 200e3 / 210e3))
+
+    def test_sections_take_a_steel_material(self):
+        from metku.sections.steel.ISection import IPE
+        custom = SteelMaterial(fy=300, fu=450, name="custom")
+        s = IPE(300, fy=custom)
+        assert s.material is custom and s.fy == 300 and s.NRd == approx(s.A * 300)
+
+    def test_sections_reject_uncatalogued_numeric_fy(self):
+        from metku.sections.steel.ISection import IPE
+        with pytest.raises(ValueError, match="SteelMaterial"):
+            IPE(300, fy=333)
 
 
 class TestTimberData:
