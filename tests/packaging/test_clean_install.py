@@ -65,8 +65,9 @@ def test_features_work_without_optional_packages():
 
 
 def test_optional_solver_without_its_package_names_the_extra():
+    # PSO is a deap-backed solver; GA/SLP/MISLP/VNS were rewritten and need no optional package.
     code = ("import sys\nsys.modules['deap'] = None\n"
-            "from metku.optimization.solvers import GA\n")  # fmt: skip
+            "from metku.optimization.solvers import PSO\n")  # fmt: skip
     proc = run(code)
     assert proc.returncode != 0
     assert "metku[experimental]" in proc.stderr and "deap" in proc.stderr
