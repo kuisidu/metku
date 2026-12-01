@@ -7,7 +7,7 @@ benchmark. Constraint: the core stays free of the MCP SDK and the server is a th
 existing public APIs. No GUI, no state kept between calls.
 
 ## Spec
-* **Packaging:** optional extra `metku[mcp]` (`mcp>=1.10`, the official Python SDK), console script
+* **Packaging:** optional extra `metku[mcp]` (`mcp>=1.10,<2`, the official Python SDK), console script
   `metku-mcp` (stdio transport by default; `--transport streamable-http|sse` optional).
   `pip install metku` stays pure and never imports `mcp`.
 * **Boundary:** `metku.mcp_server` is a leaf package: it may import any metku subpackage, no other

@@ -29,6 +29,28 @@ If `metku-mcp` is not on the `PATH`, point `command` at the script inside the en
 extra is installed (`<venv>/bin/metku-mcp` or `<venv>\Scripts\metku-mcp.exe`), or launch it with
 that environment's interpreter: `{"command": "<venv>/bin/python", "args": ["-m", "metku.mcp_server"]}`.
 
+VS Code / Copilot (`.vscode/mcp.json`) with an explicit interpreter, which also works where `.exe`
+launchers are blocked by policy:
+
+```json
+{
+  "servers": {
+    "metku": { "type": "stdio", "command": "<venv>/bin/python", "args": ["-m", "metku.mcp_server"] }
+  }
+}
+```
+
+## Trying it
+
+```
+python examples/mcp_smoke_test.py            # starts the server over stdio, calls every tool, prints PASS/FAIL
+python examples/mcp_smoke_test.py --module   # start `python -m metku.mcp_server` instead of the script
+npx @modelcontextprotocol/inspector metku-mcp
+npx @modelcontextprotocol/inspector --cli <venv>/bin/python -m metku.mcp_server --method tools/list
+```
+
+The extra pins the official SDK to `mcp<2` (SDK 2.x renamed `FastMCP`).
+
 ## Tools
 
 | Tool | What it does |

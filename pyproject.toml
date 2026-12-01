@@ -54,7 +54,7 @@ gurobi = ["gurobipy>=11"]
 viz = ["plotly>=5"]
 opensees = ["openseespy"]
 # MCP server (metku-mcp, metku.mcp_server): official Python MCP SDK; never imported by the core.
-mcp = ["mcp>=1.10", "anyio>=4"]
+mcp = ["mcp>=1.10,<2", "anyio>=4"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 dev = [
     "pytest>=8.3",
