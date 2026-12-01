@@ -514,7 +514,7 @@ class IPE(ISection):
                 tw = profile[name]['t_w']
                 r = profile[name]['r']
             except KeyError:
-                print('Error: No profile named ' + name + ' in the catalogue.')
+                raise ValueError(f"No profile named {name} in the catalogue.") from None
         else:
             H = height
             K = [0.0256, 3.2831, 0.0155, 2.4921, 0.3486, 30.178, 0.0155, 2.4921]

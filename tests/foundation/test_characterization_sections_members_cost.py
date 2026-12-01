@@ -71,10 +71,10 @@ class TestSections:
         assert c.plastic_modulus() == approx(165420, rel=1e-4)
         assert c.NRd == approx(1.1382e6, rel=1e-4)
 
-    def test_chs_Iy_property_currently_raises(self):
-        # pins existing defect: SteelSection.Iy is unusable for CHS
-        with pytest.raises(IndexError):
-            CHS(168.3, 6.3).Iy
+    def test_chs_Iy_property_works(self):
+        # D5 fixed: CHS carries per-axis I/W arrays like the other sections
+        c = CHS(168.3, 6.3)
+        assert c.Iy == approx(c.second_moment()) and c.Iz == approx(c.Iy)
 
 
 class TestSteelMember:

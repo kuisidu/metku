@@ -12,6 +12,7 @@ Circular hollow sections
 
 import math
 
+import numpy as np
 
 from metku.sections.steel.steel_section import SteelSection
 
@@ -35,10 +36,10 @@ class CHS(SteelSection):
         Ashear = self.shear_area()
         Wel = self.elastic_modulus()
         Wpl = self.plastic_modulus()
-        self.It = self.torsion_modulus()
+        self.It = self.torsion_constant()
         self.Iw = 0.0
 
-        super().__init__(fy,A,I,Au,Wpl,Wel,Ashear)
+        super().__init__(fy, A, [I, I], Au, [Wpl, Wpl], [Wel, Wel], Ashear)
         
 
         self.imp_factor = [self.code.buckling_curve["c"],self.code.buckling_curve["c"]]
@@ -72,11 +73,15 @@ class CHS(SteelSection):
         return (D2**3-D1**3)/6
 
     
-    def torsion_modulus(self):
+    def torsion_constant(self):
+        """ St. Venant torsion constant It = pi/32 (D^4 - d^4) """
         Iv2 = math.pi*self.D**4/32
         Iv1 = math.pi*(self.D-2*self.T)**4/32
-        Iv = Iv2-Iv1
-        return Iv
+        return Iv2-Iv1
+
+    def torsion_modulus(self):
+        """ Torsion modulus Wt = It / (D/2) """
+        return self.torsion_constant()/(0.5*self.D)
 
     def web_class_bend(self, verb=False):
         r = self.D/self.T
@@ -191,19 +196,19 @@ class CustomCHS(CHS):
             return self.area()
         elif name == "I":
             I = self.second_moment()
-            #if I[1] < 0:
-            #    print(self.h, self.b, self.tt, self.tb, self.tw)
-            return self.second_moment()
+            return np.array([I, I])
         elif name == "Wel":
-            return self.section_modulus()
+            Wel = self.elastic_modulus()
+            return np.array([Wel, Wel])
         elif name == "Wpl":
-            return self.plastic_section_modulus()
+            Wpl = self.plastic_modulus()
+            return np.array([Wpl, Wpl])
         elif name == "Ashear":
-            return self.shear_area()
+            return [0.0, self.shear_area()]
         elif name == "Au":
             return self.paint_area()
         elif name == "It":
-            return self.torsion_modulus()
+            return self.torsion_constant()
         else:
             return super().__getattribute__(name)
     

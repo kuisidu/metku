@@ -194,7 +194,8 @@ class SteelSection(metaclass=ABCMeta):
     def Iy(self, val):
         if self.rotate:
             self.I[1] = val
-        self.I[0] = val
+        else:
+            self.I[0] = val
 
     @property
     def Iz(self):
@@ -206,7 +207,8 @@ class SteelSection(metaclass=ABCMeta):
     def Iz(self, val):
         if self.rotate:
             self.I[0] = val
-        self.I[1] = val
+        else:
+            self.I[1] = val
 
     @property
     def Wply(self):
@@ -218,7 +220,8 @@ class SteelSection(metaclass=ABCMeta):
     def Wply(self, val):
         if self.rotate:
             self.Wpl[1] = val
-        self.Wpl[0] = val
+        else:
+            self.Wpl[0] = val
 
     @property
     def Wplz(self):
@@ -230,7 +233,8 @@ class SteelSection(metaclass=ABCMeta):
     def Wplz(self, val):
         if self.rotate:
             self.Wpl[0] = val
-        self.Wpl[1] = val
+        else:
+            self.Wpl[1] = val
 
     @property
     def Wely(self):
@@ -242,7 +246,8 @@ class SteelSection(metaclass=ABCMeta):
     def Wely(self, val):
         if self.rotate:
             self.Wel[1] = val
-        self.Wel[0] = val
+        else:
+            self.Wel[0] = val
 
     @property
     def Welz(self):
@@ -254,7 +259,8 @@ class SteelSection(metaclass=ABCMeta):
     def Welz(self, val):
         if self.rotate:
             self.Wel[0] = val
-        self.Wel[1] = val
+        else:
+            self.Wel[1] = val
 
     @property
     def section_factor(self):

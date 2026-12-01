@@ -106,13 +106,11 @@ class TestHollowSectionsClosedForm:
         assert c.elastic_modulus() == approx(math.pi / 32 * (D ** 4 - d ** 4) / D, rel=1e-6)
         assert c.plastic_modulus() == approx((D ** 3 - d ** 3) / 6, rel=1e-6)
 
-    @pytest.mark.xfail(strict=False, reason="CHS.torsion_modulus returns the torsion constant It (=2 I), not Wt = It/(D/2)")
     def test_chs_torsion_modulus(self):
         D, t = 168.3, 6.3
         d = D - 2 * t
         assert CHS(D, t).torsion_modulus() == approx(math.pi / 16 * (D ** 4 - d ** 4) / D, rel=1e-6)
 
-    @pytest.mark.xfail(strict=False, reason="SteelSection.Iy raises IndexError for CHS (existing defect)")
     def test_chs_Iy_property(self):
         D, t = 168.3, 6.3
         assert CHS(D, t).Iy == approx(math.pi / 64 * (D ** 4 - (D - 2 * t) ** 4), rel=1e-6)
