@@ -342,16 +342,12 @@ class BeamWeldingCost(CostCentre):
         self.productive_costs["energy"] = self.power*cost_energy_min                
 
     def ProductiveTime(self,weld_length,weld_size,weld_type="fillet"):
-        """ Calculate the productive time for welding
-            input: Lb .. length of steel piece (mm)
-            output: productive time (min)
-        """
-        
-        
-        TP = Lb/self.vc
-        self.times["productive"] = TP
-        return TP  
+        """ Productive time of the beam welding centre is not implemented.
 
+            Use productive_time(), which derives it from the weld metal volume
+            and the deposit rate.
+        """
+        raise NotImplementedError("BeamWeldingCost.ProductiveTime is not implemented; use productive_time().")
 
     def welding_time(self):
         """ Time required for welding [min]
