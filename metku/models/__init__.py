@@ -1,4 +1,4 @@
-"""Pydantic v2 model foundation."""
+"""Pydantic v2 model base layer."""
 
 from metku.models.base import EurocodeEdition, Metadata, MetkuModel
 from metku.models.issues import MetkuValidationError, ValidationIssue

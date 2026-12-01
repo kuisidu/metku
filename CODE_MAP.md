@@ -6,7 +6,7 @@ All source lives in the single top-level Python package `metku/` (~85 k lines of
 
 ```mermaid
 flowchart TD
-    Z[Foundation: settings, helpers, materials, profiles]
+    Z[Base: settings, helpers, materials, profiles]
     S[Sections: sections, design]
     E[Eurocodes: eurocodes]
     M[Member/joint models: structures]
@@ -116,4 +116,4 @@ Generic solver code (solvers, core) is independent of structures; only `raami_tr
 5. **Duplicate class definitions** in `settings/` (`settings.py` vs `units.py`), `cost/` (`cost_calculation.py` vs `workshop.py`), `framefem` (`framefem.py` vs `loads/`, `sections/`).
 6. **Wildcard imports** hide actual dependencies (see the allowlist in `tests/architecture/test_no_star_imports.py`).
 7. **Misplaced non-library files**: tests and example scripts inside library packages; stale import paths (`metku.structopt`).
-8. Test coverage: see the top-level `tests/` (raami, framefem, optimization core, foundation, architecture).
+8. Test coverage: see the top-level `tests/` (raami, framefem, optimization core, characterization, architecture).

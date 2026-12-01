@@ -43,7 +43,7 @@ FAMILIES = ("IPE", "HE", "RHS", "SHS", "CHS")
 
 
 def _bootstrap() -> None:
-    """Known-good import order of the foundation packages (circular imports, see tests)."""
+    """Known-good import order of the core domain packages (circular imports, see tests)."""
     import metku.eurocodes.gen1.en1993  # noqa: F401
     import metku.materials  # noqa: F401
     import metku.sections  # noqa: F401
@@ -53,7 +53,7 @@ def _bootstrap() -> None:
 def warm_up() -> None:
     """Import everything the tools need in the calling (main) thread.
 
-    The foundation packages have circular imports; importing them first from concurrent worker
+    The core domain packages have circular imports; importing them first from concurrent worker
     threads can deadlock on the import locks, so the server does it once, up front.
     """
     _bootstrap()

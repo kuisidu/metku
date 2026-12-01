@@ -26,7 +26,7 @@ flowchart TD
 
 | Module | Purpose | May import |
 |---|---|---|
-| `units`, `settings`, `helpers`, `models` | foundations | nothing in metku |
+| `units`, `settings`, `helpers`, `models` | base layer | nothing in metku |
 | `materials` | steel, stainless steel, timber | base |
 | `sections` | cross-sections and their properties | materials, base |
 | `eurocodes` | `common`, `gen1`, `gen2`, national annex | materials, base |

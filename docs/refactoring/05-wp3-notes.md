@@ -1,4 +1,4 @@
-# WP-3 notes: units and models foundation
+# WP-3 notes: units and models base layer (called "foundation" in older notes)
 
 New modules only; no existing package was rewired.
 

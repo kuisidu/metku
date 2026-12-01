@@ -7,7 +7,7 @@ Legend: **IAAP** = implemented, awaiting plan approval (uncommitted in working t
 ## A. State of the branch (from `git status`, uncommitted)
 | Item | Status |
 |---|---|
-| Characterization tests `tests/foundation/` (imports, materials/eurocodes, sections/members/cost, reference verification) | IAAP |
+| Characterization tests `tests/characterization/` (imports, materials/eurocodes, sections/members/cost, reference verification) | IAAP |
 | Characterization tests `tests/fem_and_optcore/` (framefem reference, optimization core, ten-bar benchmark) | IAAP |
 | `materials/base.py`; import fixes in `settings`, `cost`, `en1995` (+ edits in steel/timber data, sections, structures) | IAAP |
 | `CODE_MAP.md` | IAAP |
@@ -25,8 +25,8 @@ Not done: everything in §B beyond the above.
 | WP-0 | Baseline: run/review IAAP work (S) | `tests/**` | half-finished sessions | – | `pytest tests` green, recorded |
 | WP-1 | Packaging/CI/community: `pyproject.toml` (>=3.12, MIT, core deps numpy/scipy/pandas/matplotlib/pydantic, extras), ruff, mypy, pytest, GitHub Actions (3.12–3.15 × Win/Linux/macOS), CONTRIBUTING.md, CODE_OF_CONDUCT.md, PR template with co-author review (M) | `pyproject.toml`, `.github/**`, `setup.py`, `requirements.txt` | 3.15 wheels lag; allow 3.15 as non-blocking until deps ready | G1 | CI green on matrix |
 | WP-2 | import-linter contracts + shrinking `ignore_imports`, pytest wrapper, no-`import *` test (S) | `pyproject.toml`, `tests/architecture/` | many violations | WP-1 | injected bad import fails |
-| WP-3 | Foundation: units layer (API boundary only), Pydantic base model with version/edition/annex metadata, JSON round-trip helpers, logging + progress-callback utilities, strict-validation error style (M) | `metku/units`, `metku/models`, `helpers`, `settings` | units package choice; performance if Pydantic leaks inward | G1, decision E1 | round-trip, unit-conversion, error-message tests |
-| WP-4 | Eurocodes gen1 restructure complete: `common/`, `NationalAnnex` (FI), remove upward imports (L) | `metku/eurocodes/**`, `rhs_joints.py`, `materials/steel.py` | numerical drift | WP-0, WP-2, G2 | `tests/foundation` unchanged; import-linter |
+| WP-3 | Base layer (earlier called "foundation", see `00-terminology.md`): units layer (API boundary only), Pydantic base model with version/edition/annex metadata, JSON round-trip helpers, logging + progress-callback utilities, strict-validation error style (M) | `metku/units`, `metku/models`, `helpers`, `settings` | units package choice; performance if Pydantic leaks inward | G1, decision E1 | round-trip, unit-conversion, error-message tests |
+| WP-4 | Eurocodes gen1 restructure complete: `common/`, `NationalAnnex` (FI), remove upward imports (L) | `metku/eurocodes/**`, `rhs_joints.py`, `materials/steel.py` | numerical drift | WP-0, WP-2, G2 | `tests/characterization` unchanged; import-linter |
 | WP-5 | Calculation records + `reports` (Markdown/HTML/LaTeX/PDF via pure-Python extra) + validation-status field (L) | `metku/reports`, `eurocodes/**` check APIs | PDF scope; touches every check | WP-3, WP-4 | golden-file renders; record schema tests; PDF built without external tools |
 | WP-6 | FEM: `FEMSolver` Protocol, native solver behind it, results API (M) | `framefem/**` → `fem/**` | Protocol too native-specific | WP-0, G3 | `test_framefem_reference.py`; fake-solver test |
 | WP-7 | **Second-order (P-delta) + buckling analysis** in native solver (L; flagged) | `fem/native/**` | numerical robustness, validation burden | WP-6 | Euler buckling, P-delta amplification vs analytical; OpenSees cross-check |

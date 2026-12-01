@@ -5,7 +5,7 @@ Backend library for structural engineers (steel frames/trusses first, timber sec
 
 ## Build / test
 - Install: `pip install -r requirements.txt` (moving to `pyproject.toml` + extras). 
-- Tests: `python -m pytest tests` (`tests/foundation`, `tests/fem_and_optcore`); legacy in `metku/**/test_*.py`.
+- Tests: `python -m pytest tests` (`tests/characterization`, `tests/fem_and_optcore`); legacy in `metku/**/test_*.py`.
 - Planned: `ruff check .`, `ruff format --check .`, `mypy metku`, `lint-imports`; CI on 3.12–3.15 × Win/Linux/macOS.
 
 ## Conventions

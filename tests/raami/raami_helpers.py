@@ -15,7 +15,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-# Same known-good import order as tests/foundation (circular imports in foundation packages).
+# Same known-good import order as tests/characterization (circular imports in the core domain packages).
 import metku.eurocodes.gen1.en1993  # noqa: E402,F401
 import metku.materials  # noqa: E402,F401
 import metku.sections  # noqa: E402,F401

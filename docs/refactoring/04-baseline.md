@@ -11,15 +11,15 @@ python -m pytest tests -q -p no:cacheprovider
 - Python 3.13.14 (Windows), pytest 8.3.5.
 - Final recorded runs:
   - `tests` excluding `test_import_all.py`: **420 passed, 2 skipped, 22 xfailed, 3 xpassed, 0 failed** (75 s).
-  - `tests/foundation/test_import_all.py` alone: **231 passed, 24 xfailed** (~340 s; one fresh interpreter per module).
+  - `tests/characterization/test_import_all.py` alone: **231 passed, 24 xfailed** (~340 s; one fresh interpreter per module).
   - Full `tests` run (once): 650 passed, 2 skipped, 46 xfailed, 3 xpassed, **1 failed**. The failing test could not be reproduced in either part run (both green) and was not captured; probably a transient in the import subprocess tests. Re-run if it shows up in CI.
-- The first run before any change was already green (389 passed, 2 skipped, 22 xfailed, 3 xpassed): no test needed an updated import path, and **no source fix was needed**. Files changed by WP-0: `tests/foundation/test_import_all.py` (new) and this document only.
+- The first run before any change was already green (389 passed, 2 skipped, 22 xfailed, 3 xpassed): no test needed an updated import path, and **no source fix was needed**. Files changed by WP-0: `tests/characterization/test_import_all.py` (new) and this document only.
 - Skips: `test_optimization_core.py` BnB lower bound (imports `gurobipy`); `DiscreteVNS` (does not terminate within 40 s).
-- XPASS (non-strict, `tests/foundation/test_imports.py`): `materials.steel_data`, `eurocodes.gen1.en1992.en1992_1_1`, `structures.timber.timber_member` now cold-import fine, so the circular-import xfails are stale. Remove them from `XFAIL` (follow-up; left as is to keep the diff to new files).
+- XPASS (non-strict, `tests/characterization/test_imports.py`): `materials.steel_data`, `eurocodes.gen1.en1992.en1992_1_1`, `structures.timber.timber_member` now cold-import fine, so the circular-import xfails are stale. Remove them from `XFAIL` (follow-up; left as is to keep the diff to new files).
 
 ## Cold import of every module
 
-`tests/foundation/test_import_all.py` imports all 248 modules under `metku/` in a fresh interpreter (MPLBACKEND=Agg). 24 are known-broken (`KNOWN_BROKEN`, xfail strict, so fixing one forces removal from the list):
+`tests/characterization/test_import_all.py` imports all 248 modules under `metku/` in a fresh interpreter (MPLBACKEND=Agg). 24 are known-broken (`KNOWN_BROKEN`, xfail strict, so fixing one forces removal from the list):
 
 | Module(s) | Reason |
 |---|---|

@@ -1,6 +1,6 @@
-"""Bootstrap for foundation-layer tests.
+"""Bootstrap for the characterization tests.
 
-The foundation packages have circular imports (materials.steel_data <-> eurocodes.gen1.en1993), so a submodule imported first in a fresh
+The core domain packages (materials, sections, eurocodes) have circular imports (materials.steel_data <-> eurocodes.gen1.en1993), so a submodule imported first in a fresh
 interpreter can fail. Importing the packages below in this order is the known-good
 sequence. The fresh-interpreter behaviour is pinned separately in test_imports.py.
 """

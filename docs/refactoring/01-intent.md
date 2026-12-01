@@ -12,7 +12,7 @@ A total refactoring of `metku` (~85k LOC, version 0.1.35) into a **production-gr
 ## Why
 - Tangled packages (CODE_MAP §4): raami↔optimization cycle, eurocodes→structures/raami, materials↔eurocodes/framefem, timber_member→frame2d, ~31 `import *` uses.
 - Three overlapping frameworks (frame2d, truss2d, raami) and overlapping section APIs (`sections`, `profiles`, `design`).
-- Little test coverage outside foundations; hard-wired FEM; no edition/national-annex abstraction; no traceable calculation output.
+- Little test coverage outside the base layer; hard-wired FEM; no edition/national-annex abstraction; no traceable calculation output.
 
 ## Decisions made (supersede earlier text)
 **Product**

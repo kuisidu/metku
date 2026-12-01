@@ -140,7 +140,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "Domain layering (spec section 3)"
 type = "layers"
-# Top to bottom; '|' marks independent siblings. Foundation (units, models, log, progress,
+# Top to bottom; '|' marks independent siblings. The base layer (units, models, log, progress,
 # settings, helpers) is checked by the next contract. framefem and optimization are
 # standalone (see their own contracts). cost is optional and sits outside the stack.
 layers = [
@@ -158,7 +158,7 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Foundation imports no domain code"
+name = "Base layer imports no domain code"
 type = "forbidden"
 source_modules = [
     "metku.units", "metku.models", "metku.progress", "metku.log", "metku.log_to_file",

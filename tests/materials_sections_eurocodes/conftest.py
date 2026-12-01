@@ -1,6 +1,6 @@
 """Bootstrap and guard fixtures for the materials/sections/eurocodes tests.
 
-The foundation packages have a known import order (see tests/foundation/conftest.py).
+The core domain packages have a known import order (see tests/characterization/conftest.py).
 The autouse fixture restores the design-code registry so provider-swap tests cannot leak.
 """
 import pytest
