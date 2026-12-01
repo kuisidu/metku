@@ -8,7 +8,7 @@ from pytest import approx
 import metku.eurocodes.gen1.en1995.en1995_1_1 as ec5
 import metku.eurocodes.gen1.en1995.en1995_1_2 as ec5_fire
 from metku.eurocodes.gen1.en1995.fire_protection import (
-    GypsumPlasterboardA, GypsumPlasterboardF, GypsumPlasterboardFF, WoodenFireProtection)
+    GypsumPlasterboardA, GypsumPlasterboardF, GypsumPlasterboardFF)
 from metku.materials.timber_data import T, Timber
 
 

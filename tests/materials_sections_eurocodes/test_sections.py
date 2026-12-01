@@ -2,14 +2,13 @@
 
 import math
 
-import numpy as np
 import pytest
 from pytest import approx
 
 from metku.materials.steel import Steel
 from metku.materials.timber_data import T
 from metku.sections.steel.CHS import CHS, CustomCHS
-from metku.sections.steel.ISection import HEA, HEB, IPE
+from metku.sections.steel.ISection import IPE
 from metku.sections.steel.RHS import RHS, SHS
 from metku.sections.steel.wi import WISection
 from metku.sections.steel.wbox import WBSection
@@ -152,11 +151,11 @@ class TestCHS:
         # D5: scalar I/Wel/Wpl made Iy raise IndexError
         c = CHS(self.D, self.t)
         d = self.D - 2 * self.t
-        I = math.pi / 64 * (self.D ** 4 - d ** 4)
-        assert c.Iy == approx(I) and c.Iz == approx(I)
-        assert c.Wely == approx(I / (self.D / 2)) and c.Welz == approx(I / (self.D / 2))
+        i2 = math.pi / 64 * (self.D ** 4 - d ** 4)
+        assert c.Iy == approx(i2) and c.Iz == approx(i2)
+        assert c.Wely == approx(i2 / (self.D / 2)) and c.Welz == approx(i2 / (self.D / 2))
         assert c.Wply == approx((self.D ** 3 - d ** 3) / 6) and c.Wplz == approx(c.Wply)
-        assert c.iy() == approx(math.sqrt(I / c.A))
+        assert c.iy() == approx(math.sqrt(i2 / c.A))
 
     def test_torsion_constant_and_modulus(self):
         # D5: It = pi/32 (D^4 - d^4); Wt = It / (D/2)

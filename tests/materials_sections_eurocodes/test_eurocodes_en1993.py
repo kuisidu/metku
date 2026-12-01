@@ -42,7 +42,7 @@ class TestBucklingCurves:
         assert ec3.buckling_reduction_factor(lam, alpha) == approx(1 / (phi + math.sqrt(phi ** 2 - lam ** 2)))
 
     def test_chi_bounds_and_monotonic(self):
-        chis = [ec3.buckling_reduction_factor(l / 10, 0.34) for l in range(0, 40)]
+        chis = [ec3.buckling_reduction_factor(k / 10, 0.34) for k in range(0, 40)]
         assert chis[0] == 1.0 and all(0 < c <= 1 for c in chis)
         assert all(a >= b for a, b in zip(chis, chis[1:]))
 
