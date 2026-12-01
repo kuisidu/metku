@@ -1,4 +1,8 @@
-﻿"""Demo: draw every section type with centroid (G), shear centre (S) and local y/z axes.
+"""Demo: draw every section type with centroid (G), shear centre (S) and local y/z axes.
+
+Keep this demo in step with the sections: when a section type is added, add it to
+``build_examples`` (``tests/materials_sections_eurocodes/test_section_drawing_demo.py`` fails
+if a drawable section class has no example here).
 
 Run from the repository root (core install is enough, matplotlib is a core dependency):
 
@@ -26,13 +30,14 @@ from metku.eurocodes.gen1.en1992.en1992_1_1 import Rebar  # noqa: E402
 from metku.materials.timber_data import T  # noqa: E402
 from metku.sections.composite.composite_beam import CompositeIBeam, ConcreteSlab  # noqa: E402
 from metku.sections.composite.composite_column import ConcreteFilledTube  # noqa: E402
-from metku.sections.steel.CHS import CHS  # noqa: E402
-from metku.sections.steel.ISection import HEA, IPE  # noqa: E402
+from metku.sections.steel.CHS import CHS, CustomCHS  # noqa: E402
+from metku.sections.steel.ISection import HEA, HEAA, HEB, HEC, HEM, IPE, CustomISection  # noqa: E402
 from metku.sections.steel.RHS import RHS, SHS  # noqa: E402
 from metku.sections.steel.wbox import WBSection  # noqa: E402
 from metku.sections.steel.wi import WISection  # noqa: E402
 from metku.sections.steel.wq import WQSection  # noqa: E402
-from metku.sections.timber.timber_section import TimberSection  # noqa: E402
+from metku.sections.timber.timber_section import (  # noqa: E402
+    HarjaPalkki, KaarevaPalkki, MahaPalkki, PulpettiPalkki, TimberSection)
 
 
 def build_examples():
@@ -43,15 +48,25 @@ def build_examples():
     return [
         ("IPE 300", IPE(300), {}),
         ("IPE 300, theta = 30", IPE(300), {"theta": 30}),
+        ("HEAA 200", HEAA(200), {}),
         ("HEA 200", HEA(200), {}),
+        ("HEB 300", HEB(300), {}),
+        ("HEC 300", HEC(300), {}),
+        ("HEM 300", HEM(300), {}),
+        ("Custom I 300x150", CustomISection(300, 150, 10.7, 7.1, 15), {}),
         ("RHS 200x100x8", RHS(200, 100, 8), {}),
         ("SHS 100x5", SHS(100, 5), {}),
         ("CHS 168.3x6.3", CHS(168.3, 6.3), {}),
+        ("Custom CHS 168.3x6.3", CustomCHS(168.3, 6.3), {}),
         ("WI 500 (200/250)", WISection(500, 8, [200, 250], [12, 15]), {}),
         ("WQ 400 (150/250)", WQSection(400, 8, [150, 250], [10, 12]), {}),
         ("WB 400x200", WBSection(400, 8, 200, 12), {}),
         ("Timber C24 100x200", TimberSection(100, 200, T.C24), {}),
         ("Timber C24, R30 fire", _burnt_timber(), {}),
+        ("Pulpetti 100x300", PulpettiPalkki(100, 300, 600), {}),
+        ("Harja 100x300", HarjaPalkki(100, 300, 600), {}),
+        ("Maha 100x300", MahaPalkki(100, 300, 5), {}),
+        ("Kaareva 100x300", KaarevaPalkki(100, 300, 5, 5, 3000), {}),
         ("Composite I beam", beam, {}),
         ("Concrete filled tube", column, {}),
     ]
@@ -63,7 +78,7 @@ def _burnt_timber():
     return section
 
 
-def make_figure(columns=4):
+def make_figure(columns=5):
     import matplotlib.pyplot as plt
 
     examples = build_examples()
@@ -77,7 +92,7 @@ def make_figure(columns=4):
     for ax in flat[len(examples):]:
         ax.set_visible(False)
     fig.suptitle("metku sections: centroid G (red circle), shear centre S (blue cross), axes y/z")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
     return fig
 
 
