@@ -1,4 +1,5 @@
 """Pluggable GA operators: registries, shapes and values, custom callables, determinism, elitism."""
+
 import itertools
 
 import numpy as np
@@ -8,9 +9,15 @@ from metku.optimization.constraints import NonLinearConstraint
 from metku.optimization.objective import ObjectiveFunction
 from metku.optimization.solvers import GA, VNS
 from metku.optimization.solvers.ga import GAOptions
-from metku.optimization.solvers.ga_operators import (CROSSOVERS, MUTATIONS, SELECTIONS, GAContext,
-                                                     register_crossover, register_mutation,
-                                                     register_selection)
+from metku.optimization.solvers.ga_operators import (
+    CROSSOVERS,
+    MUTATIONS,
+    SELECTIONS,
+    GAContext,
+    register_crossover,
+    register_mutation,
+    register_selection,
+)
 from metku.optimization.structopt import OptimizationProblem
 from metku.optimization.variable_space import VariableSpace
 from metku.optimization.variables import DiscreteVariable, IntegerVariable, Variable
@@ -19,10 +26,12 @@ CATALOGUE = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0]
 
 
 def mixed_variables():
-    return [DiscreteVariable("d", values=CATALOGUE, value=1.0),
-            IntegerVariable("i", lb=0, ub=5, value=0),
-            Variable("c", lb=-1.0, ub=2.0, value=0.0),
-            DiscreteVariable("e", values=[0.5, 7.5], value=0.5)]
+    return [
+        DiscreteVariable("d", values=CATALOGUE, value=1.0),
+        IntegerVariable("i", lb=0, ub=5, value=0),
+        Variable("c", lb=-1.0, ub=2.0, value=0.0),
+        DiscreteVariable("e", values=[0.5, 7.5], value=0.5),
+    ]
 
 
 @pytest.fixture
@@ -106,8 +115,9 @@ def test_snap_maps_to_the_nearest_allowed_values(ctx):
     assert out.tolist() == [[6.0, 3.0, 2.0, 0.5], [1.0, 0.0, -1.0, 7.5]]
 
 
-@pytest.mark.parametrize("kind,name", [("selection", "tourney"), ("crossover", "three_point"),
-                                       ("mutation", "swap")])
+@pytest.mark.parametrize(
+    "kind,name", [("selection", "tourney"), ("crossover", "three_point"), ("mutation", "swap")]
+)
 def test_unknown_operator_names_raise_value_error(kind, name):
     with pytest.raises(ValueError, match=name):
         GA(**{kind: name})
@@ -115,14 +125,23 @@ def test_unknown_operator_names_raise_value_error(kind, name):
 
 def test_operator_names_ignore_case_and_dashes_and_accept_enums():
     from metku.optimization.optimzation_enums import CrossoverMethod
+
     GA(crossover="Two-Point", selection="RANK", mutation="Uniform")
     GA(crossover=CrossoverMethod.ONE_POINT)
     with pytest.raises(TypeError):
         GA(selection=3)
 
 
-@pytest.mark.parametrize("kwargs", [dict(pop_size=1), dict(elite=99), dict(mutation_rate=1.5),
-                                    dict(crossover_rate=-0.1), dict(replacement="steady")])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        dict(pop_size=1),
+        dict(elite=99),
+        dict(mutation_rate=1.5),
+        dict(crossover_rate=-0.1),
+        dict(replacement="steady"),
+    ],
+)
 def test_invalid_options_raise_value_error(kwargs):
     with pytest.raises(ValueError):
         GA(**kwargs)
@@ -148,8 +167,10 @@ def combinatorial(n=6):
     p.add(ObjectiveFunction("f", lambda v: float(np.dot(weights, v))))
     p.add(NonLinearConstraint(lambda v: float(np.sum(1.0 / np.asarray(v))) - 1.8, "<", "stiff"))
     return p, min(
-        float(np.dot(weights, c)) for c in itertools.product(CATALOGUE, repeat=n)
-        if np.sum(1.0 / np.asarray(c)) <= 1.8 + 1e-9)
+        float(np.dot(weights, c))
+        for c in itertools.product(CATALOGUE, repeat=n)
+        if np.sum(1.0 / np.asarray(c)) <= 1.8 + 1e-9
+    )
 
 
 def test_ga_solves_a_small_combinatorial_problem_to_its_known_optimum():
@@ -158,14 +179,17 @@ def test_ga_solves_a_small_combinatorial_problem_to_its_known_optimum():
     assert res.feasible and res.f == pytest.approx(best)
 
 
-@pytest.mark.parametrize("options", [
-    dict(selection="rank", crossover="two_point", mutation="neighbour"),
-    dict(selection="roulette", crossover="uniform", mutation="uniform", mutation_rate=0.1),
-    dict(selection="truncation", crossover="one_point", mutation="gaussian"),
-    dict(constraint_handling="static", penalty_factor=100.0),
-    dict(replacement="plus"),
-    dict(restart_after=8),
-])
+@pytest.mark.parametrize(
+    "options",
+    [
+        dict(selection="rank", crossover="two_point", mutation="neighbour"),
+        dict(selection="roulette", crossover="uniform", mutation="uniform", mutation_rate=0.1),
+        dict(selection="truncation", crossover="one_point", mutation="gaussian"),
+        dict(constraint_handling="static", penalty_factor=100.0),
+        dict(replacement="plus"),
+        dict(restart_after=8),
+    ],
+)
 def test_operator_and_strategy_combinations_find_the_optimum_of_the_sizing_toy(options):
     res = GA(patience=80, **options).solve(sections(), seed=4, maxiter=200)
     assert res.feasible and tuple(res.x) == (4.0, 2.0) and res.f == pytest.approx(8.0)
@@ -176,8 +200,15 @@ def test_custom_operators_are_called_with_documented_arguments_and_shape_the_res
     seen = {"selection": [], "crossover": [], "mutation": []}
 
     def select(scores, n, rng, ctx, bias=0):
-        seen["selection"].append((scores.shape, n, isinstance(rng, np.random.Generator),
-                                  isinstance(ctx, GAContext), bias))
+        seen["selection"].append(
+            (
+                scores.shape,
+                n,
+                isinstance(rng, np.random.Generator),
+                isinstance(ctx, GAContext),
+                bias,
+            )
+        )
         return np.full(n, int(np.argmin(scores)))  # always the best
 
     def cross(a, b, rng, ctx, value=3.0):
@@ -192,10 +223,18 @@ def test_custom_operators_are_called_with_documented_arguments_and_shape_the_res
     problem = sections()
     original = problem.obj
     problem.obj = lambda x: (visited.append(tuple(x)), original(x))[1]
-    res = GA(pop_size=8, selection=select, selection_params={"bias": 7}, crossover=cross,
-             crossover_params={"value": 3.0}, crossover_rate=1.0, mutation=mutate,
-             mutation_params={"shift": 2}, mutation_rate=0.3,
-             patience=3).solve(problem, seed=0, maxiter=4)
+    res = GA(
+        pop_size=8,
+        selection=select,
+        selection_params={"bias": 7},
+        crossover=cross,
+        crossover_params={"value": 3.0},
+        crossover_rate=1.0,
+        mutation=mutate,
+        mutation_params={"shift": 2},
+        mutation_rate=0.3,
+        patience=3,
+    ).solve(problem, seed=0, maxiter=4)
     assert all(seen.values())
     assert seen["selection"][0][1:] == (6, True, True, 7)  # 3 pairs for 5 offspring
     assert seen["crossover"][0][2] == 3.0 and seen["mutation"][0][1:] == (0.3, 2)
@@ -214,15 +253,17 @@ def test_custom_mutation_decides_the_outcome():
         calls.append(len(pop))
         return np.tile(ctx.ub, (len(pop), 1))
 
-    GA(pop_size=6, mutation=to_max, mutation_rate=1.0, crossover_rate=0.0,
-       patience=3).solve(problem, seed=0, maxiter=4)
+    GA(pop_size=6, mutation=to_max, mutation_rate=1.0, crossover_rate=0.0, patience=3).solve(
+        problem, seed=0, maxiter=4
+    )
     assert calls and set(visited[6:]) <= {(8.0, 8.0)}  # offspring are always the maximum design
 
 
 def test_invalid_custom_operator_output_is_rejected():
     with pytest.raises(ValueError, match="crossover"):
         GA(crossover=lambda a, b, rng, ctx: (a[:1], b[:1]), crossover_rate=1.0).solve(
-            sections(), seed=0, maxiter=2)
+            sections(), seed=0, maxiter=2
+        )
     with pytest.raises(ValueError, match="selection"):
         GA(selection=lambda s, n, rng, ctx: np.full(n, 99)).solve(sections(), seed=0, maxiter=2)
     with pytest.raises(ValueError, match="mutation"):
@@ -243,15 +284,19 @@ def test_registered_operators_are_selectable_by_name():
         return pop + 1.0
 
     try:
-        res = GA(selection="test_best_only", crossover="test_copy", mutation="test_one_up",
-                 patience=5).solve(sections(), seed=0, maxiter=10)
+        res = GA(
+            selection="test_best_only", crossover="test_copy", mutation="test_one_up", patience=5
+        ).solve(sections(), seed=0, maxiter=10)
         assert res.feasible
         with pytest.raises(ValueError, match="already registered"):
             register_selection("test_best_only", best_only)
         register_selection("test_best_only", best_only, replace=True)
     finally:
-        for registry, name in ((SELECTIONS, "test_best_only"), (CROSSOVERS, "test_copy"),
-                               (MUTATIONS, "test_one_up")):
+        for registry, name in (
+            (SELECTIONS, "test_best_only"),
+            (CROSSOVERS, "test_copy"),
+            (MUTATIONS, "test_one_up"),
+        ):
             registry._ops.pop(name, None)
 
 
@@ -273,8 +318,9 @@ def test_elitism_never_loses_the_best_design():
         return rng.integers(0, len(scores), n)
 
     wreck = lambda pop, rng, ctx, rate: ctx.sample(rng, len(pop))  # noqa: E731 - random designs
-    GA(pop_size=10, elite=1, selection=spy, mutation=wreck, mutation_rate=1.0,
-       patience=100).solve(sections(), seed=3, maxiter=25)
+    GA(pop_size=10, elite=1, selection=spy, mutation=wreck, mutation_rate=1.0, patience=100).solve(
+        sections(), seed=3, maxiter=25
+    )
     assert len(best_per_generation) == 25
     assert all(b <= a + 1e-12 for a, b in zip(best_per_generation, best_per_generation[1:]))
 
@@ -287,14 +333,16 @@ def test_without_elitism_the_best_design_can_be_lost():
         return rng.integers(0, len(scores), n)
 
     wreck = lambda pop, rng, ctx, rate: ctx.sample(rng, len(pop))  # noqa: E731
-    GA(pop_size=10, elite=0, selection=spy, mutation=wreck, mutation_rate=1.0,
-       patience=100).solve(sections(), seed=3, maxiter=25)
+    GA(pop_size=10, elite=0, selection=spy, mutation=wreck, mutation_rate=1.0, patience=100).solve(
+        sections(), seed=3, maxiter=25
+    )
     assert any(b > a for a, b in zip(best_per_generation, best_per_generation[1:]))
 
 
 def test_evaluation_budget_and_restarts():
-    res = GA(pop_size=10, max_evals=40, patience=1000).solve(combinatorial()[0], seed=0,
-                                                              maxiter=500)
+    res = GA(pop_size=10, max_evals=40, patience=1000).solve(
+        combinatorial()[0], seed=0, maxiter=500
+    )
     assert res.n_evals <= 40 + 10 and "evaluation limit" in res.message
     res = GA(pop_size=6, restart_after=3, patience=1000).solve(sections(), seed=0, maxiter=20)
     assert res.feasible
@@ -303,13 +351,16 @@ def test_evaluation_budget_and_restarts():
 def test_deb_and_static_handling_return_feasible_catalogue_designs():
     for handling in ("deb", "static"):
         res = GA(constraint_handling=handling, penalty_factor=100.0).solve(
-            sections(), seed=2, maxiter=60)
+            sections(), seed=2, maxiter=60
+        )
         assert res.feasible and all(v in CATALOGUE for v in res.x)
 
 
 def test_vns_with_a_modular_inner_ga():
     p = sections()
-    res = VNS(maxiter=5, max_expansion=3,
-              solver_params=dict(selection="rank", crossover="uniform", mutation="neighbour")
-              ).solve(p, x0=[8.0, 8.0], seed=4, maxiter=20)
+    res = VNS(
+        maxiter=5,
+        max_expansion=3,
+        solver_params=dict(selection="rank", crossover="uniform", mutation="neighbour"),
+    ).solve(p, x0=[8.0, 8.0], seed=4, maxiter=20)
     assert res.feasible and all(v in CATALOGUE for v in res.x)

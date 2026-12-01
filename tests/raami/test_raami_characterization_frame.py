@@ -5,21 +5,40 @@ numerically cross-checked against hand calculations in test_raami_analytical_fra
 here they pin exact outputs (including utilization ratios from the EN 1993 member
 check) so refactoring changes are detected.
 """
+
 import io
 from contextlib import redirect_stdout
 
 import numpy as np
 import pytest
 
-from raami_helpers import (HEA, IPE, FixedSupport, FrameNode, LineLoad, PointLoad,
-                           Raami, SteelFrameMember, XYHingedSupport, YHingedSupport,
-                           cantilever, disp, portal_frame, reaction,
-                           simply_supported_beam, solve)
+from raami_helpers import (
+    HEA,
+    IPE,
+    FixedSupport,
+    FrameNode,
+    LineLoad,
+    PointLoad,
+    Raami,
+    SteelFrameMember,
+    XYHingedSupport,
+    YHingedSupport,
+    cantilever,
+    disp,
+    portal_frame,
+    reaction,
+    simply_supported_beam,
+    solve,
+)
 from metku.raami.frame_loads import LoadCase, LoadCombination, LoadIDs, PWLineLoad
 from metku.raami.frame_member import MemberGroup, MultiSpanSteelMember
 from metku.raami.frame_supports import Support, XHingedSupport
-from metku.raami.raami_enums import (LoadCaseEnum, LoadCombinationEnum, MemberTypeEnum,
-                                     SupportMethodEnum)
+from metku.raami.raami_enums import (
+    LoadCaseEnum,
+    LoadCombinationEnum,
+    MemberTypeEnum,
+    SupportMethodEnum,
+)
 from metku.raami.raami_functions import divide_line_segment
 
 
@@ -78,8 +97,14 @@ def test_support_with_unlinked_fem_node_reports_failure(capsys):
 # ---------------------------------------------------------------- loads ----
 class TestLoads:
     def test_load_ids(self):
-        assert LoadIDs == {"ULS": 0, "SLS_Characteristic": 1, "SLS_Frequent": 2,
-                           "SLS_Quasi_permanent": 3, "ACC": 4, "SELF-WEIGHT": 100}
+        assert LoadIDs == {
+            "ULS": 0,
+            "SLS_Characteristic": 1,
+            "SLS_Frequent": 2,
+            "SLS_Quasi_permanent": 3,
+            "ACC": 4,
+            "SELF-WEIGHT": 100,
+        }
 
     def test_load_ids_accept_both_spellings(self):
         """frame2d used LoadIDs.ULS / LoadIDs.Accidental (an Enum); raami used a dict."""
@@ -99,14 +124,23 @@ class TestLoads:
         solve(f, LoadIDs.ULS)
         assert m.MyEd is not None
 
-    @pytest.mark.parametrize("ltype,lead,comb,factor", [
-        ("live", True, "ULS", 1.5), ("live", False, "ULS", 1.05),
-        ("snow", False, "ULS", 1.05), ("wind", True, "ULS", 1.5),
-        ("wind", False, "ULS", 0.9), ("dead", True, "ULS", 1.15),
-        ("dead", False, "ULS", 1.15), ("live", True, "SLS", 1.0),
-        ("live", False, "SLS", 0.7), ("wind", False, "SLS", 0.6),
-        ("dead", True, "SLS", 1.0), ("other", True, "ULS", 1.0),
-    ])
+    @pytest.mark.parametrize(
+        "ltype,lead,comb,factor",
+        [
+            ("live", True, "ULS", 1.5),
+            ("live", False, "ULS", 1.05),
+            ("snow", False, "ULS", 1.05),
+            ("wind", True, "ULS", 1.5),
+            ("wind", False, "ULS", 0.9),
+            ("dead", True, "ULS", 1.15),
+            ("dead", False, "ULS", 1.15),
+            ("live", True, "SLS", 1.0),
+            ("live", False, "SLS", 0.7),
+            ("wind", False, "SLS", 0.6),
+            ("dead", True, "SLS", 1.0),
+            ("other", True, "ULS", 1.0),
+        ],
+    )
     def test_factored(self, ltype, lead, comb, factor):
         f, m = simply_supported_beam(q=0.0)
         ll = LineLoad(m, [-1, -1], "y", 0, ltype=ltype)
@@ -145,14 +179,21 @@ class TestLoads:
 
     def test_combination_adds_factored_loads_to_frame(self):
         f, m = simply_supported_beam(q=0.0, load_id=1)
-        f.loads.clear(); f.load_cases.clear(); f.load_ids.clear(); m.loads.clear()
+        f.loads.clear()
+        f.load_cases.clear()
+        f.load_ids.clear()
+        m.loads.clear()
         lc1 = LoadCase(1, [LineLoad(m, [-4, -4], "y", 1, ltype="dead", name="G")])
         lc2 = LoadCase(2, [LineLoad(m, [-6, -6], "y", 2, ltype="live", name="Q")])
         f.add(lc1)
         f.add(lc2)
         f.add(LoadCombination(10, "ULS", [lc1, lc2]))
         assert [(k, l.load_id, l.f) for k, l in f.loads.items()] == [
-            ("G", 1, 1.0), ("Q", 2, 1.0), ("G2", 10, 1.15), ("Q3", 10, 1.5)]
+            ("G", 1, 1.0),
+            ("Q", 2, 1.0),
+            ("G2", 10, 1.15),
+            ("Q3", 10, 1.5),
+        ]
         assert sorted(f.load_cases) == [1, 2, 10]
 
     def test_duplicate_load_names_are_renamed(self):
@@ -170,7 +211,10 @@ class TestLoads:
 
     def test_pwlineload_values_and_uniform_zone_forces(self):
         f, m = simply_supported_beam(q=0.0, nel=6)
-        f.loads.clear(); f.load_cases.clear(); f.load_ids.clear(); m.loads.clear()
+        f.loads.clear()
+        f.load_cases.clear()
+        f.load_ids.clear()
+        m.loads.clear()
         f.add(PWLineLoad(m, [-10, -20], 0.5, "y", 0))
         solve(f, 0, design=False)
         # total load: 3 elements at -10 and 3 elements at -20 N/mm over 1000 mm each
@@ -178,7 +222,10 @@ class TestLoads:
 
     def test_trapezoidal_line_load_resultant(self):
         f, m = simply_supported_beam(q=0.0, nel=6)
-        f.loads.clear(); f.load_cases.clear(); f.load_ids.clear(); m.loads.clear()
+        f.loads.clear()
+        f.load_cases.clear()
+        f.load_ids.clear()
+        m.loads.clear()
         f.add(LineLoad(m, [-10, -20], "y", 0))
         solve(f, 0, design=False)
         assert reaction(f, f.nodes[0], 0)[1] + reaction(f, f.nodes[1], 0)[1] == pytest.approx(90000)
@@ -189,7 +236,8 @@ class TestLoads:
         """A local-axis line load on a vertical member acts horizontally."""
         f = Raami("col")
         n1, n2 = FrameNode(0, 0), FrameNode(0, 3000)
-        f.add(n1); f.add(n2)
+        f.add(n1)
+        f.add(n2)
         c = SteelFrameMember([n1, n2], IPE(200), "column", nel=3)
         f.add(c)
         f.add(FixedSupport(n1))
@@ -228,7 +276,12 @@ class TestRaamiModel:
     def test_symmetry_detection(self):
         f, ns, (c1, b, c2) = portal_frame()
         f.symmetry()
-        assert [(n.node_id, n.symmetry_node.node_id) for n in f.nodes] == [(0, 3), (1, 2), (2, 1), (3, 0)]
+        assert [(n.node_id, n.symmetry_node.node_id) for n in f.nodes] == [
+            (0, 3),
+            (1, 2),
+            (2, 1),
+            (3, 0),
+        ]
         assert c1.symmetry_pair is c2 and c2.symmetry_pair is c1
         assert b.symmetry_pair is None
 
@@ -307,6 +360,7 @@ class TestRaamiModel:
 
     def test_plot_smoke(self):
         import matplotlib.pyplot as plt
+
         f, ns, mems = portal_frame()
         solve(f)
         f.plot(show=False)
@@ -329,18 +383,29 @@ class TestPinnedResults:
     def test_cantilever(self):
         f, m = cantilever()
         solve(f)
-        np.testing.assert_allclose(disp(f.nodes[1], 0), [0, -11.027657570311725, -5.5138287852e-3],
-                                   rtol=1e-9, atol=1e-12)
+        np.testing.assert_allclose(
+            disp(f.nodes[1], 0), [0, -11.027657570311725, -5.5138287852e-3], rtol=1e-9, atol=1e-12
+        )
         assert m.utilization[0] == pytest.approx(0.1915055301666307, rel=1e-8)
-        np.testing.assert_allclose(reaction(f, f.nodes[0], 0), [0, 5000, 1.5e7], rtol=1e-9, atol=1e-6)
+        np.testing.assert_allclose(
+            reaction(f, f.nodes[0], 0), [0, 5000, 1.5e7], rtol=1e-9, atol=1e-6
+        )
 
     def test_portal_frame(self):
         f, ns, (c1, b, c2) = portal_frame()
         solve(f)
-        np.testing.assert_allclose(disp(ns[1], 0), [0.0684698994, -0.1983208294, -0.0043106345], rtol=1e-7)
-        np.testing.assert_allclose(disp(ns[2], 0), [-0.0684698994, -0.1983208294, 0.0043106345], rtol=1e-7)
-        np.testing.assert_allclose(reaction(f, ns[0], 0), [26143.759601, 80000, -34718815.94], rtol=1e-7)
-        np.testing.assert_allclose(reaction(f, ns[3], 0), [-26143.759601, 80000, 34718815.94], rtol=1e-7)
+        np.testing.assert_allclose(
+            disp(ns[1], 0), [0.0684698994, -0.1983208294, -0.0043106345], rtol=1e-7
+        )
+        np.testing.assert_allclose(
+            disp(ns[2], 0), [-0.0684698994, -0.1983208294, 0.0043106345], rtol=1e-7
+        )
+        np.testing.assert_allclose(
+            reaction(f, ns[0], 0), [26143.759601, 80000, -34718815.94], rtol=1e-7
+        )
+        np.testing.assert_allclose(
+            reaction(f, ns[3], 0), [-26143.759601, 80000, 34718815.94], rtol=1e-7
+        )
         assert c1.utilization[0] == pytest.approx(0.2642653149353291, rel=1e-8)
         assert b.utilization[0] == pytest.approx(0.24915556959105117, rel=1e-8)
         assert c2.utilization[0] == pytest.approx(0.26426531493534366, rel=1e-8)
@@ -365,7 +430,9 @@ class TestPinnedResults:
         assert sorted(c1.utilization) == [0, 1]
         assert c1.utilization[1] == pytest.approx(0.021621335965544365, rel=1e-6)
         assert b.utilization[1] == pytest.approx(0.011954426799165186, rel=1e-6)
-        np.testing.assert_allclose(reaction(f, ns[0], 1), [-2510.12214, -1077.84347, 5715410.88], rtol=1e-6)
+        np.testing.assert_allclose(
+            reaction(f, ns[0], 1), [-2510.12214, -1077.84347, 5715410.88], rtol=1e-6
+        )
 
     def test_design_false_skips_utilization(self):
         f, m = simply_supported_beam()
@@ -435,11 +502,19 @@ class TestSteelFrameMember:
     def test_element_types_by_member_type(self):
         from metku.raami.fem_bridge import BeamElement as EBBeam
         from metku.raami.fem_bridge import RodElement as Rod
-        for mtype, cls in (("beam", EBBeam), ("column", EBBeam), ("bar", Rod), ("brace", Rod),
-                           ("top_chord", EBBeam), ("bottom_chord", EBBeam)):
+
+        for mtype, cls in (
+            ("beam", EBBeam),
+            ("column", EBBeam),
+            ("bar", Rod),
+            ("brace", Rod),
+            ("top_chord", EBBeam),
+            ("bottom_chord", EBBeam),
+        ):
             f = Raami()
             a, b = FrameNode(0, 0), FrameNode(2000, 0)
-            f.add(a); f.add(b)
+            f.add(a)
+            f.add(b)
             m = SteelFrameMember([a, b], IPE(200), mtype, nel=2)
             f.add(m)
             f.generate_fem()
@@ -448,7 +523,8 @@ class TestSteelFrameMember:
     def test_hinge_release_flags_on_end_elements(self):
         f = Raami()
         a, b = FrameNode(0, 0), FrameNode(4000, 0)
-        f.add(a); f.add(b)
+        f.add(a)
+        f.add(b)
         m = SteelFrameMember([a, b], IPE(200), "beam", nel=2, hinges=[True, True])
         f.add(m)
         f.generate_fem()
@@ -456,9 +532,14 @@ class TestSteelFrameMember:
         assert m.fem_elements[-1].releases == [5]
         assert m.robot_releases() == "ELEments 1 ORIgin RY END RY\n"
 
-    @pytest.mark.parametrize("hinges,expected", [
-        ([True, False], "ELEments 1 ORIgin RY \n"), ([False, True], "ELEments 1 END RY \n"),
-        ([False, False], None)])
+    @pytest.mark.parametrize(
+        "hinges,expected",
+        [
+            ([True, False], "ELEments 1 ORIgin RY \n"),
+            ([False, True], "ELEments 1 END RY \n"),
+            ([False, False], None),
+        ],
+    )
     def test_robot_releases(self, hinges, expected):
         f = Raami()
         a, b = FrameNode(0, 0), FrameNode(4000, 0)
@@ -475,6 +556,7 @@ class TestSteelFrameMember:
         """Bug B8: make_section's default material is the grade name 'S355', which the section
         constructors (numeric fy) rejected."""
         from metku.sections.steel.catalogue import make_section
+
         assert make_section("IPE 300").fy == 355
         assert make_section("IPE 300", "S420").fy == 420
         assert make_section("HE 200 A", 275.0).fy == 275
@@ -506,6 +588,7 @@ class TestSteelFrameMember:
     def test_memberless_cost_uses_section_cost(self):
         """FrameMember.cost falls back to length*section cost when no design member exists."""
         from metku.raami.frame_member import FrameMember
+
         a, b = FrameNode(0, 0), FrameNode(1000, 0)
         sec = IPE(200)
         assert FrameMember([a, b], sec).cost() == pytest.approx(1000 * sec.cost())
@@ -525,8 +608,9 @@ class TestMemberGroup:
 class TestMultiSpanSteelMember:
     def make(self):
         nn = [FrameNode(0, 0), FrameNode(3000, 4000), FrameNode(6000, 8000)]
-        return MultiSpanSteelMember(nn, HEA(200), "column", mem_id="M", nel=[2, 3], lcr=[0.7, 0.9],
-                                    sway=True)
+        return MultiSpanSteelMember(
+            nn, HEA(200), "column", mem_id="M", nel=[2, 3], lcr=[0.7, 0.9], sway=True
+        )
 
     def test_construction(self):
         ms = self.make()
@@ -554,8 +638,7 @@ class TestMultiSpanSteelMember:
         ms = self.make()
         ms.calc_nodal_coordinates()
         assert len(ms.global_node_coords) == 6
-        np.testing.assert_allclose(ms.local_node_coords,
-                                   [0, 0.25, 0.5, 2 / 3, 5 / 6, 1.0])
+        np.testing.assert_allclose(ms.local_node_coords, [0, 0.25, 0.5, 2 / 3, 5 / 6, 1.0])
 
     def test_buckling_length_factors_reach_submembers(self):
         ms = self.make()
@@ -608,8 +691,23 @@ def test_enums():
     assert [e.value for e in MemberTypeEnum] == ["COLUMN", "BEAM", "BRACE"]
     assert [e.value for e in SupportMethodEnum] == ["REM", "ZERO"]
     assert [e.value for e in LoadCaseEnum] == [
-        "PERMANENT", "IMPOSED_A", "IMPOSED_B", "IMPOSED_C", "IMPOSED_D", "IMPOSED_E", "SNOW", "WIND"]
-    assert [e.value for e in LoadCombinationEnum] == ["ULS", "SLS_CH", "SLS_FR", "SLS_QP", "FIRE", "ACC"]
+        "PERMANENT",
+        "IMPOSED_A",
+        "IMPOSED_B",
+        "IMPOSED_C",
+        "IMPOSED_D",
+        "IMPOSED_E",
+        "SNOW",
+        "WIND",
+    ]
+    assert [e.value for e in LoadCombinationEnum] == [
+        "ULS",
+        "SLS_CH",
+        "SLS_FR",
+        "SLS_QP",
+        "FIRE",
+        "ACC",
+    ]
     assert MemberTypeEnum.COLUMN == "COLUMN"
     assert MemberTypeEnum("COLUMN") is MemberTypeEnum.COLUMN
     with pytest.raises(ValueError):

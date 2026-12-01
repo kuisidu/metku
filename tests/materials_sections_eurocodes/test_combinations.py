@@ -14,7 +14,12 @@ from pytest import approx
 import metku.eurocodes.gen1.en1993.en1993_1_1 as ec3
 from metku.common.edition import EurocodeGen as NeutralGen
 from metku.eurocodes.common import (
-    EditionMismatchError, EN1993Part1_1, EurocodeGen, available_parts, get_code)
+    EditionMismatchError,
+    EN1993Part1_1,
+    EurocodeGen,
+    available_parts,
+    get_code,
+)
 from metku.eurocodes.gen1.national_annex import FI, get_national_annex
 from metku.eurocodes.gen2.national_annex import get_national_annex as get_gen2_annex
 from metku.materials.steel import Steel
@@ -68,9 +73,16 @@ class TestMaterialToSectionToDesign:
         assert s.MRd == approx(ec3.bending_resistance(s.Wply, mat.fy))
         assert s.VRd == approx(ec3.shear_resistance(s.Ashear[1], mat.fy))
 
-    @pytest.mark.parametrize("maker", [lambda fy: IPE(300, fy=fy), lambda fy: RHS(200, 100, 8, fy=fy),
-                                       lambda fy: CHS(168.3, 6.3, fy=fy), lambda fy: WISection(500, 8, 200, 12, fy=fy)],
-                             ids=["IPE", "RHS", "CHS", "WI"])
+    @pytest.mark.parametrize(
+        "maker",
+        [
+            lambda fy: IPE(300, fy=fy),
+            lambda fy: RHS(200, 100, 8, fy=fy),
+            lambda fy: CHS(168.3, 6.3, fy=fy),
+            lambda fy: WISection(500, 8, 200, 12, fy=fy),
+        ],
+        ids=["IPE", "RHS", "CHS", "WI"],
+    )
     def test_resistance_scales_linearly_with_fy(self, maker):
         a, b = maker(235), maker(355)
         assert b.NRd / a.NRd == approx(355 / 235)
@@ -197,7 +209,12 @@ class TestEditions:
 
     def test_gen2_skeleton_satisfies_protocol_but_is_unimplemented(self):
         import metku.eurocodes.gen2.en1993.en1993_1_1 as g2
-        assert isinstance(g2, EN1993Part1_1) and g2.EDITION is EurocodeGen.GEN2 and g2.IMPLEMENTED is False
+
+        assert (
+            isinstance(g2, EN1993Part1_1)
+            and g2.EDITION is EurocodeGen.GEN2
+            and g2.IMPLEMENTED is False
+        )
         with pytest.raises(NotImplementedError):
             g2.epsilon(355)
 
@@ -224,7 +241,8 @@ class TestLayering:
             "metku.eurocodes.gen1.en1995.en1995_1_1, metku.eurocodes.gen1.en1995.en1995_1_2\n"
             "bad = [m for m in sys.modules if m.startswith(('metku.sections', 'metku.structures', "
             "'metku.raami', 'metku.optimization'))]\n"
-            "assert not bad, bad\n")
+            "assert not bad, bad\n"
+        )
         assert proc.returncode == 0, proc.stderr
 
     def test_materials_do_not_import_sections_or_structures(self):
@@ -232,7 +250,8 @@ class TestLayering:
             "import sys\n"
             "import metku.materials.steel, metku.materials.timber_data, metku.materials.base\n"
             "bad = [m for m in sys.modules if m.startswith(('metku.sections', 'metku.structures', 'metku.raami'))]\n"
-            "assert not bad, bad\n")
+            "assert not bad, bad\n"
+        )
         assert proc.returncode == 0, proc.stderr
 
     def test_sections_use_the_seam_only(self):
@@ -242,7 +261,8 @@ class TestLayering:
             "from metku.sections import design_codes\n"
             "assert not [m for m in sys.modules if m.startswith('metku.eurocodes')]\n"
             "design_codes.get_design_code('steel'); design_codes.get_design_code('timber')\n"
-            "assert 'metku.eurocodes.gen1.en1993.section_code' in sys.modules\n")
+            "assert 'metku.eurocodes.gen1.en1993.section_code' in sys.modules\n"
+        )
         assert proc.returncode == 0, proc.stderr
 
     def test_default_edition_is_never_implicit(self):

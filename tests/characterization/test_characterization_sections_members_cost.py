@@ -1,11 +1,17 @@
-﻿"""Characterization tests for cost, sections, SteelMember, TimberMember and RHS joints (current behaviour)."""
-import numpy as np
+"""Characterization tests for cost, sections, SteelMember, TimberMember and RHS joints (current behaviour)."""
+
 from metku.eurocodes.common import EurocodeGen
 import pytest
 from pytest import approx
 
-from metku.cost.workshop import (BlastingCost, CuttingCost, PaintingCost, AssemblingCostWeld, annual_cost)
-from metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints import RHSJoint, RHSKGapJoint, eccentricity
+from metku.cost.workshop import (
+    BlastingCost,
+    CuttingCost,
+    PaintingCost,
+    AssemblingCostWeld,
+    annual_cost,
+)
+from metku.eurocodes.gen1.en1993.en1993_1_8.rhs_joints import RHSKGapJoint, eccentricity
 from metku.materials.timber_data import T, Timber
 from metku.sections.steel.CHS import CHS
 from metku.sections.steel.ISection import IPE, HEA, HEB
@@ -80,7 +86,9 @@ class TestSections:
 class TestSteelMember:
     @pytest.fixture
     def col(self):
-        return SteelMember(IPE(300), 5000, Lcr=[1.0, 1.0], mtype="column", code_edition=EurocodeGen.GEN1)
+        return SteelMember(
+            IPE(300), 5000, Lcr=[1.0, 1.0], mtype="column", code_edition=EurocodeGen.GEN1
+        )
 
     def test_weight(self, col):
         assert col.fy() == 355.0
@@ -106,7 +114,14 @@ class TestTimber:
         assert s.Wel == approx([666667, 333333], rel=1e-4)
 
     def test_member_design_strengths(self):
-        m = TimberMember(TimberSection(100, 200, T.C24), Timber(T.C24), 3000, "mt", 1, code_edition=EurocodeGen.GEN1)
+        m = TimberMember(
+            TimberSection(100, 200, T.C24),
+            Timber(T.C24),
+            3000,
+            "mt",
+            1,
+            code_edition=EurocodeGen.GEN1,
+        )
         assert m.kmod == 0.8
         assert m.fc0d == approx(12.9231, rel=1e-4)
         assert m.fvd == approx(2.46154, rel=1e-4)  # 0.8*4.0/1.3, C24 fv,k = 4.0
@@ -116,14 +131,28 @@ class TestTimber:
         assert m.E0mean == 11000
 
     def test_member_glulam(self):
-        m = TimberMember(TimberSection(115, 315, T.GL28c), Timber(T.GL28c), 6000, "perm", 2, code_edition=EurocodeGen.GEN1)
+        m = TimberMember(
+            TimberSection(115, 315, T.GL28c),
+            Timber(T.GL28c),
+            6000,
+            "perm",
+            2,
+            code_edition=EurocodeGen.GEN1,
+        )
         assert m.kmod == 0.6
         assert m.fc0d == approx(11.52, rel=1e-4)
         assert m.fvd == approx(1.296, rel=1e-4)
 
     def test_fmd_needs_frame_parent(self):
         # pins existing coupling: bending strength needs a parent/frame providing MEdY
-        m = TimberMember(TimberSection(100, 200, T.C24), Timber(T.C24), 3000, "mt", 1, code_edition=EurocodeGen.GEN1)
+        m = TimberMember(
+            TimberSection(100, 200, T.C24),
+            Timber(T.C24),
+            3000,
+            "mt",
+            1,
+            code_edition=EurocodeGen.GEN1,
+        )
         with pytest.raises(AttributeError):
             m.fmd
 
@@ -151,5 +180,3 @@ class TestRHSJoint:
 
     def test_eccentricity_function(self):
         assert eccentricity(150, 100, 100, 5, 5, 20) == approx(-23.9341, rel=1e-4)
-
-

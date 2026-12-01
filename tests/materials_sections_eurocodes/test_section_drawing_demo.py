@@ -38,16 +38,21 @@ def _drawable_classes():
             yield sub
             yield from walk(sub)
 
-    return {c for c in walk(SectionDrawing)
-            if c.__module__.startswith("metku.sections") and not inspect.isabstract(c)
-            and c.__name__ not in NOT_STANDALONE}
+    return {
+        c
+        for c in walk(SectionDrawing)
+        if c.__module__.startswith("metku.sections")
+        and not inspect.isabstract(c)
+        and c.__name__ not in NOT_STANDALONE
+    }
 
 
 def test_every_drawable_section_class_has_a_demo_example():
     """Add new section types to examples/section_drawing_demo.py (build_examples)."""
     examples = [section for _, section, _ in _load().build_examples()]
-    missing = sorted(c.__name__ for c in _drawable_classes()
-                     if not any(isinstance(s, c) for s in examples))
+    missing = sorted(
+        c.__name__ for c in _drawable_classes() if not any(isinstance(s, c) for s in examples)
+    )
     assert not missing, f"section classes without a demo example: {missing}"
 
 

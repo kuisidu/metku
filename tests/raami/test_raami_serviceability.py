@@ -3,12 +3,22 @@
 Deflection is measured relative to the chord between the member ends, drift is the relative
 transverse displacement of the member ends (both dimension-agnostic).
 """
+
 import numpy as np
 import pytest
 
-from raami_helpers import (E_STEEL, IPE, FixedSupport, FrameNode, LineLoad, PointLoad, Raami,
-                           SteelFrameMember, XYHingedSupport, YHingedSupport, portal_frame,
-                           simply_supported_beam, solve)
+from raami_helpers import (
+    E_STEEL,
+    IPE,
+    FixedSupport,
+    FrameNode,
+    PointLoad,
+    Raami,
+    SteelFrameMember,
+    portal_frame,
+    simply_supported_beam,
+    solve,
+)
 
 
 def test_beam_deflection_matches_beam_theory_and_limit():

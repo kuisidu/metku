@@ -3,6 +3,7 @@
 Known-broken modules are listed in KNOWN_BROKEN with the observed reason and are
 xfail(strict=True): fixing one makes the test fail until it is removed from the list.
 """
+
 import os
 import subprocess
 import sys
@@ -31,7 +32,8 @@ def _modules():
 
 PARAMS = [
     pytest.param(m, id=m, marks=pytest.mark.xfail(reason=KNOWN_BROKEN[m], strict=True))
-    if m in KNOWN_BROKEN else pytest.param(m, id=m)
+    if m in KNOWN_BROKEN
+    else pytest.param(m, id=m)
     for m in _modules()
 ]
 
@@ -39,6 +41,12 @@ PARAMS = [
 @pytest.mark.parametrize("module", PARAMS)
 def test_cold_import_all(module):
     env = dict(os.environ, MPLBACKEND="Agg")
-    res = subprocess.run([sys.executable, "-c", f"import {module}"], cwd=ROOT, env=env,
-                         capture_output=True, text=True, timeout=300)
+    res = subprocess.run(
+        [sys.executable, "-c", f"import {module}"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     assert res.returncode == 0, res.stderr[-600:]

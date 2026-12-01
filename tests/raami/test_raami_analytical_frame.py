@@ -4,13 +4,29 @@ Units: mm, N, MPa. Tolerances are tight where the FEM is exact (beam elements
 with exact shape functions) and ~1-2 % where the hand formula neglects axial
 deformation.
 """
+
 import numpy as np
 import pytest
 
-from raami_helpers import (E_STEEL, HEA, IPE, FixedSupport, FrameNode, LineLoad,
-                           PointLoad, Raami, SteelFrameMember, XYHingedSupport,
-                           YHingedSupport, cantilever, disp, portal_frame,
-                           reaction, simply_supported_beam, solve)
+from raami_helpers import (
+    E_STEEL,
+    HEA,
+    IPE,
+    FixedSupport,
+    FrameNode,
+    LineLoad,
+    PointLoad,
+    Raami,
+    SteelFrameMember,
+    XYHingedSupport,
+    YHingedSupport,
+    cantilever,
+    disp,
+    portal_frame,
+    reaction,
+    simply_supported_beam,
+    solve,
+)
 from metku.raami.frame_loads import LoadCase, LoadCombination
 
 
@@ -91,6 +107,7 @@ def test_inclined_member_statics():
     assert m.NEd[0] == pytest.approx(5 * P / 3, rel=1e-6)
     assert m.MyEd[0] == pytest.approx(0, abs=1e-2)
 
+
 def test_portal_frame_fixed_bases_udl():
     H, L, q = 4000.0, 8000.0, -20.0
     f, ns, (c1, b, c2) = portal_frame(H=H, L=L, q=q)
@@ -151,8 +168,7 @@ def test_portal_frame_sway_load():
     c = 6 * E_STEEL * Ib / L
     # unknowns theta, delta. Joint equilibrium: (2a + c) theta - 3a/h delta = 0.
     # Shear equilibrium per column: a (6 delta/h - 3 theta)/h = P/2.
-    A = np.array([[2 * a + c, -3 * a / H],
-                  [-3 * a / H, 6 * a / H**2]])
+    A = np.array([[2 * a + c, -3 * a / H], [-3 * a / H, 6 * a / H**2]])
     theta, delta = np.linalg.solve(A, [0.0, P / 2])
     assert disp(ns[1], 0)[0] == pytest.approx(delta, rel=0.01)
     assert abs(disp(ns[1], 0)[2]) == pytest.approx(abs(theta), rel=0.02)

@@ -5,6 +5,7 @@ refactoring that moves or removes a dependency is visible. Module-level detail (
 eurocodes.gen1 paths) is recorded in the test as well but only the top-level packages are
 asserted to avoid breaking when other sessions move code inside a package.
 """
+
 import ast
 import os
 import subprocess
@@ -17,9 +18,23 @@ import raami_helpers  # noqa: F401
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 RAAMI_DIR = os.path.join(ROOT, "metku", "raami")
 
-MODULES = ["raami", "frame_member", "frame_loads", "frame_supports", "frame_node", "raami_functions",
-           "exports", "raami_enums", "raami_plane_truss", "raami_simple_truss", "raami_portal_truss",
-           "raami_vierendeel", "raami_truss_opt", "fem_bridge", "frame_builders"]
+MODULES = [
+    "raami",
+    "frame_member",
+    "frame_loads",
+    "frame_supports",
+    "frame_node",
+    "raami_functions",
+    "exports",
+    "raami_enums",
+    "raami_plane_truss",
+    "raami_simple_truss",
+    "raami_portal_truss",
+    "raami_vierendeel",
+    "raami_truss_opt",
+    "fem_bridge",
+    "frame_builders",
+]
 
 # Packages outside raami that raami modules import (per module), as of this characterization.
 # The FEM is reached only through fem_bridge (framefem.interface / framefem.native).
@@ -59,21 +74,31 @@ def external_imports():
 @pytest.mark.parametrize("module", MODULES)
 def test_module_imports_in_fresh_interpreter(module):
     """Every raami module must import on its own (no bootstrap import order needed)."""
-    proc = subprocess.run([sys.executable, "-c", f"import metku.raami.{module}"], cwd=ROOT,
-                          capture_output=True, text=True, timeout=300)
+    proc = subprocess.run(
+        [sys.executable, "-c", f"import metku.raami.{module}"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     assert proc.returncode == 0, proc.stderr[-2000:]
 
 
 def test_package_init_imports_nothing():
-    code = ("import sys, metku.raami; "
-            "sys.exit(1 if any(m.startswith('metku.raami.') for m in sys.modules) else 0)")
-    proc = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,
-                          timeout=300)
+    code = (
+        "import sys, metku.raami; "
+        "sys.exit(1 if any(m.startswith('metku.raami.') for m in sys.modules) else 0)"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=300
+    )
     assert proc.returncode == 0, proc.stderr[-2000:]
 
 
 def test_all_raami_modules_are_covered():
-    on_disk = {fn[:-3] for fn in os.listdir(RAAMI_DIR) if fn.endswith(".py") and fn != "__init__.py"}
+    on_disk = {
+        fn[:-3] for fn in os.listdir(RAAMI_DIR) if fn.endswith(".py") and fn != "__init__.py"
+    }
     assert on_disk == set(MODULES)
 
 
@@ -84,16 +109,28 @@ def test_external_package_dependencies_are_pinned():
 
 def test_external_package_union():
     union = set().union(*EXTERNAL_PACKAGES.values())
-    assert union == {"cost", "eurocodes", "framefem", "helpers", "materials", "optimization",
-                     "sections", "structures"}
+    assert union == {
+        "cost",
+        "eurocodes",
+        "framefem",
+        "helpers",
+        "materials",
+        "optimization",
+        "sections",
+        "structures",
+    }
     # no raami module imports 'frame2d' / 'truss2d' (the deleted legacy packages)
-    assert not any(m.startswith(("metku.frame2d", "metku.truss2d"))
-                   for mods in external_imports().values() for m in mods)
+    assert not any(
+        m.startswith(("metku.frame2d", "metku.truss2d"))
+        for mods in external_imports().values()
+        for m in mods
+    )
 
 
 def test_imported_external_modules_exist():
     """Every recorded external import resolves (catches half-moved eurocodes paths etc.)."""
     import importlib
+
     for fn, mods in external_imports().items():
         for m in mods:
             try:

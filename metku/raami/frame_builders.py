@@ -1,8 +1,8 @@
 """Parametric frame builders for raami (ports of the frame2d generators)."""
+
 from metku.raami.frame_member import SteelFrameMember
 from metku.raami.frame_node import FrameNode
-from metku.raami.frame_supports import (FixedSupport, XHingedSupport,
-                                        XYHingedSupport, YHingedSupport)
+from metku.raami.frame_supports import FixedSupport, XHingedSupport, XYHingedSupport, YHingedSupport
 from metku.raami.raami import Raami
 from metku.sections.steel.ISection import HEA, IPE
 
@@ -15,9 +15,18 @@ _SUPPORTS = {
 }
 
 
-def simple_frame(storeys, bays, storey_height, bay_width, supports="fixed",
-                 column_profile=None, beam_profile=None, nel=4, name="simple_frame",
-                 create_beams=True):
+def simple_frame(
+    storeys,
+    bays,
+    storey_height,
+    bay_width,
+    supports="fixed",
+    column_profile=None,
+    beam_profile=None,
+    nel=4,
+    name="simple_frame",
+    create_beams=True,
+):
     """Build a rectangular multi-storey, multi-bay frame (units mm).
 
     Nodes are numbered column line by column line, bottom to top. Columns are
@@ -51,15 +60,13 @@ def simple_frame(storeys, bays, storey_height, bay_width, supports="fixed",
     columns, beams = [], []
     for i in range(bays + 1):
         for j in range(storeys):
-            col = SteelFrameMember([grid[i][j], grid[i][j + 1]], column_profile,
-                                   "column", nel=nel)
+            col = SteelFrameMember([grid[i][j], grid[i][j + 1]], column_profile, "column", nel=nel)
             frame.add(col)
             columns.append(col)
     if create_beams:
         for j in range(1, storeys + 1):
             for i in range(bays):
-                beam = SteelFrameMember([grid[i][j], grid[i + 1][j]], beam_profile,
-                                        "beam", nel=nel)
+                beam = SteelFrameMember([grid[i][j], grid[i + 1][j]], beam_profile, "beam", nel=nel)
                 frame.add(beam)
                 beams.append(beam)
 

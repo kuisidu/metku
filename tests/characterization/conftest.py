@@ -4,6 +4,7 @@ The core domain packages (materials, sections, eurocodes) have circular imports 
 interpreter can fail. Importing the packages below in this order is the known-good
 sequence. The fresh-interpreter behaviour is pinned separately in test_imports.py.
 """
+
 import os
 import sys
 

@@ -1,4 +1,5 @@
 """The usage example of docs/optimization-architecture.md runs and gives the stated optimum."""
+
 import contextlib
 import io
 import re
@@ -34,5 +35,5 @@ def test_ga_operator_example_runs_and_gives_the_stated_optimum():
     assert [" ".join(ln.split()[:2]) for ln in lines] == ["by name", "own callables"]
     assert all("f = 8.0" in ln and "feasible = True" in ln for ln in lines)
     from metku.optimization.solvers.ga_operators import MUTATIONS
-    MUTATIONS._ops.pop("one_step", None)  # the example registers it at import level
 
+    MUTATIONS._ops.pop("one_step", None)  # the example registers it at import level

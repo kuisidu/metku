@@ -8,6 +8,7 @@ nodes 2 and 4, |sigma| <= 25 ksi, |u| <= 2 in, A >= 0.1 in^2.
 Published continuous optimum: W = 5060.85 lb with
 A = [30.52, 0.1, 23.20, 15.22, 0.1, 0.551, 7.457, 21.04, 21.53, 0.1] in^2.
 """
+
 import functools
 import warnings
 
@@ -52,7 +53,9 @@ def analyse(areas):
         ),
         supports=tuple(Support(node=n, fixed=(Dof.UX, Dof.UY)) for n in (4, 5)),
         load_cases=(
-            LoadCase(id=1, nodal_loads=(NodalLoad(node=1, fy=-100.0), NodalLoad(node=3, fy=-100.0))),
+            LoadCase(
+                id=1, nodal_loads=(NodalLoad(node=1, fy=-100.0), NodalLoad(node=3, fy=-100.0))
+            ),
         ),
     )
     res = NativeSolver().solve_linear(model)[1]
@@ -65,6 +68,7 @@ def analyse(areas):
         ]
     )
     return stress, uy, lengths
+
 
 LENGTHS = analyse([10.0] * 10)[2]
 
@@ -130,18 +134,29 @@ def ten_bar_problem(smooth=False):
     if smooth:
         for i in range(10):
             for sign in (1.0, -1.0):
-                p.add(NonLinearConstraint(
-                    (lambda i, s: lambda x: s * analyse_cached(x)[0][i] - 25.0)(i, sign),
-                    "<", f"stress{i + 1}{'+' if sign > 0 else '-'}"))
+                p.add(
+                    NonLinearConstraint(
+                        (lambda i, s: lambda x: s * analyse_cached(x)[0][i] - 25.0)(i, sign),
+                        "<",
+                        f"stress{i + 1}{'+' if sign > 0 else '-'}",
+                    )
+                )
         for node in range(4):
             for sign in (1.0, -1.0):
-                p.add(NonLinearConstraint(
-                    (lambda n, s: lambda x: s * analyse_cached(x)[1][n] - 2.0)(node, sign),
-                    "<", f"uy{node + 1}{'+' if sign > 0 else '-'}"))
+                p.add(
+                    NonLinearConstraint(
+                        (lambda n, s: lambda x: s * analyse_cached(x)[1][n] - 2.0)(node, sign),
+                        "<",
+                        f"uy{node + 1}{'+' if sign > 0 else '-'}",
+                    )
+                )
         return p
     for i in range(10):
-        p.add(NonLinearConstraint(
-            (lambda i: lambda x: abs(analyse_cached(x)[0][i]) - 25.0)(i), "<", f"stress{i + 1}"))
+        p.add(
+            NonLinearConstraint(
+                (lambda i: lambda x: abs(analyse_cached(x)[0][i]) - 25.0)(i), "<", f"stress{i + 1}"
+            )
+        )
     p.add(NonLinearConstraint(lambda x: np.max(np.abs(analyse_cached(x)[1])) - 2.0, "<", "disp"))
     return p
 
@@ -158,6 +173,7 @@ def test_slp_with_finite_difference_provider_solves_ten_bar():
     analysis, no framework in the loop) and ends at a ten-bar optimum: the published one
     (5060.85 lb) or the neighbouring true local optimum at 5076.6 lb (A6 at its lower bound)."""
     from metku.optimization.solvers import SLP
+
     solver = SLP(move_limits=(0.1, 0.1), gamma=0.0)
     res = solver.solve(ten_bar_problem(smooth=True), x0=np.full(10, 10.0), maxiter=100, seed=0)
     stress, uy, _ = analyse(res.x)

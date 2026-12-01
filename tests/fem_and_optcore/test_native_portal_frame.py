@@ -27,7 +27,9 @@ FIXED = (Dof.UX, Dof.UY, Dof.RZ)
 def portal(nodal=(), beam_q=None):
     lines = () if beam_q is None else (LineLoad(element=1, q_start=beam_q, q_end=beam_q),)
     return FEMModel(
-        nodes=tuple(Node(id=k, x=x, y=y) for k, (x, y) in enumerate([(0, 0), (0, L), (L, L), (L, 0)])),
+        nodes=tuple(
+            Node(id=k, x=x, y=y) for k, (x, y) in enumerate([(0, 0), (0, L), (L, L), (L, 0)])
+        ),
         materials=(Material(id=1, youngs_modulus=E),),
         sections=(Section(id=1, area=A, inertia=I),),
         elements=tuple(

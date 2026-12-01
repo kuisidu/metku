@@ -70,8 +70,15 @@ class SequentialLinear(OptSolver):
         raise NotImplementedError
 
     # ---------------------------------------------------------------------- loop
-    def _solve(self, problem, x0=None, maxiter: int = -1, maxtime: float = -1, verb: bool = False,
-               **_ignored):
+    def _solve(
+        self,
+        problem,
+        x0=None,
+        maxiter: int = -1,
+        maxtime: float = -1,
+        verb: bool = False,
+        **_ignored,
+    ):
         opts = self.options
         maxiter = maxiter if maxiter > 0 else DEFAULT_MAXITER
         fs = function_set(problem)
@@ -115,15 +122,28 @@ class SequentialLinear(OptSolver):
             delta = self._range(x, space)
             dl = np.maximum(space.lb - x, -self.move_limits[0] * delta * var_scale)
             du = np.minimum(space.ub - x, self.move_limits[1] * delta * var_scale)
-            beta_cap = self.beta if self.beta <= 0 or not getattr(opts, "grow_beta", True) \
+            beta_cap = (
+                self.beta
+                if self.beta <= 0 or not getattr(opts, "grow_beta", True)
                 else max(self.beta, 1.5 * viol.max(initial=0.0))
+            )
             freeze_all = space.integer | space.discrete
             modes = (False, True) if self.discrete_aware and freeze_all.any() else (False,)
             accepted = converged = False
             trial = x
             for frozen in modes:
-                data = LinearizedStep(x, lin.grad_f, c, jac, is_eq, dl, du, beta_cap, rho,
-                                      freeze_all if frozen else np.zeros_like(freeze_all))
+                data = LinearizedStep(
+                    x,
+                    lin.grad_f,
+                    c,
+                    jac,
+                    is_eq,
+                    dl,
+                    du,
+                    beta_cap,
+                    rho,
+                    freeze_all if frozen else np.zeros_like(freeze_all),
+                )
                 sub = self._step(data, space)
                 if sub is None:
                     continue
@@ -138,11 +158,14 @@ class SequentialLinear(OptSolver):
                         rho = max(rho_new, 0.5 * (rho + rho_new), 1.0)
                 if opts.update_beta and 0 < beta_sol < 1:
                     self.beta = beta_sol
-                trial = space.snap(x + d) if self.discrete_aware \
-                    else np.clip(x + d, space.lb, space.ub)
+                trial = (
+                    space.snap(x + d) if self.discrete_aware else np.clip(x + d, space.lb, space.ub)
+                )
                 step = trial - x
-                if np.max(np.abs(step), initial=0.0) <= opts.x_tol * max(1.0, np.max(np.abs(x))) \
-                        and viol.max(initial=0.0) <= tol:
+                if (
+                    np.max(np.abs(step), initial=0.0) <= opts.x_tol * max(1.0, np.max(np.abs(x)))
+                    and viol.max(initial=0.0) <= tol
+                ):
                     converged = True
                     break
                 f_new, c_new, viol_new, g_new = evaluate(trial)
@@ -168,8 +191,9 @@ class SequentialLinear(OptSolver):
                     # a variable whose step reverses its direction is zig-zagging: shorten its
                     # own limit; a variable that keeps its direction recovers the limit
                     flipped = step * last_step < 0
-                    var_scale = np.where(flipped, var_scale * opts.shrink,
-                                         np.minimum(1.0, var_scale * opts.expand))
+                    var_scale = np.where(
+                        flipped, var_scale * opts.shrink, np.minimum(1.0, var_scale * opts.expand)
+                    )
                     var_scale = np.maximum(var_scale, MIN_VAR_SCALE)
                     last_step = step
                 x, f, viol = trial, f_new, viol_new
@@ -191,8 +215,9 @@ class SequentialLinear(OptSolver):
             self.move_limits_hist.append(self.move_limits.copy())
             self.history.append(self.best_f if self.best_x is not None else f)
             if verb:
-                logger.info("iter %d f = %.6g max violation = %.3g", it + 1, f,
-                            viol.max(initial=0.0))
+                logger.info(
+                    "iter %d f = %.6g max violation = %.3g", it + 1, f, viol.max(initial=0.0)
+                )
             if self.move_limits.max() < MIN_MOVE_LIMIT:
                 self.message = "move limits exhausted"
                 break
@@ -205,8 +230,9 @@ class SequentialLinear(OptSolver):
         self.message = self.message or "converged"
         return self.best_f, self.best_x
 
-    def _linearize(self, problem, fs, senses, x: np.ndarray,
-                   known: tuple[float, np.ndarray] | None = None) -> Linearization:
+    def _linearize(
+        self, problem, fs, senses, x: np.ndarray, known: tuple[float, np.ndarray] | None = None
+    ) -> Linearization:
         """Linearisation at ``x`` (``known = (f, g)`` when the trial evaluation is at hand, so
         that ``x`` is not evaluated again); with ``only_potential`` differentiates the
         near-active constraints only (the other rows stay zero, which keeps them trivially
@@ -224,8 +250,9 @@ class SequentialLinear(OptSolver):
         f, g = known if known is not None else provider.evaluate(fs, x)
         c, _, is_eq = normalize(senses, g)
         idx = [j for j in range(len(c)) if is_eq[j] or c[j] > -POT_ACT_TOL]
-        lin = provider.linearize(function_set(problem, idx), x,
-                                 known=(f, np.asarray(g, dtype=float)[idx]))
+        lin = provider.linearize(
+            function_set(problem, idx), x, known=(f, np.asarray(g, dtype=float)[idx])
+        )
         jac = np.zeros((len(c), len(x)))
         jac[idx] = lin.jac_g
         return Linearization(lin.f, np.asarray(g, dtype=float), lin.grad_f, jac)

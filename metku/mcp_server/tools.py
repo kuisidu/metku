@@ -90,7 +90,9 @@ def _catalogue() -> dict[str, Any]:
         "CHS": dict(c.chs_profiles),
     }
     index = {
-        (fam, dims(key)): key for fam, items in families.items() if fam in ("RHS", "SHS", "CHS")
+        (fam, dims(key)): key
+        for fam, items in families.items()
+        if fam in ("RHS", "SHS", "CHS")
         for key in items
     }
     return {"families": families, "index": index, "grades": c.mat}
@@ -118,7 +120,8 @@ def list_sections(request: ListSectionsRequest) -> ListSectionsResponse:
         needle = request.contains.strip().lower()
         names = [n for n in names if needle in n.lower()]
     return ListSectionsResponse(
-        names=names[: request.limit], total_matching=len(names), families=list(FAMILIES))
+        names=names[: request.limit], total_matching=len(names), families=list(FAMILIES)
+    )
 
 
 def _fy(grade: str) -> float:
@@ -143,7 +146,8 @@ def build_section(spec: Any) -> tuple[Any, str, str]:
         if fam is None:
             raise ValueError(
                 f"Cannot tell the section family of {spec.name!r}; use a name such as 'IPE 300', "
-                "'HE 200 A', 'RHS 200x100x8', 'SHS 100x100x5' or 'CHS 168.3x5'.")
+                "'HE 200 A', 'RHS 200x100x8', 'SHS 100x100x5' or 'CHS 168.3x5'."
+            )
         cat = _catalogue()
         if fam in ("IPE", "HE"):
             data = cat["families"][fam].get(name)
@@ -153,8 +157,10 @@ def build_section(spec: Any) -> tuple[Any, str, str]:
             return sec, name, fam
         key = cat["index"].get((fam, tuple(float(x) for x in re.findall(r"\d+(?:\.\d+)?", name))))
         if key is None:
-            raise ValueError(f"{spec.name!r} is not in the catalogue; see list_sections or give "
-                             "the dimensions instead.")
+            raise ValueError(
+                f"{spec.name!r} is not in the catalogue; see list_sections or give "
+                "the dimensions instead."
+            )
         d = cat["families"][fam][key]
         if fam == "CHS":
             return CHS(d["d"], d["t"], fy=fy), key, fam
@@ -168,11 +174,18 @@ def build_section(spec: Any) -> tuple[Any, str, str]:
         return sec, f"I {spec.h_mm:g}x{spec.b_mm:g}x{spec.tw_mm:g}/{spec.tf_mm:g}", "I"
     if isinstance(spec, RHSDimensions):
         _check_hollow(spec.t_mm, min(spec.h_mm, spec.b_mm))
-        return (RHS(spec.h_mm, spec.b_mm, spec.t_mm, fy=fy),
-                f"RHS {spec.h_mm:g}x{spec.b_mm:g}x{spec.t_mm:g}", "RHS")
+        return (
+            RHS(spec.h_mm, spec.b_mm, spec.t_mm, fy=fy),
+            f"RHS {spec.h_mm:g}x{spec.b_mm:g}x{spec.t_mm:g}",
+            "RHS",
+        )
     if isinstance(spec, SHSDimensions):
         _check_hollow(spec.t_mm, spec.h_mm)
-        return SHS(spec.h_mm, spec.t_mm, fy=fy), f"SHS {spec.h_mm:g}x{spec.h_mm:g}x{spec.t_mm:g}", "SHS"
+        return (
+            SHS(spec.h_mm, spec.t_mm, fy=fy),
+            f"SHS {spec.h_mm:g}x{spec.h_mm:g}x{spec.t_mm:g}",
+            "SHS",
+        )
     if isinstance(spec, CHSDimensions):
         _check_hollow(spec.t_mm, spec.d_mm)
         return CHS(spec.d_mm, spec.t_mm, fy=fy), f"CHS {spec.d_mm:g}x{spec.t_mm:g}", "CHS"
@@ -181,8 +194,10 @@ def build_section(spec: Any) -> tuple[Any, str, str]:
 
 def _check_hollow(t: float, size: float) -> None:
     if 2 * t >= size:
-        raise ValueError(f"Impossible hollow section: wall thickness {t:g} mm must be less than "
-                         f"half the smallest outer dimension ({size:g} mm).")
+        raise ValueError(
+            f"Impossible hollow section: wall thickness {t:g} mm must be less than "
+            f"half the smallest outer dimension ({size:g} mm)."
+        )
 
 
 # ------------------------------------------------------------------- section properties
@@ -195,13 +210,26 @@ def _properties(sec: Any, name: str, fam: str, grade: str) -> SectionProperties:
     Iy, Iz = float(sec.Iy), float(sec.Iz)
     centroid = _point(sec.centroid_point()) or (0.0, 0.0)
     return SectionProperties(
-        name=name, kind=fam, steel_grade=grade.upper(), fy_MPa=float(sec.fy), A_mm2=A,
-        Iy_mm4=Iy, Iz_mm4=Iz, Wel_y_mm3=float(sec.Wel[0]), Wel_z_mm3=float(sec.Wel[1]),
-        Wpl_y_mm3=float(sec.Wpl[0]), Wpl_z_mm3=float(sec.Wpl[1]),
-        iy_mm=math.sqrt(Iy / A), iz_mm=math.sqrt(Iz / A), It_mm4=float(sec.It),
+        name=name,
+        kind=fam,
+        steel_grade=grade.upper(),
+        fy_MPa=float(sec.fy),
+        A_mm2=A,
+        Iy_mm4=Iy,
+        Iz_mm4=Iz,
+        Wel_y_mm3=float(sec.Wel[0]),
+        Wel_z_mm3=float(sec.Wel[1]),
+        Wpl_y_mm3=float(sec.Wpl[0]),
+        Wpl_z_mm3=float(sec.Wpl[1]),
+        iy_mm=math.sqrt(Iy / A),
+        iz_mm=math.sqrt(Iz / A),
+        It_mm4=float(sec.It),
         Iw_mm6=float(sec.Iw) if fam in ("IPE", "HE", "I") else None,
-        Avz_mm2=float(sec.Ashear[1]), mass_kg_per_m=A * float(sec.code.density) * 1000.0,
-        centroid_mm=centroid, shear_centre_mm=_point(sec.shear_centre_point()))
+        Avz_mm2=float(sec.Ashear[1]),
+        mass_kg_per_m=A * float(sec.code.density) * 1000.0,
+        centroid_mm=centroid,
+        shear_centre_mm=_point(sec.shear_centre_point()),
+    )
 
 
 def render_png(sec: Any, title: str) -> bytes:
@@ -243,7 +271,9 @@ def check_section(request: SectionCheckRequest) -> SectionCheckResponse:
     try:
         code = _steel_code(request.code_edition)
     except NotImplementedError as exc:
-        raise ValueError(f"Eurocode edition {request.code_edition!r} is not available: {exc}") from None
+        raise ValueError(
+            f"Eurocode edition {request.code_edition!r} is not available: {exc}"
+        ) from None
     from metku.eurocodes.common import EurocodeGen, require_same_edition
 
     sec, name, _ = build_section(request.section)
@@ -262,8 +292,10 @@ def check_section(request: SectionCheckRequest) -> SectionCheckResponse:
         v_rd = float(sec.shear_force_resistance(C=cls, axis="z"))
     warns += sorted({str(w.message).replace("\n", " ").strip("! ") for w in caught})
     if cls == 4:
-        warns.append("Class 4: effective section properties are not implemented; gross/elastic "
-                     "properties were used, the result is not reliable.")
+        warns.append(
+            "Class 4: effective section properties are not implemented; gross/elastic "
+            "properties were used, the result is not reliable."
+        )
     gamma = float(code.gammaM0)
     fy = float(sec.fy)
     wy = sec.Wpl[0] if cls < 3 else sec.Wel[0]
@@ -275,32 +307,67 @@ def check_section(request: SectionCheckRequest) -> SectionCheckResponse:
         "Mz": abs(request.M_Ed_z_kNm * 1e6) / m_rd_z,
     }
     util["N+My+Mz"] = util["N"] + util["My"] + util["Mz"]
-    warns.append("Interaction is the conservative linear sum N + My + Mz, not the refined "
-                 "interaction rules; member buckling is not checked.")
+    warns.append(
+        "Interaction is the conservative linear sum N + My + Mz, not the refined "
+        "interaction rules; member buckling is not checked."
+    )
     common = {"f_y [MPa]": fy, "gammaM0 [-]": gamma}
     tension = request.N_Ed_kN >= 0
     records = [
-        CalcRecord(quantity="Section class", formula="classification of flange and web parts",
-                   clause="EN 1993-1-1 5.5", inputs={"f_y [MPa]": fy}, result=cls, unit="-"),
         CalcRecord(
-            quantity="N_Rd", formula="N_Rd = A f_y / gammaM0", unit="kN", result=n_rd / 1e3,
+            quantity="Section class",
+            formula="classification of flange and web parts",
+            clause="EN 1993-1-1 5.5",
+            inputs={"f_y [MPa]": fy},
+            result=cls,
+            unit="-",
+        ),
+        CalcRecord(
+            quantity="N_Rd",
+            formula="N_Rd = A f_y / gammaM0",
+            unit="kN",
+            result=n_rd / 1e3,
             clause="EN 1993-1-1 6.2.3 (tension)" if tension else "EN 1993-1-1 6.2.4 (compression)",
-            inputs={"A [mm2]": float(sec.A), **common}),
-        CalcRecord(quantity="V_c,Rd", formula="V_c,Rd = A_v f_y / (sqrt(3) gammaM0)",
-                   clause="EN 1993-1-1 6.2.6", unit="kN", result=v_rd / 1e3,
-                   inputs={"A_v [mm2]": float(sec.Ashear[1]), **common}),
-        CalcRecord(quantity="M_c,Rd,y", formula="M_c,Rd = W f_y / gammaM0 (W_pl class 1-2, W_el class 3+)",
-                   clause="EN 1993-1-1 6.2.5", unit="kNm", result=m_rd_y / 1e6,
-                   inputs={"W [mm3]": float(wy), **common}),
-        CalcRecord(quantity="M_c,Rd,z", formula="M_c,Rd = W f_y / gammaM0 (W_pl class 1-2, W_el class 3+)",
-                   clause="EN 1993-1-1 6.2.5", unit="kNm", result=m_rd_z / 1e6,
-                   inputs={"W [mm3]": float(wz), **common}),
+            inputs={"A [mm2]": float(sec.A), **common},
+        ),
+        CalcRecord(
+            quantity="V_c,Rd",
+            formula="V_c,Rd = A_v f_y / (sqrt(3) gammaM0)",
+            clause="EN 1993-1-1 6.2.6",
+            unit="kN",
+            result=v_rd / 1e3,
+            inputs={"A_v [mm2]": float(sec.Ashear[1]), **common},
+        ),
+        CalcRecord(
+            quantity="M_c,Rd,y",
+            formula="M_c,Rd = W f_y / gammaM0 (W_pl class 1-2, W_el class 3+)",
+            clause="EN 1993-1-1 6.2.5",
+            unit="kNm",
+            result=m_rd_y / 1e6,
+            inputs={"W [mm3]": float(wy), **common},
+        ),
+        CalcRecord(
+            quantity="M_c,Rd,z",
+            formula="M_c,Rd = W f_y / gammaM0 (W_pl class 1-2, W_el class 3+)",
+            clause="EN 1993-1-1 6.2.5",
+            unit="kNm",
+            result=m_rd_z / 1e6,
+            inputs={"W [mm3]": float(wz), **common},
+        ),
     ]
     worst = max(util.values())
     return SectionCheckResponse(
-        section=name, code_edition=request.code_edition, national_annex=NATIONAL_ANNEX,
-        section_class=cls, utilization=util, max_utilization=worst, passed=worst <= 1.0,
-        records=records, warnings=warns, validation_status="unverified")
+        section=name,
+        code_edition=request.code_edition,
+        national_annex=NATIONAL_ANNEX,
+        section_class=cls,
+        utilization=util,
+        max_utilization=worst,
+        passed=worst <= 1.0,
+        records=records,
+        warnings=warns,
+        validation_status="unverified",
+    )
 
 
 # --------------------------------------------------------------------------------- FEM
@@ -309,8 +376,10 @@ def solve_fem(request: SolveFemRequest) -> SolveFemResponse:
 
     model = request.model
     if len(model.elements) > MAX_FEM_ELEMENTS:
-        raise ValueError(f"Model has {len(model.elements)} elements; the limit of this tool is "
-                         f"{MAX_FEM_ELEMENTS}.")
+        raise ValueError(
+            f"Model has {len(model.elements)} elements; the limit of this tool is "
+            f"{MAX_FEM_ELEMENTS}."
+        )
     if not model.load_ids:
         raise ValueError("The model has no load cases or combinations; add at least one load case.")
     if request.load_ids is not None:
@@ -326,19 +395,28 @@ def solve_fem(request: SolveFemRequest) -> SolveFemResponse:
     except FEMSolverError as exc:
         raise ValueError(f"The model cannot be solved: {exc}") from None
     data = res.model_dump(mode="json")
-    return SolveFemResponse(analysis=str(res.analysis), results=data["results"],
-                            metku_version=data["metku_version"])
+    return SolveFemResponse(
+        analysis=str(res.analysis), results=data["results"], metku_version=data["metku_version"]
+    )
 
 
 # ----------------------------------------------------------------------------- solvers
 def list_solvers() -> ListSolversResponse:
     from metku.optimization.solvers import list_solvers as registry
 
-    return ListSolversResponse(solvers=[
-        SolverEntry(name=i.name, description=i.description, discrete=i.discrete,
-                    gradient_based=i.gradient_based, stochastic=i.stochastic,
-                    available_in_run_optimizer=i.name in OPTIMIZER_SOLVERS)
-        for i in registry()])
+    return ListSolversResponse(
+        solvers=[
+            SolverEntry(
+                name=i.name,
+                description=i.description,
+                discrete=i.discrete,
+                gradient_based=i.gradient_based,
+                stochastic=i.stochastic,
+                available_in_run_optimizer=i.name in OPTIMIZER_SOLVERS,
+            )
+            for i in registry()
+        ]
+    )
 
 
 def run_optimizer(request: RunOptimizerRequest) -> RunOptimizerResponse:
@@ -358,7 +436,9 @@ def run_optimizer(request: RunOptimizerRequest) -> RunOptimizerResponse:
     if request.start_areas is not None:
         bad = [a for a in request.start_areas if not lo <= a <= hi]
         if bad:
-            raise ValueError(f"start_areas must lie within [{lo:g}, {hi:g}] {area_unit}; got {bad}.")
+            raise ValueError(
+                f"start_areas must lie within [{lo:g}, {hi:g}] {area_unit}; got {bad}."
+            )
         x0 = np.asarray(request.start_areas, dtype=float)
     else:
         x0 = None if request.solver == "ga" else np.full(10, float(x_default))
@@ -369,14 +449,28 @@ def run_optimizer(request: RunOptimizerRequest) -> RunOptimizerResponse:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             res = get_solver(request.solver, **options).solve(
-                problem, x0=x0, maxiter=request.max_iterations, maxtime=request.max_time_s,
-                seed=request.seed)
+                problem,
+                x0=x0,
+                maxiter=request.max_iterations,
+                maxtime=request.max_time_s,
+                seed=request.seed,
+            )
     except ImportError as exc:
         raise ValueError(str(exc)) from None
     return RunOptimizerResponse(
-        solver=request.solver, variables=variables, objective_name="weight" if unit == "lb" else "mass",
-        objective_unit=unit, objective=float(res.f), feasible=bool(res.feasible),
-        max_violation=float(res.max_violation), areas=[float(a) for a in res.x],
-        area_unit=area_unit, n_iterations=int(res.n_iter), n_fe_analyses=int(res.n_evals),
-        n_distinct_designs=int(res.n_distinct), elapsed_s=float(res.elapsed),
-        stop_reason=str(res.message), reference_optimum=float(ref))
+        solver=request.solver,
+        variables=variables,
+        objective_name="weight" if unit == "lb" else "mass",
+        objective_unit=unit,
+        objective=float(res.f),
+        feasible=bool(res.feasible),
+        max_violation=float(res.max_violation),
+        areas=[float(a) for a in res.x],
+        area_unit=area_unit,
+        n_iterations=int(res.n_iter),
+        n_fe_analyses=int(res.n_evals),
+        n_distinct_designs=int(res.n_distinct),
+        elapsed_s=float(res.elapsed),
+        stop_reason=str(res.message),
+        reference_optimum=float(ref),
+    )

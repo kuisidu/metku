@@ -9,6 +9,7 @@ References for analytic problems
 * Arora, "Introduction to Optimum Design", Example 6.2 (LP, f* = -8800).
 * Convex quadratic with linear constraint solved by KKT conditions.
 """
+
 import warnings
 
 import numpy as np
@@ -18,15 +19,26 @@ warnings.filterwarnings("ignore")
 
 from metku.optimization.constraints import LinearConstraint, NonLinearConstraint
 from metku.optimization.objective import LinearObjective, ObjectiveFunction
-from metku.optimization.optimzation_enums import (ConstraintType, LPBackend, MoveLimitType,
-                                                  ObjectiveTypeEnum, ProblemType, ScipyMethod)
+from metku.optimization.optimzation_enums import (
+    ConstraintType,
+    LPBackend,
+    MoveLimitType,
+    ObjectiveTypeEnum,
+    ProblemType,
+    ScipyMethod,
+)
 from metku.optimization.opt_functions import NumGrad, conlin_fun, mma_fun
 from metku.optimization.solvers import SLP, SLSQP, COBYLA, GA, PSO, TrustRegionConstr
 from metku.optimization.solvers.lp import LP
 from metku.optimization.structopt import OptimizationProblem
-from metku.optimization.variables import (BinaryVariable, BooleanVariable,
-                                          DiscreteVariable, IndexVariable,
-                                          IntegerVariable, Variable)
+from metku.optimization.variables import (
+    BinaryVariable,
+    BooleanVariable,
+    DiscreteVariable,
+    IndexVariable,
+    IntegerVariable,
+    Variable,
+)
 
 
 class Target:
@@ -404,6 +416,7 @@ def test_ga_seeded_smoke():
     """GA is stochastic; with fixed seeds just check it returns a point
     inside the variable bounds."""
     import random
+
     random.seed(0)
     np.random.seed(0)
     p = OptimizationProblem("ga")
@@ -432,6 +445,7 @@ def test_pso_smoke():
 
 def test_mma_solver_runs():
     from metku.optimization.solvers import MMA
+
     s = MMA()
     s.solve(quad_problem(), x0=np.array([2.0, 2.0]))
     assert s.best_f == pytest.approx(0.5, abs=1e-2)
@@ -488,6 +502,7 @@ def test_problem_solve_accepts_enum_and_mixed_case():
 def test_bnb_knapsack():
     pytest.importorskip("gurobipy", reason="BnB lower bounding (LP.solve) imports gurobipy")
     from metku.optimization.solvers import BnB
+
     p = OptimizationProblem("kp")
     for i in range(3):
         p.add(BinaryVariable(f"b{i}", value=0))
@@ -501,6 +516,7 @@ def test_bnb_knapsack():
 def test_discrete_vns_terminates_on_a_small_discrete_problem():
     """Regression: the old DiscreteVNS did not terminate within 40 s on this problem."""
     from metku.optimization.solvers import DiscreteVNS
+
     p = OptimizationProblem("dvns")
     p.add(DiscreteVariable("a", values=list(np.linspace(0.0, 4.0, 25)), value=4.0))
     p.add(DiscreteVariable("b", values=list(np.linspace(0.0, 4.0, 25)), value=4.0))

@@ -8,7 +8,10 @@ from pytest import approx
 import metku.eurocodes.gen1.en1995.en1995_1_1 as ec5
 import metku.eurocodes.gen1.en1995.en1995_1_2 as ec5_fire
 from metku.eurocodes.gen1.en1995.fire_protection import (
-    GypsumPlasterboardA, GypsumPlasterboardF, GypsumPlasterboardFF)
+    GypsumPlasterboardA,
+    GypsumPlasterboardF,
+    GypsumPlasterboardFF,
+)
 from metku.materials.timber_data import T, Timber
 
 
@@ -37,12 +40,23 @@ class TestCharringSpeed:
     def test_softwood_glulam(self):
         assert ec5_fire.charring_speed(380, "glt", "softwood", 100) == [0.65, 0.7]
 
-    @pytest.mark.parametrize("rhok,beta", [(290, [0.65, 0.7]), (350, [0.65, 0.7]), (449, [0.65, 0.7]), (450, [0.5, 0.55]), (550, [0.5, 0.55])])
+    @pytest.mark.parametrize(
+        "rhok,beta",
+        [
+            (290, [0.65, 0.7]),
+            (350, [0.65, 0.7]),
+            (449, [0.65, 0.7]),
+            (450, [0.5, 0.55]),
+            (550, [0.5, 0.55]),
+        ],
+    )
     def test_hardwood_density_ranges(self, rhok, beta):
         # D12: only rhok == 290 exactly matched the first row, 290 < rhok < 450 returned None
         assert ec5_fire.charring_speed(rhok, "solid_timber", "hardwood", 100) == beta
 
-    @pytest.mark.parametrize("rhok,beta", [(410, [0.7, 0.75]), (480, [0.65, 0.7]), (500, [0.65, 0.7])])
+    @pytest.mark.parametrize(
+        "rhok,beta", [(410, [0.7, 0.75]), (480, [0.65, 0.7]), (500, [0.65, 0.7])]
+    )
     def test_lvl(self, rhok, beta):
         assert ec5_fire.charring_speed(rhok, "lvl", "softwood", 100) == beta
 
@@ -87,13 +101,19 @@ class TestDepthOfChar:
         # D13: t == t_f fell into the wrong branch (jump of (t_a - t_f) beta_n)
         fp = self._protected()
         eps = 1e-9
-        assert ec5_fire.d_char_n(fp, fp.t_f, 0.8) == approx(ec5_fire.d_char_n(fp, fp.t_f - eps, 0.8), abs=1e-5)
-        assert ec5_fire.d_char_n(fp, fp.t_f, 0.8) == approx(ec5_fire.d_char_n(fp, fp.t_f + eps, 0.8), abs=1e-5)
+        assert ec5_fire.d_char_n(fp, fp.t_f, 0.8) == approx(
+            ec5_fire.d_char_n(fp, fp.t_f - eps, 0.8), abs=1e-5
+        )
+        assert ec5_fire.d_char_n(fp, fp.t_f, 0.8) == approx(
+            ec5_fire.d_char_n(fp, fp.t_f + eps, 0.8), abs=1e-5
+        )
 
     def test_char_depth_is_continuous_at_ta_and_monotonic(self):
         fp = self._protected()
         eps = 1e-9
-        assert ec5_fire.d_char_n(fp, fp.t_a, 0.8) == approx(ec5_fire.d_char_n(fp, fp.t_a + eps, 0.8), abs=1e-5)
+        assert ec5_fire.d_char_n(fp, fp.t_a, 0.8) == approx(
+            ec5_fire.d_char_n(fp, fp.t_a + eps, 0.8), abs=1e-5
+        )
         ts = [fp.t_ch + 0.5 * i for i in range(1, 120)]
         d = [ec5_fire.d_char_n(fp, t, 0.8) for t in ts]
         assert all(b >= a - 1e-9 for a, b in zip(d, d[1:]))
@@ -104,7 +124,10 @@ class TestDepthOfChar:
 
 
 class TestFireProtectionBoards:
-    @pytest.mark.parametrize("cls,joint,t_ch,t_f_fixed", [(GypsumPlasterboardA, 0, 22, 22), (GypsumPlasterboardA, 5, 13, 13)])
+    @pytest.mark.parametrize(
+        "cls,joint,t_ch,t_f_fixed",
+        [(GypsumPlasterboardA, 0, 22, 22), (GypsumPlasterboardA, 5, 13, 13)],
+    )
     def test_type_a_has_fixed_failure_time(self, cls, joint, t_ch, t_f_fixed):
         fp = cls(joint)
         assert (fp.t_ch, fp.t_f) == (t_ch, t_f_fixed) and not fp.tf_from_charring

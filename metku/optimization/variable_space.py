@@ -22,7 +22,8 @@ class VariableSpace:
         self.ub = np.array([float(v.ub) for v in variables])
         self.integer = np.array([isinstance(v, IntegerVariable) for v in variables], dtype=bool)
         self.levels: list[np.ndarray | None] = [
-            self._allowed(v) if isinstance(v, DiscreteVariable) else None for v in variables]
+            self._allowed(v) if isinstance(v, DiscreteVariable) else None for v in variables
+        ]
         self.discrete = np.array([lv is not None for lv in self.levels], dtype=bool)
 
     @staticmethod
@@ -68,8 +69,9 @@ class VariableSpace:
             return float(lv[int(np.clip(pos + direction, 0, len(lv) - 1))])
         if self.integer[i]:
             return float(np.clip(x[i] + direction, np.ceil(self.lb[i]), np.floor(self.ub[i])))
-        return float(np.clip(x[i] + direction * 0.01 * (self.ub[i] - self.lb[i]),
-                             self.lb[i], self.ub[i]))
+        return float(
+            np.clip(x[i] + direction * 0.01 * (self.ub[i] - self.lb[i]), self.lb[i], self.ub[i])
+        )
 
     def move(self, rng: np.random.Generator, x: np.ndarray, i: int, radius: float = 1.0) -> float:
         """Random new value for variable ``i`` near ``x[i]``.

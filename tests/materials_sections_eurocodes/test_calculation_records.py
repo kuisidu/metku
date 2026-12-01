@@ -17,18 +17,41 @@ from metku.sections.steel.wi import WISection
 from metku.units import ureg
 
 PLAIN_VS_RECORD = [
-    ("tension", lambda: ec3.tension_resistance(5381, 355), lambda: ec3.tension_resistance_record(5381, 355)),
-    ("compression", lambda: ec3.compression_resistance(5381, 355),
-     lambda: ec3.compression_resistance_record(5381, 355)),
-    ("bending", lambda: ec3.bending_resistance(628356, 355),
-     lambda: ec3.bending_resistance_record(628356, 355)),
-    ("shear", lambda: ec3.shear_resistance(2560, 355), lambda: ec3.shear_resistance_record(2560, 355)),
-    ("slenderness", lambda: ec3.slenderness(5381, 355, 3.2e6),
-     lambda: ec3.slenderness_record(5381, 355, 3.2e6)),
-    ("chi", lambda: ec3.buckling_reduction_factor(1.1, 0.34),
-     lambda: ec3.buckling_reduction_factor_record(1.1, 0.34)),
-    ("buckling", lambda: ec3.buckling_strength(5381, 355, 0.6),
-     lambda: ec3.buckling_strength_record(5381, 355, 0.6)),
+    (
+        "tension",
+        lambda: ec3.tension_resistance(5381, 355),
+        lambda: ec3.tension_resistance_record(5381, 355),
+    ),
+    (
+        "compression",
+        lambda: ec3.compression_resistance(5381, 355),
+        lambda: ec3.compression_resistance_record(5381, 355),
+    ),
+    (
+        "bending",
+        lambda: ec3.bending_resistance(628356, 355),
+        lambda: ec3.bending_resistance_record(628356, 355),
+    ),
+    (
+        "shear",
+        lambda: ec3.shear_resistance(2560, 355),
+        lambda: ec3.shear_resistance_record(2560, 355),
+    ),
+    (
+        "slenderness",
+        lambda: ec3.slenderness(5381, 355, 3.2e6),
+        lambda: ec3.slenderness_record(5381, 355, 3.2e6),
+    ),
+    (
+        "chi",
+        lambda: ec3.buckling_reduction_factor(1.1, 0.34),
+        lambda: ec3.buckling_reduction_factor_record(1.1, 0.34),
+    ),
+    (
+        "buckling",
+        lambda: ec3.buckling_strength(5381, 355, 0.6),
+        lambda: ec3.buckling_strength_record(5381, 355, 0.6),
+    ),
 ]
 
 
@@ -40,7 +63,9 @@ class TestEveryRecord:
 
     def test_metadata_is_filled(self, name, plain, record):
         rec = record()
-        assert rec.clause.startswith("EN 1993-1-1, ") and rec.formula and rec.quantity and rec.symbol
+        assert (
+            rec.clause.startswith("EN 1993-1-1, ") and rec.formula and rec.quantity and rec.symbol
+        )
         assert (rec.edition, rec.annex, rec.validation_status) == ("gen1", "FI", UNVERIFIED)
         assert rec.inputs
 
@@ -88,12 +113,12 @@ class TestHandCalculations:
         rec = ec3.buckling_reduction_factor_record(1.0, 0.34)
         phi = 0.5 * (1 + 0.34 * 0.8 + 1.0)
         assert rec.input("Phi").value == approx(phi)
-        assert rec.result == approx(1 / (phi + math.sqrt(phi ** 2 - 1.0)))
+        assert rec.result == approx(1 / (phi + math.sqrt(phi**2 - 1.0)))
 
     def test_chain_slenderness_chi_resistance(self):
         # A = 5381 mm2, fy = 355, Ncr = pi^2 E I / L^2 for IPE 300 y-axis, L = 5 m
         s = IPE(300)
-        ncr = math.pi ** 2 * 210e3 * s.Iy / 5000 ** 2
+        ncr = math.pi**2 * 210e3 * s.Iy / 5000**2
         lam = ec3.slenderness_record(s.A, 355, ncr)
         chi = ec3.buckling_reduction_factor_record(lam.result, s.imp_factor[0])
         nb = ec3.buckling_strength_record(s.A, 355, chi.result, NEd=-1.0e6)
@@ -103,12 +128,33 @@ class TestHandCalculations:
     def test_dict_form_is_plain_json_types(self):
         data = ec3.shear_resistance_record(2560, 355, VEd=1.0).to_dict()
         json.dumps(data)
-        assert {"quantity", "symbol", "result", "unit", "formula", "clause", "inputs", "intermediates",
-                "action", "utilisation", "edition", "annex", "validation_status"} <= set(data)
+        assert {
+            "quantity",
+            "symbol",
+            "result",
+            "unit",
+            "formula",
+            "clause",
+            "inputs",
+            "intermediates",
+            "action",
+            "utilisation",
+            "edition",
+            "annex",
+            "validation_status",
+        } <= set(data)
 
     def test_from_dict_defaults_and_status_never_verified_by_code(self):
-        rec = CalculationRecord.from_dict({"quantity": "q", "symbol": "s", "result": 1.0, "unit": "N",
-                                           "formula": "f", "clause": "c"})
+        rec = CalculationRecord.from_dict(
+            {
+                "quantity": "q",
+                "symbol": "s",
+                "result": 1.0,
+                "unit": "N",
+                "formula": "f",
+                "clause": "c",
+            }
+        )
         assert rec.validation_status == UNVERIFIED and rec.inputs == [] and rec.action is None
 
     def test_missing_input_name(self):
@@ -126,10 +172,17 @@ class TestHandCalculations:
 
 
 class TestSectionRecords:
-    @pytest.mark.parametrize("make", [lambda: IPE(300), lambda: RHS(200, 100, 8), lambda: CHS(168.3, 6.3),
-                                      lambda: WISection(500, 8, [200, 250], [12, 15]),
-                                      lambda: WBSection(400, 8, 200, 12)],
-                             ids=["IPE", "RHS", "CHS", "WI", "WB"])
+    @pytest.mark.parametrize(
+        "make",
+        [
+            lambda: IPE(300),
+            lambda: RHS(200, 100, 8),
+            lambda: CHS(168.3, 6.3),
+            lambda: WISection(500, 8, [200, 250], [12, 15]),
+            lambda: WBSection(400, 8, 200, 12),
+        ],
+        ids=["IPE", "RHS", "CHS", "WI", "WB"],
+    )
     def test_records_equal_the_section_properties(self, make):
         s = make()
         recs = s.resistance_records()

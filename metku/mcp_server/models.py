@@ -26,8 +26,11 @@ class CatalogueSection(_Model):
 
     type: Literal["catalogue"] = "catalogue"
     name: str = Field(
-        description=("Catalogue name, e.g. 'IPE 300', 'HE 200 A', 'HE 200 M', 'RHS 200x100x8', "
-                     "'SHS 100X100X5', 'CHS 168.3X5'. Use list_sections to discover names."))
+        description=(
+            "Catalogue name, e.g. 'IPE 300', 'HE 200 A', 'HE 200 M', 'RHS 200x100x8', "
+            "'SHS 100X100X5', 'CHS 168.3X5'. Use list_sections to discover names."
+        )
+    )
     steel_grade: str = Field(default="S355", description=STEEL_GRADE_DESC)
 
 
@@ -81,8 +84,11 @@ class SectionPropertiesRequest(_Model):
     section: SectionSpec
     render_png: bool = Field(
         default=True,
-        description=("Also return a PNG drawing of the section with centroid (G), shear centre (S) "
-                     "and the y/z axes."))
+        description=(
+            "Also return a PNG drawing of the section with centroid (G), shear centre (S) "
+            "and the y/z axes."
+        ),
+    )
 
 
 class SectionProperties(_Model):
@@ -107,14 +113,17 @@ class SectionProperties(_Model):
     mass_kg_per_m: float
     centroid_mm: tuple[float, float] = Field(description="Centroid (y, z) from mid-depth.")
     shear_centre_mm: tuple[float, float] | None = Field(
-        default=None, description="Shear centre (y, z); null when not available for the section.")
+        default=None, description="Shear centre (y, z); null when not available for the section."
+    )
 
 
 class ListSectionsRequest(_Model):
     family: Literal["IPE", "HE", "RHS", "SHS", "CHS"] | None = Field(
-        default=None, description="Only list this family (all when omitted).")
+        default=None, description="Only list this family (all when omitted)."
+    )
     contains: str | None = Field(
-        default=None, description="Case-insensitive text the name must contain, e.g. '300'.")
+        default=None, description="Case-insensitive text the name must contain, e.g. '300'."
+    )
     limit: int = Field(default=200, ge=1, le=1000, description="Maximum number of names returned.")
 
 
@@ -128,12 +137,19 @@ class ListSectionsResponse(_Model):
 class SectionCheckRequest(_Model):
     section: SectionSpec
     code_edition: Literal["gen1", "gen2"] = Field(
-        description=("Eurocode generation, required, never assumed. 'gen1' = EN 1993-1-1:2005+AC; "
-                     "'gen2' (2022 editions) is not implemented yet and returns an error."))
+        description=(
+            "Eurocode generation, required, never assumed. 'gen1' = EN 1993-1-1:2005+AC; "
+            "'gen2' (2022 editions) is not implemented yet and returns an error."
+        )
+    )
     N_Ed_kN: float = Field(default=0.0, description="Axial force, tension positive [kN].")
     V_Ed_kN: float = Field(default=0.0, description="Shear force along z (vertical) [kN].")
-    M_Ed_y_kNm: float = Field(default=0.0, description="Bending moment about the strong axis y [kNm].")
-    M_Ed_z_kNm: float = Field(default=0.0, description="Bending moment about the weak axis z [kNm].")
+    M_Ed_y_kNm: float = Field(
+        default=0.0, description="Bending moment about the strong axis y [kNm]."
+    )
+    M_Ed_z_kNm: float = Field(
+        default=0.0, description="Bending moment about the weak axis z [kNm]."
+    )
 
 
 class CalcRecord(_Model):
@@ -153,27 +169,34 @@ class SectionCheckResponse(_Model):
     national_annex: str
     section_class: int
     utilization: dict[str, float] = Field(
-        description="N, V, My, Mz and the conservative linear sum N + My + Mz (all dimensionless).")
+        description="N, V, My, Mz and the conservative linear sum N + My + Mz (all dimensionless)."
+    )
     max_utilization: float
     passed: bool = Field(description="max_utilization <= 1.0")
     records: list[CalcRecord]
     warnings: list[str]
     validation_status: Literal["unverified", "verified"] = Field(
-        description="Only a human marks a module verified; until then results are unverified.")
+        description="Only a human marks a module verified; until then results are unverified."
+    )
 
 
 # ------------------------------------------------------------------------------- FEM
 class SolveFemRequest(_Model):
     model: FEMModel = Field(
-        description=("Declarative model in SI units: coordinates [m], areas [m2], inertia [m4], "
-                     "Young's modulus [Pa], forces [N], moments [N*m]. 2D: nodes without z (dofs ux, uy, "
-                     "rz). 3D: every node has z (6 dofs); beams need inertia, inertia_y and "
-                     "torsion_constant [m4]; local x along the member, local z = global Z unless "
-                     "`orientation` is set; trusses carry axial force only."))
+        description=(
+            "Declarative model in SI units: coordinates [m], areas [m2], inertia [m4], "
+            "Young's modulus [Pa], forces [N], moments [N*m]. 2D: nodes without z (dofs ux, uy, "
+            "rz). 3D: every node has z (6 dofs); beams need inertia, inertia_y and "
+            "torsion_constant [m4]; local x along the member, local z = global Z unless "
+            "`orientation` is set; trusses carry axial force only."
+        )
+    )
     analysis: AnalysisType = Field(
-        default=AnalysisType.LINEAR, description="'linear' or 'second_order' (P-delta).")
+        default=AnalysisType.LINEAR, description="'linear' or 'second_order' (P-delta)."
+    )
     load_ids: list[int] | None = Field(
-        default=None, description="Load case / combination ids to solve (all when omitted).")
+        default=None, description="Load case / combination ids to solve (all when omitted)."
+    )
 
 
 class SolveFemResponse(_Model):
@@ -190,23 +213,33 @@ class RunOptimizerRequest(_Model):
     solver: Literal["slp", "mislp", "ga", "vns"] = Field(description="Registered optimizer to run.")
     variables: Literal["continuous", "catalogue"] | None = Field(
         default=None,
-        description=("'continuous': published imperial benchmark (areas in in2, 0.1..40; weight "
-                     "in lb, optimum 5060.85). 'catalogue': thesis SI benchmark with discrete "
-                     "catalogue areas (mm2; mass in kg, thesis optimum 2489.95). Default: "
-                     "continuous for slp, catalogue for mislp/ga/vns."))
+        description=(
+            "'continuous': published imperial benchmark (areas in in2, 0.1..40; weight "
+            "in lb, optimum 5060.85). 'catalogue': thesis SI benchmark with discrete "
+            "catalogue areas (mm2; mass in kg, thesis optimum 2489.95). Default: "
+            "continuous for slp, catalogue for mislp/ga/vns."
+        ),
+    )
     max_iterations: int = Field(
-        default=50, ge=1, le=300, description="Iteration / generation / neighbourhood limit.")
+        default=50, ge=1, le=300, description="Iteration / generation / neighbourhood limit."
+    )
     max_evaluations: int = Field(
-        default=3000, ge=10, le=20000,
+        default=3000,
+        ge=10,
+        le=20000,
         description="Cap on FE analyses; enforced by ga (max_evals); other solvers stop on "
-                    "iterations or time and report the raw count.")
+        "iterations or time and report the raw count.",
+    )
     max_time_s: float = Field(
-        default=30.0, gt=0, le=300, description="Wall-clock limit [s]; the run stops at it.")
+        default=30.0, gt=0, le=300, description="Wall-clock limit [s]; the run stops at it."
+    )
     seed: int = Field(default=0, description="Random seed (same seed, same result).")
     start_areas: list[float] | None = Field(
         default=None,
-        min_length=10, max_length=10,
-        description="Optional start design: 10 bar areas (in2 or mm2 as chosen by `variables`).")
+        min_length=10,
+        max_length=10,
+        description="Optional start design: 10 bar areas (in2 or mm2 as chosen by `variables`).",
+    )
 
 
 class RunOptimizerResponse(_Model):
@@ -221,8 +254,11 @@ class RunOptimizerResponse(_Model):
     area_unit: str
     n_iterations: int
     n_fe_analyses: int = Field(
-        description=("Raw total number of FE analyses requested (repeated designs count again, "
-                     "gradient evaluations included)."))
+        description=(
+            "Raw total number of FE analyses requested (repeated designs count again, "
+            "gradient evaluations included)."
+        )
+    )
     n_distinct_designs: int
     elapsed_s: float
     stop_reason: str

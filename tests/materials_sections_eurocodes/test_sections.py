@@ -87,10 +87,10 @@ class TestWeldedI:
         s = WISection(h, tw, b, tf)
         hw = h - 2 * tf
         assert s.A == approx(2 * b * tf + hw * tw)
-        assert s.Iy == approx(tw * hw ** 3 / 12 + 2 * (b * tf ** 3 / 12 + b * tf * ((h - tf) / 2) ** 2))
-        assert s.Iz == approx(hw * tw ** 3 / 12 + 2 * tf * b ** 3 / 12)
+        assert s.Iy == approx(tw * hw**3 / 12 + 2 * (b * tf**3 / 12 + b * tf * ((h - tf) / 2) ** 2))
+        assert s.Iz == approx(hw * tw**3 / 12 + 2 * tf * b**3 / 12)
         assert s.Wely == approx(s.Iy / (h / 2))
-        assert s.Wply == approx(b * tf * (h - tf) + tw * hw ** 2 / 4)
+        assert s.Wply == approx(b * tf * (h - tf) + tw * hw**2 / 4)
 
     def test_resistances(self):
         s = WISection(500, 8, 200, 12)
@@ -116,7 +116,10 @@ class TestRotation:
         assert s.I[1 - idx] == 123.0
         assert s.I[idx] == approx(kept)
 
-    @pytest.mark.parametrize("name,attr,idx", [("Wply", "Wpl", 0), ("Wplz", "Wpl", 1), ("Wely", "Wel", 0), ("Welz", "Wel", 1)])
+    @pytest.mark.parametrize(
+        "name,attr,idx",
+        [("Wply", "Wpl", 0), ("Wplz", "Wpl", 1), ("Wely", "Wel", 0), ("Welz", "Wel", 1)],
+    )
     def test_modulus_setters_when_rotated(self, name, attr, idx):
         s = IPE(300)
         arr = getattr(s, attr)
@@ -151,17 +154,17 @@ class TestCHS:
         # D5: scalar I/Wel/Wpl made Iy raise IndexError
         c = CHS(self.D, self.t)
         d = self.D - 2 * self.t
-        i2 = math.pi / 64 * (self.D ** 4 - d ** 4)
+        i2 = math.pi / 64 * (self.D**4 - d**4)
         assert c.Iy == approx(i2) and c.Iz == approx(i2)
         assert c.Wely == approx(i2 / (self.D / 2)) and c.Welz == approx(i2 / (self.D / 2))
-        assert c.Wply == approx((self.D ** 3 - d ** 3) / 6) and c.Wplz == approx(c.Wply)
+        assert c.Wply == approx((self.D**3 - d**3) / 6) and c.Wplz == approx(c.Wply)
         assert c.iy() == approx(math.sqrt(i2 / c.A))
 
     def test_torsion_constant_and_modulus(self):
         # D5: It = pi/32 (D^4 - d^4); Wt = It / (D/2)
         c = CHS(self.D, self.t)
         d = self.D - 2 * self.t
-        It = math.pi / 32 * (self.D ** 4 - d ** 4)
+        It = math.pi / 32 * (self.D**4 - d**4)
         assert c.It == approx(It)
         assert c.torsion_modulus() == approx(It / (self.D / 2))
 
@@ -212,11 +215,11 @@ class TestWeldedBox:
         s = WBSection(self.h, self.tw, self.b, self.tf)
         hw, bi = self.h - 2 * self.tf, self.b - 2 * self.tw
         assert s.A == approx(self.b * self.h - bi * hw)
-        assert s.Iy == approx((self.b * self.h ** 3 - bi * hw ** 3) / 12)
-        assert s.Iz == approx((self.h * self.b ** 3 - hw * bi ** 3) / 12)
+        assert s.Iy == approx((self.b * self.h**3 - bi * hw**3) / 12)
+        assert s.Iz == approx((self.h * self.b**3 - hw * bi**3) / 12)
         assert s.Wely == approx(s.Iy / (self.h / 2)) and s.Welz == approx(s.Iz / (self.b / 2))
-        assert s.Wply == approx((self.b * self.h ** 2 - bi * hw ** 2) / 4)
-        assert s.Wplz == approx((self.h * self.b ** 2 - hw * bi ** 2) / 4)
+        assert s.Wply == approx((self.b * self.h**2 - bi * hw**2) / 4)
+        assert s.Wplz == approx((self.h * self.b**2 - hw * bi**2) / 4)
 
     def test_torsion_constant_bredt(self):
         s = WBSection(self.h, self.tw, self.b, self.tf)
@@ -229,20 +232,24 @@ class TestWeldedBox:
         s = WBSection(self.h, self.tw, self.b, self.tf)
         assert s.NRd == approx(s.A * 355)
         assert s.MRd == approx(s.Wply * 355)
-        assert s.Ashear[1] == approx(2 * 1.2 * (self.h - 2 * self.tf) * self.tw)  # eta = 1.2 for fy <= 460
+        assert s.Ashear[1] == approx(
+            2 * 1.2 * (self.h - 2 * self.tf) * self.tw
+        )  # eta = 1.2 for fy <= 460
         assert s.VRd == approx(s.Ashear[1] * 355 / math.sqrt(3))
 
     def test_unequal_flanges_against_outline_integration(self):
         s = WBSection(500, 10, 300, [10, 20])
         outer, hole = s.outline()[0].rings
+
         # outline is centred on mid-depth: integrate the outer rectangle minus the hole about the centroid
         def rect(r):
             xs, ys = [p[0] for p in r], [p[1] for p in r]
             return (max(xs) - min(xs)), (max(ys) - min(ys)), 0.5 * (max(ys) + min(ys))
+
         (wo, ho, yo), (wh, hh, yh) = rect(outer), rect(hole)
         area = wo * ho - wh * hh
         yc = (wo * ho * yo - wh * hh * yh) / area
-        iy = wo * ho ** 3 / 12 + wo * ho * (yo - yc) ** 2 - wh * hh ** 3 / 12 - wh * hh * (yh - yc) ** 2
+        iy = wo * ho**3 / 12 + wo * ho * (yo - yc) ** 2 - wh * hh**3 / 12 - wh * hh * (yh - yc) ** 2
         assert s.A == approx(area) and s.Iy == approx(iy)
         assert s.zel - 250 == approx(yc)
         # plastic axis splits the area equally; Wpl exceeds Wel
@@ -264,6 +271,7 @@ class TestWeldedBox:
 
     def test_accepts_material(self):
         from metku.materials.steel import Steel
+
         assert WBSection(400, 8, 200, 12, fy=Steel.S235).fy == 235
 
 

@@ -6,6 +6,7 @@
   x* = (4, 12), f* = -8800.
 * ``knapsack_problem``: 0-1 knapsack; items 2 and 3 selected, f* = -22.
 """
+
 from metku.optimization.constraints import LinearConstraint, NonLinearConstraint
 from metku.optimization.objective import LinearObjective, ObjectiveFunction
 from metku.optimization.structopt import OptimizationProblem

@@ -38,8 +38,12 @@ DISPLACEMENT_LIMIT = 2.0
 A_MIN, A_MAX = 0.1, 40.0
 PUBLISHED_AREAS = (30.52, 0.1, 23.20, 15.22, 0.1, 0.551, 7.457, 21.04, 21.53, 0.1)
 PUBLISHED_WEIGHT = 5060.85
-LENGTHS = np.array([np.hypot(NODES[a - 1][0] - NODES[b - 1][0], NODES[a - 1][1] - NODES[b - 1][1])
-                    for a, b in ELEMENTS])
+LENGTHS = np.array(
+    [
+        np.hypot(NODES[a - 1][0] - NODES[b - 1][0], NODES[a - 1][1] - NODES[b - 1][1])
+        for a, b in ELEMENTS
+    ]
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,8 +72,9 @@ class TenBarConfig:
     @property
     def lengths(self) -> np.ndarray:
         n = self.nodes
-        return np.array([np.hypot(n[a - 1][0] - n[b - 1][0], n[a - 1][1] - n[b - 1][1])
-                         for a, b in ELEMENTS])
+        return np.array(
+            [np.hypot(n[a - 1][0] - n[b - 1][0], n[a - 1][1] - n[b - 1][1]) for a, b in ELEMENTS]
+        )
 
     @property
     def constraint_names(self) -> list[str]:
@@ -82,33 +87,124 @@ IMPERIAL = TenBarConfig("imperial", 360.0, 1e4, 0.1, 100.0, 25.0, 2.0, 0.1, 40.0
 # imperial problem (100 kip = 444.82 kN, 0.1 lb/in^3 = 2768 kg/m^3): only those values give
 # u_y2 = -50.78 mm at the discrete optimum (limit 50.8) and 2489.95 kg; see
 # docs/refactoring/12-thesis-ten-bar.md.
-THESIS_SI = TenBarConfig("thesis_si", 9144.0, 68950.0, 2768e-9, 444.82e3, 172.23, 50.8, 1044.9,
-                         21607.5, normalized=True, dofs=("ux", "uy"))
+THESIS_SI = TenBarConfig(
+    "thesis_si",
+    9144.0,
+    68950.0,
+    2768e-9,
+    444.82e3,
+    172.23,
+    50.8,
+    1044.9,
+    21607.5,
+    normalized=True,
+    dofs=("ux", "uy"),
+)
 # Fig. 5.1 literally (F = 44.537 kN, rho = 2720 kg/m^3): kept for documentation only, it does not
 # reproduce the thesis tables (masses 1.7 % low, largest constraint value -0.90, i.e. 90 % slack).
-THESIS_AS_PRINTED = TenBarConfig("thesis_as_printed", 9144.0, 68950.0, 2720e-9, 44.537e3, 172.23,
-                                 50.8, 1044.9, 21607.5, normalized=True, dofs=("ux", "uy"))
-THESIS_CATALOG = (1044.9, 1161.0, 1283.55, 1373.85, 1535.1, 1689.9, 1696.35, 1857.6, 1889.85,
-                  1993.05, 2018.85, 2180.1, 2238.15, 2289.75, 2341.35, 2476.8, 2496.15, 2502.6,
-                  2696.1, 2721.9, 2896.05, 2960.55, 3096.0, 3205.65, 3302.4, 3702.3, 4656.9,
-                  5140.65, 7417.5, 8707.5, 8965.5, 9159.0, 9997.5, 10320.0, 10900.5, 12126.0,
-                  12835.5, 14190.0, 14770.5, 17092.5, 19350.0, 21607.5)
+THESIS_AS_PRINTED = TenBarConfig(
+    "thesis_as_printed",
+    9144.0,
+    68950.0,
+    2720e-9,
+    44.537e3,
+    172.23,
+    50.8,
+    1044.9,
+    21607.5,
+    normalized=True,
+    dofs=("ux", "uy"),
+)
+THESIS_CATALOG = (
+    1044.9,
+    1161.0,
+    1283.55,
+    1373.85,
+    1535.1,
+    1689.9,
+    1696.35,
+    1857.6,
+    1889.85,
+    1993.05,
+    2018.85,
+    2180.1,
+    2238.15,
+    2289.75,
+    2341.35,
+    2476.8,
+    2496.15,
+    2502.6,
+    2696.1,
+    2721.9,
+    2896.05,
+    2960.55,
+    3096.0,
+    3205.65,
+    3302.4,
+    3702.3,
+    4656.9,
+    5140.65,
+    7417.5,
+    8707.5,
+    8965.5,
+    9159.0,
+    9997.5,
+    10320.0,
+    10900.5,
+    12126.0,
+    12835.5,
+    14190.0,
+    14770.5,
+    17092.5,
+    19350.0,
+    21607.5,
+)
 THESIS_X0 = 12835.5
 # thesis Table 5.1: continuous SLP optimum (2487.01 kg) and the discrete optimum (2489.95 kg)
-THESIS_SLP_AREAS = (20771.91, 1044.9, 14977.08, 9809.49, 1044.9, 1044.9, 5404.22, 14688.99,
-                    13910.76, 1044.9)
+THESIS_SLP_AREAS = (
+    20771.91,
+    1044.9,
+    14977.08,
+    9809.49,
+    1044.9,
+    1044.9,
+    5404.22,
+    14688.99,
+    13910.76,
+    1044.9,
+)
 THESIS_SLP_MASS = 2487.01
-THESIS_DISCRETE_AREAS = (21607.5, 1044.9, 14770.5, 9159.0, 1044.9, 1044.9, 5140.65, 14770.5,
-                         14190.0, 1044.9)
+THESIS_DISCRETE_AREAS = (
+    21607.5,
+    1044.9,
+    14770.5,
+    9159.0,
+    1044.9,
+    1044.9,
+    5140.65,
+    14770.5,
+    14190.0,
+    1044.9,
+)
 THESIS_DISCRETE_MASS = 2489.95
 
 
-def framefem_analysis(config: TenBarConfig = IMPERIAL
-                      ) -> Callable[[Sequence[float]], tuple[np.ndarray, np.ndarray]]:
+def framefem_analysis(
+    config: TenBarConfig = IMPERIAL,
+) -> Callable[[Sequence[float]], tuple[np.ndarray, np.ndarray]]:
     """``analyse(areas) -> (stress, displacements)`` with the native FEM solver; the
     displacements are the ``config.dofs`` components of nodes 1-4 (all ux, then all uy)."""
-    from metku.framefem.interface import (Dof, Element, FEMModel, LoadCase, Material,
-                                          NodalLoad, Node, Section, Support)
+    from metku.framefem.interface import (
+        Dof,
+        Element,
+        FEMModel,
+        LoadCase,
+        Material,
+        NodalLoad,
+        Node,
+        Section,
+        Support,
+    )
     from metku.framefem.native import NativeSolver
 
     def analyse(areas):
@@ -116,11 +212,20 @@ def framefem_analysis(config: TenBarConfig = IMPERIAL
             nodes=tuple(Node(id=k, x=x, y=y) for k, (x, y) in enumerate(config.nodes)),
             materials=(Material(id=1, youngs_modulus=config.e_modulus),),
             sections=tuple(Section(id=k, area=float(a)) for k, a in enumerate(areas)),
-            elements=tuple(Element(id=k, kind="truss", node_i=a - 1, node_j=b - 1, section=k,
-                                   material=1) for k, (a, b) in enumerate(ELEMENTS)),
+            elements=tuple(
+                Element(id=k, kind="truss", node_i=a - 1, node_j=b - 1, section=k, material=1)
+                for k, (a, b) in enumerate(ELEMENTS)
+            ),
             supports=tuple(Support(node=n, fixed=(Dof.UX, Dof.UY)) for n in (4, 5)),
-            load_cases=(LoadCase(id=1, nodal_loads=(NodalLoad(node=1, fy=-config.load),
-                                                    NodalLoad(node=3, fy=-config.load))),),
+            load_cases=(
+                LoadCase(
+                    id=1,
+                    nodal_loads=(
+                        NodalLoad(node=1, fy=-config.load),
+                        NodalLoad(node=3, fy=-config.load),
+                    ),
+                ),
+            ),
         )
         res = NativeSolver().solve_linear(model)[1]
         stress = np.array([res.member_forces[k].N[0] / a for k, a in enumerate(areas)])
@@ -138,8 +243,9 @@ class RaamiTrussAdapter:
     is member axial force over area; ``monitored_nodes`` give the vertical displacements.
     """
 
-    def __init__(self, truss, monitored_nodes: Sequence[int],
-                 dofs: Sequence[str] = ("uy",)) -> None:
+    def __init__(
+        self, truss, monitored_nodes: Sequence[int], dofs: Sequence[str] = ("uy",)
+    ) -> None:
         self.truss = truss
         self.dofs = list(dofs)
         self.members = list(truss.members.values())
@@ -152,8 +258,13 @@ class RaamiTrussAdapter:
         forces = np.array([m.nodal_forces[0]["N"][0] for m in self.members])
         stress = forces / np.asarray(areas, dtype=float)
         comp = {"ux": 0, "uy": 1}
-        u = np.array([self.truss.nodes[i].fem_node.u[0][comp[d]] for d in self.dofs
-                      for i in self.monitored_nodes])
+        u = np.array(
+            [
+                self.truss.nodes[i].fem_node.u[0][comp[d]]
+                for d in self.dofs
+                for i in self.monitored_nodes
+            ]
+        )
         return stress, u
 
 
@@ -230,8 +341,9 @@ class TenBarModel:
 
     def _limits(self) -> np.ndarray:
         c = self.config
-        return np.concatenate((np.full(20, c.stress_limit),
-                               np.full(8 * len(c.dofs), c.displacement_limit)))
+        return np.concatenate(
+            (np.full(20, c.stress_limit), np.full(8 * len(c.dofs), c.displacement_limit))
+        )
 
     def constraint_values(self, areas) -> np.ndarray:
         """``g <= 0`` values: stress +- (10 x 2) then the limited displacements +- (each dof
@@ -248,8 +360,11 @@ class TenBarModel:
         """Names of the constraints within ``tol`` (relative to their limit) of being active."""
         g = self.constraint_values(areas)
         scale = 1.0 if self.config.normalized else self._limits()
-        return [n for n, v, lim in zip(self.config.constraint_names, g, np.broadcast_to(
-            scale, g.shape)) if v > -tol * lim]
+        return [
+            n
+            for n, v, lim in zip(self.config.constraint_names, g, np.broadcast_to(scale, g.shape))
+            if v > -tol * lim
+        ]
 
     def problem(self, x0: float = 10.0, catalog: Sequence[float] | None = None):
         """``OptimizationProblem`` with the absolute-value limits as pairs of smooth rows;
@@ -268,16 +383,20 @@ class TenBarModel:
                 p.add(DiscreteVariable(f"A{i + 1}", values=list(catalog), value=x0))
         p.add(ObjectiveFunction("W", self.weight))
         for j, name in enumerate(c.constraint_names):
-            p.add(NonLinearConstraint((lambda j: lambda x: self.constraint_values(x)[j])(j), "<",
-                                      name))
+            p.add(
+                NonLinearConstraint(
+                    (lambda j: lambda x: self.constraint_values(x)[j])(j), "<", name
+                )
+            )
         return p
 
 
 START_KINDS = ("uniform", "loguniform", "catalogue", "mix", "upper")
 
 
-def start_points(kind: str, n: int, model: TenBarModel, seed: int = 0,
-                 catalog: Sequence[float] = THESIS_CATALOG) -> np.ndarray:
+def start_points(
+    kind: str, n: int, model: TenBarModel, seed: int = 0, catalog: Sequence[float] = THESIS_CATALOG
+) -> np.ndarray:
     """``(n, 10)`` seeded random start designs for multi-start studies.
 
     * ``uniform`` / ``loguniform`` - every area independently within ``[a_min, a_max]``;

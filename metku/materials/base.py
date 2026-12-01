@@ -5,24 +5,25 @@ from __future__ import annotations
 
 
 class Material:
-    """ Class for material data
+    """Class for material data
 
-        For now, only linear elastic material is included.
+    For now, only linear elastic material is included.
 
-        :param E: Young's modulus [MPa]
-        :param rho: density [kg / mm^3]
-        :param nu: Poisson's ratio
-        :param G: shear modulus. If it is not given, it is calculated from
-                    E and nu
+    :param E: Young's modulus [MPa]
+    :param rho: density [kg / mm^3]
+    :param nu: Poisson's ratio
+    :param G: shear modulus. If it is not given, it is calculated from
+                E and nu
 
-        :ivar young: Young's modulus [MPa]
-        :ivar nu: Poisson's ratio
-        :ivar density: density [kg / mm^3]
-        :ivar shear_modulus: Shear modulus [MPa]
+    :ivar young: Young's modulus [MPa]
+    :ivar nu: Poisson's ratio
+    :ivar density: density [kg / mm^3]
+    :ivar shear_modulus: Shear modulus [MPa]
     """
 
-    def __init__(self, E: float, rho: float, nu: float | None = None,
-                 G: float | None = None) -> None:
+    def __init__(
+        self, E: float, rho: float, nu: float | None = None, G: float | None = None
+    ) -> None:
         self.young = E
         self.nu = nu
         self.density = rho
@@ -30,6 +31,6 @@ class Material:
         if G is None:
             if nu is None:
                 raise ValueError("Either G or nu must be given")
-            G = 0.5*E/(1+nu)
+            G = 0.5 * E / (1 + nu)
 
         self.shear_modulus = G

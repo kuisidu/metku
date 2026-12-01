@@ -1,9 +1,16 @@
 """GradientProvider: finite differences and analytic derivatives on plain callables."""
+
 import numpy as np
 import pytest
 
-from metku.optimization.gradient import (AnalyticGradient, FiniteDifference, FunctionSet,
-                                         GradientError, GradientProvider, resolve_gradient)
+from metku.optimization.gradient import (
+    AnalyticGradient,
+    FiniteDifference,
+    FunctionSet,
+    GradientError,
+    GradientProvider,
+    resolve_gradient,
+)
 from metku.optimization.optimzation_enums import DifferenceScheme
 
 X = np.array([1.3, -0.7, 2.1])
@@ -26,8 +33,9 @@ def jac_g(x):
 
 
 def fset(**kw):
-    base = dict(objective=f, constraints=g, n_constraints=2,
-                lb=np.full(3, -5.0), ub=np.full(3, 5.0))
+    base = dict(
+        objective=f, constraints=g, n_constraints=2, lb=np.full(3, -5.0), ub=np.full(3, 5.0)
+    )
     base.update(kw)
     return FunctionSet(**base)
 
@@ -141,8 +149,10 @@ def test_fixed_step_for_integer_like_variables():
 
 def test_analytic_gradients_take_precedence_and_cost_nothing():
     fd = FiniteDifference()
-    fs = fset(objective_gradient=grad_f, constraint_gradients=[lambda x: jac_g(x)[0],
-                                                                 lambda x: jac_g(x)[1]])
+    fs = fset(
+        objective_gradient=grad_f,
+        constraint_gradients=[lambda x: jac_g(x)[0], lambda x: jac_g(x)[1]],
+    )
     df, dg = fd.gradients(fs, X)
     assert df == pytest.approx(grad_f(X)) and dg == pytest.approx(jac_g(X))
     assert fd.n_evals == 0
@@ -150,8 +160,10 @@ def test_analytic_gradients_take_precedence_and_cost_nothing():
 
 def test_partial_analytic_only_differentiates_the_missing_part():
     fd = FiniteDifference("forward")
-    fs = fset(objective_gradient=lambda x: np.full(3, 42.0),
-              constraint_gradients=[None, lambda x: jac_g(x)[1]])
+    fs = fset(
+        objective_gradient=lambda x: np.full(3, 42.0),
+        constraint_gradients=[None, lambda x: jac_g(x)[1]],
+    )
     df, dg = fd.gradients(fs, X)
     assert df == pytest.approx(42.0)  # analytic objective gradient wins over differences
     assert rel_err(dg[0], jac_g(X)[0]) < 1e-5 and dg[1] == pytest.approx(jac_g(X)[1])
@@ -159,8 +171,10 @@ def test_partial_analytic_only_differentiates_the_missing_part():
 
 
 def test_strict_analytic_provider():
-    fs = fset(objective_gradient=grad_f,
-              constraint_gradients=[lambda x: jac_g(x)[0], lambda x: jac_g(x)[1]])
+    fs = fset(
+        objective_gradient=grad_f,
+        constraint_gradients=[lambda x: jac_g(x)[0], lambda x: jac_g(x)[1]],
+    )
     prov = AnalyticGradient()
     lin = prov.linearize(fs, X)
     assert lin.grad_f == pytest.approx(grad_f(X)) and prov.n_evals == 1

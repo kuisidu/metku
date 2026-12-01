@@ -4,11 +4,22 @@ Sj is the rotational stiffness of the end connection in N*mm/rad (inf = rigid, 0
 Reference: cantilever with a rotational spring k at the root, tip load P:
     delta = P L^3 / (3 E I) + P L^2 / k
 """
+
 import numpy as np
 import pytest
 
-from raami_helpers import (E_STEEL, IPE, FixedSupport, FrameNode, PointLoad, Raami,
-                           SteelFrameMember, cantilever, disp, solve)
+from raami_helpers import (
+    E_STEEL,
+    IPE,
+    FixedSupport,
+    FrameNode,
+    PointLoad,
+    Raami,
+    SteelFrameMember,
+    cantilever,
+    disp,
+    solve,
+)
 
 
 def spring_cantilever(Sj1=np.inf, Sj2=np.inf, L=3000.0, P=-5000.0, nel=4, root_first=True):
@@ -62,7 +73,8 @@ def test_setter_after_fem_generation_updates_the_analysis():
     solve(f)
     I = IPE(200).Iy
     assert disp(f.nodes[1], 0)[1] == pytest.approx(
-        P * L**3 / (3 * E_STEEL * I) + P * L**2 / k, rel=1e-9)
+        P * L**3 / (3 * E_STEEL * I) + P * L**2 / k, rel=1e-9
+    )
 
 
 def test_hinge_flag_wins_over_spring():

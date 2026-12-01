@@ -126,13 +126,19 @@ for xy in [[0.0, 0.0], [0.0, H], [L, H], [L, 0.0]]:
     f.add(FrameNode(xy))
 
 f.add(SteelFrameMember(nodes=f.nodes[:2], section=section, mem_type="column", nel=6))
-f.add(SteelFrameMember(nodes=f.nodes[1:3], section=section, mem_type="beam", nel=6, hinges=[True, True]))
+f.add(
+    SteelFrameMember(
+        nodes=f.nodes[1:3], section=section, mem_type="beam", nel=6, hinges=[True, True]
+    )
+)
 f.add(SteelFrameMember(nodes=f.nodes[2:4], section=section, mem_type="column", nel=6))
 
 f.add(FixedSupport(f.nodes[0]))
 f.add(FixedSupport(f.nodes[-1]))
 
-f.add(LineLoad(f.members[1], [-20, -20], "y", coord_sys="local", load_id=0, ltype="snow", name="Snow"))
+f.add(
+    LineLoad(f.members[1], [-20, -20], "y", coord_sys="local", load_id=0, ltype="snow", name="Snow")
+)
 f.add(LoadCombination(comb_id=2, comb_type="ULS", load_cases=list(f.load_cases.values())))
 f.load_combs[2].combine_loads()
 

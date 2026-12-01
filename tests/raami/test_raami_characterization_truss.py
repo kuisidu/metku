@@ -3,15 +3,28 @@
 Covers SimpleTruss (+ examples), PlaneTruss/SlopedTruss, VierendeelTruss and PortalTruss:
 topology/node/member counts, geometry and deterministic FEM solutions.
 """
+
 import numpy as np
 import pytest
 
 from raami_helpers import PointLoad, XYHingedSupport, quiet, reaction
-from metku.raami.raami_plane_truss import (BottomChord, PlaneTruss, SlopedTruss, TopChord,
-                                           TrussBrace, TubularKGapJoint, TubularYJoint)
+from metku.raami.raami_plane_truss import (
+    BottomChord,
+    PlaneTruss,
+    SlopedTruss,
+    TopChord,
+    TrussBrace,
+    TubularKGapJoint,
+    TubularYJoint,
+)
 from metku.raami.raami_portal_truss import PortalTruss
-from metku.raami.raami_simple_truss import (SimpleTruss, SimpleTrussMember,
-                                            SimpleTrussSteelMember, ten_bar_truss, three_bar_truss)
+from metku.raami.raami_simple_truss import (
+    SimpleTruss,
+    SimpleTrussMember,
+    SimpleTrussSteelMember,
+    ten_bar_truss,
+    three_bar_truss,
+)
 from metku.raami.raami_vierendeel import VierendeelTruss
 from metku.sections.steel.RHS import RHS, SHS
 
@@ -27,26 +40,42 @@ class TestSimpleTruss:
         assert (len(t.nodes), len(t.members), len(t.supports)) == (4, 3, 3)
         assert all(type(m) is SimpleTrussMember for m in t.members.values())
         assert all(m.mtype == "bar" for m in t.members.values())
-        np.testing.assert_allclose(t.fem.nodes[0].u[0], [1.3440030257, 0.7200847227, 0.0], rtol=FEM_RTOL)
+        np.testing.assert_allclose(
+            t.fem.nodes[0].u[0], [1.3440030257, 0.7200847227, 0.0], rtol=FEM_RTOL
+        )
         N = [m.nodal_forces[0]["N"][0] for m in t.members.values()]
-        np.testing.assert_allclose(N, [35430.06186354118, -81782.06004090472, -86541.53841618473], rtol=FEM_RTOL)
+        np.testing.assert_allclose(
+            N, [35430.06186354118, -81782.06004090472, -86541.53841618473], rtol=FEM_RTOL
+        )
         # rods carry constant axial force along the member
-        assert t.members[0].nodal_forces[0]["N"][0] == pytest.approx(t.members[0].nodal_forces[0]["N"][1])
+        assert t.members[0].nodal_forces[0]["N"][0] == pytest.approx(
+            t.members[0].nodal_forces[0]["N"][1]
+        )
 
     def test_three_bar_truss_steel_members_give_same_forces(self):
         t = three_bar_truss(truss_type="steel")
         assert all(type(m) is SimpleTrussSteelMember for m in t.members.values())
         N = [m.nodal_forces[0]["N"][0] for m in t.members.values()]
-        np.testing.assert_allclose(N, [35430.06186354118, -81782.06004090472, -86541.53841618473], rtol=FEM_RTOL)
+        np.testing.assert_allclose(
+            N, [35430.06186354118, -81782.06004090472, -86541.53841618473], rtol=FEM_RTOL
+        )
 
     def test_three_bar_truss_two_load_cases(self):
         t = three_bar_truss(nlc=2)
         assert sorted(t.load_cases) == [2, 3]
-        np.testing.assert_allclose(t.fem.nodes[0].u[2], [1.2299950902, 0.1140079355, 0.0], rtol=FEM_RTOL)
-        np.testing.assert_allclose(t.fem.nodes[0].u[3], [0.1140079355, 0.6060767871, 0.0], rtol=FEM_RTOL)
+        np.testing.assert_allclose(
+            t.fem.nodes[0].u[2], [1.2299950902, 0.1140079355, 0.0], rtol=FEM_RTOL
+        )
+        np.testing.assert_allclose(
+            t.fem.nodes[0].u[3], [0.1140079355, 0.6060767871, 0.0], rtol=FEM_RTOL
+        )
         # linear superposition of the two load cases equals the single combined case
-        np.testing.assert_allclose(t.fem.nodes[0].u[2] + t.fem.nodes[0].u[3],
-                                   [1.3440030257, 0.7200847227, 0.0], rtol=FEM_RTOL, atol=1e-12)
+        np.testing.assert_allclose(
+            t.fem.nodes[0].u[2] + t.fem.nodes[0].u[3],
+            [1.3440030257, 0.7200847227, 0.0],
+            rtol=FEM_RTOL,
+            atol=1e-12,
+        )
 
     def _ten_bar(self):
         L, F = 3000.0, 200e3
@@ -65,16 +94,36 @@ class TestSimpleTruss:
         t = self._ten_bar()
         assert (len(t.nodes), len(t.members)) == (6, 10)
         U = [n.u[0].tolist() for n in t.fem.nodes]
-        np.testing.assert_allclose(U[0], [12.440807555514638, -55.69299502137467, 0.0], rtol=FEM_RTOL)
-        np.testing.assert_allclose(U[1], [-13.973960755395128, -57.8127608152753, 0.0], rtol=FEM_RTOL)
-        np.testing.assert_allclose(U[2], [10.32104176161401, -24.57090995155006, 0.0], rtol=FEM_RTOL)
-        np.testing.assert_allclose(U[3], [-10.810772887113796, -26.445810182700793, 0.0], rtol=FEM_RTOL)
+        np.testing.assert_allclose(
+            U[0], [12.440807555514638, -55.69299502137467, 0.0], rtol=FEM_RTOL
+        )
+        np.testing.assert_allclose(
+            U[1], [-13.973960755395128, -57.8127608152753, 0.0], rtol=FEM_RTOL
+        )
+        np.testing.assert_allclose(
+            U[2], [10.32104176161401, -24.57090995155006, 0.0], rtol=FEM_RTOL
+        )
+        np.testing.assert_allclose(
+            U[3], [-10.810772887113796, -26.445810182700793, 0.0], rtol=FEM_RTOL
+        )
         np.testing.assert_allclose(U[4] + U[5], [0] * 6, atol=1e-9)
         N = [m.nodal_forces[0]["N"][0] for m in t.members.values()]
-        np.testing.assert_allclose(N, [-269732.9372805734, 80249.26696120694, 295952.5293860925,
-                                       -119750.73303879323, 70979.24195596161, 80249.26696120687,
-                                       -409270.02500524494, 390729.9749947545, 169353.12325681277,
-                                       -113489.61007652058], rtol=FEM_RTOL)
+        np.testing.assert_allclose(
+            N,
+            [
+                -269732.9372805734,
+                80249.26696120694,
+                295952.5293860925,
+                -119750.73303879323,
+                70979.24195596161,
+                80249.26696120687,
+                -409270.02500524494,
+                390729.9749947545,
+                169353.12325681277,
+                -113489.61007652058,
+            ],
+            rtol=FEM_RTOL,
+        )
 
     def test_ten_bar_truss_example_function(self):
         ten_bar_truss()
@@ -98,8 +147,10 @@ class TestPlaneTrussGeometry:
         assert t.braces_as_beams is False
         assert len(t.members) == 0
 
-    @pytest.mark.parametrize("kwargs", [dict(left_height=2000, mid_height=1500),
-                                        dict(right_height=2000, mid_height=1500)])
+    @pytest.mark.parametrize(
+        "kwargs",
+        [dict(left_height=2000, mid_height=1500), dict(right_height=2000, mid_height=1500)],
+    )
     def test_plane_truss_rejects_mid_height_below_ends(self, kwargs):
         with pytest.raises(ValueError, match="cannot be smaller than height"):
             PlaneTruss(**kwargs)
@@ -108,18 +159,28 @@ class TestPlaneTrussGeometry:
         t = SlopedTruss(h2=2000, h1=1500, dx1=1000, dx2=1000)
         assert (t.span, t.Hleft, t.Hmid, t.Hright) == (20000, 1500, 2000, 1500)
 
-    @pytest.mark.parametrize("topology,ndiv,kwargs,counts", [
-        # nodes, members, top chord, bottom chord, braces, top nodes, bottom nodes
-        ("K", 4, {}, (17, 31, 8, 7, 16, 9, 8)),
-        ("N", 4, {}, (16, 29, 8, 6, 15, 9, 7)),
-        ("KT", 3, {}, (19, 35, 12, 5, 18, 13, 6)),
-        ("K", 4, dict(first_diagonal_up=True, edge_verticals=False), (17, 31, 8, 7, 16, 9, 8)),
-    ])
+    @pytest.mark.parametrize(
+        "topology,ndiv,kwargs,counts",
+        [
+            # nodes, members, top chord, bottom chord, braces, top nodes, bottom nodes
+            ("K", 4, {}, (17, 31, 8, 7, 16, 9, 8)),
+            ("N", 4, {}, (16, 29, 8, 6, 15, 9, 7)),
+            ("KT", 3, {}, (19, 35, 12, 5, 18, 13, 6)),
+            ("K", 4, dict(first_diagonal_up=True, edge_verticals=False), (17, 31, 8, 7, 16, 9, 8)),
+        ],
+    )
     def test_topology_counts(self, topology, ndiv, kwargs, counts):
         t = SlopedTruss(h2=2000, h1=1500, dx1=1000, dx2=1000)
         t.generate_topology(topology, ndiv, **kwargs)
-        got = (len(t.nodes), len(t.members), len(t.top_chord), len(t.bottom_chord), len(t.braces),
-               len(t.top_nodes), len(t.bottom_nodes))
+        got = (
+            len(t.nodes),
+            len(t.members),
+            len(t.top_chord),
+            len(t.bottom_chord),
+            len(t.braces),
+            len(t.top_nodes),
+            len(t.bottom_nodes),
+        )
         assert got == counts
         assert len(t.members) == len(t.top_chord) + len(t.bottom_chord) + len(t.braces)
 
@@ -131,10 +192,14 @@ class TestPlaneTrussGeometry:
         assert isinstance(t.members["BC8"], BottomChord)
         assert isinstance(t.members["B15"], TrussBrace)
         assert [m.mtype for m in (t.members["TC0"], t.members["BC8"], t.members["B15"])] == [
-            "top_chord", "bottom_chord", "brace"]
+            "top_chord",
+            "bottom_chord",
+            "brace",
+        ]
         assert list(t.members["TC0"].lcr) == [0.9, 1.0] and list(t.members["B15"].lcr) == [1.0, 1.0]
-        assert [repr(m.cross_section) for m in (t.members["TC0"], t.members["BC8"], t.members["B15"])] == [
-            "RHS 160X160X5.0", "RHS 140X140X5.0", "RHS 90X90X5.0"]
+        assert [
+            repr(m.cross_section) for m in (t.members["TC0"], t.members["BC8"], t.members["B15"])
+        ] == ["RHS 160X160X5.0", "RHS 140X140X5.0", "RHS 90X90X5.0"]
         np.testing.assert_allclose(t.top_nodes[1].coords, [2285.7142857142853, 114.28571428571426])
         np.testing.assert_allclose(t.bottom_nodes[0].coords, [1000.0, -1500.0])
         assert t.height_of_slope_left() == pytest.approx(500.0)
@@ -143,7 +208,9 @@ class TestPlaneTrussGeometry:
         assert t.top_nodes[4].x == pytest.approx(10000) and t.top_nodes[4].y == pytest.approx(500.0)
         assert t.weight() == pytest.approx(1290.7819526996022, rel=1e-9)
         W = t.weight_detailed()
-        np.testing.assert_allclose(W, [477.187621939888, 372.4130281464178, 441.1813026132963], rtol=1e-9)
+        np.testing.assert_allclose(
+            W, [477.187621939888, 372.4130281464178, 441.1813026132963], rtol=1e-9
+        )
         assert sum(W) == pytest.approx(t.weight(), rel=1e-12)
 
     def test_truss_symmetry_detection(self):
@@ -162,7 +229,10 @@ class TestPlaneTrussGeometry:
         t.generate_joints()
         assert len(t.joints) == 17
         assert len(t.supports) == 2
-        assert {type(j).__name__ for j in t.joints.values()} == {"TubularYJoint", "TubularKGapJoint"}
+        assert {type(j).__name__ for j in t.joints.values()} == {
+            "TubularYJoint",
+            "TubularKGapJoint",
+        }
         assert all(isinstance(j, (TubularYJoint, TubularKGapJoint)) for j in t.joints.values())
 
     def test_uniform_load_generation(self):
@@ -203,7 +273,9 @@ class TestPlaneTrussFEM:
     def test_no_eccentricity_model(self):
         t = _k_truss("no_eccentricity")
         assert (len(t.fem.nodes), len(t.fem.elements)) == (62, 76)
-        assert max(abs(n.u[0][1]) for n in t.fem.nodes) == pytest.approx(59.1149554488519, rel=FEM_RTOL)
+        assert max(abs(n.u[0][1]) for n in t.fem.nodes) == pytest.approx(
+            59.1149554488519, rel=FEM_RTOL
+        )
         r = t.fem.reactions(0)
         assert sorted(r) == [0, 8]
         np.testing.assert_allclose(r[0], [0, 250312.4098626259, 0], atol=1e-3, rtol=FEM_RTOL)
@@ -224,7 +296,9 @@ class TestPlaneTrussFEM:
     def test_en1993_eccentricity_model(self):
         t = _k_truss("en1993")
         assert (len(t.fem.nodes), len(t.fem.elements)) == (77, 91)
-        assert max(abs(n.u[0][1]) for n in t.fem.nodes) == pytest.approx(59.97517991551249, rel=FEM_RTOL)
+        assert max(abs(n.u[0][1]) for n in t.fem.nodes) == pytest.approx(
+            59.97517991551249, rel=FEM_RTOL
+        )
         r = t.fem.reactions(0)
         np.testing.assert_allclose(r[0][1] + r[15][1], 500624.819, rtol=1e-6)
         gaps = [j.gap for j in t.joints.values() if isinstance(j, TubularKGapJoint)]
@@ -255,14 +329,36 @@ class TestVierendeel:
 
     def test_topology_and_geometry(self):
         t = self.make()
-        assert (len(t.nodes), len(t.members), len(t.top_chord), len(t.bottom_chord), len(t.braces)) == (
-            10, 13, 4, 4, 5)
-        assert list(t.members) == ["TC0", "TC1", "TC2", "TC3", "BC4", "BC5", "BC6", "BC7",
-                                   "B8", "B9", "B10", "B11", "B12"]
-        np.testing.assert_allclose([(n.x, n.y) for n in t.top_nodes],
-                                   [(0, 1000), (2000, 1000), (4000, 1000), (6000, 1000), (8000, 1000)])
-        np.testing.assert_allclose([(n.x, n.y) for n in t.bottom_nodes],
-                                   [(0, 0), (2000, 0), (4000, 0), (6000, 0), (8000, 0)])
+        assert (
+            len(t.nodes),
+            len(t.members),
+            len(t.top_chord),
+            len(t.bottom_chord),
+            len(t.braces),
+        ) == (10, 13, 4, 4, 5)
+        assert list(t.members) == [
+            "TC0",
+            "TC1",
+            "TC2",
+            "TC3",
+            "BC4",
+            "BC5",
+            "BC6",
+            "BC7",
+            "B8",
+            "B9",
+            "B10",
+            "B11",
+            "B12",
+        ]
+        np.testing.assert_allclose(
+            [(n.x, n.y) for n in t.top_nodes],
+            [(0, 1000), (2000, 1000), (4000, 1000), (6000, 1000), (8000, 1000)],
+        )
+        np.testing.assert_allclose(
+            [(n.x, n.y) for n in t.bottom_nodes],
+            [(0, 0), (2000, 0), (4000, 0), (6000, 0), (8000, 0)],
+        )
         # all braces are verticals modelled as beam elements
         assert t.braces_as_beams is True
         assert all(m.mtype == "beam" for m in t.braces.values())
@@ -303,7 +399,9 @@ class TestVierendeel:
         r = t.fem.reactions(0)
         np.testing.assert_allclose(r[5], [0, 40000.0, 0], atol=1e-6, rtol=1e-9)
         np.testing.assert_allclose(r[9], [0, 40000.0, 0], atol=1e-6, rtol=1e-9)
-        assert min(n.u[0][1] for n in t.fem.nodes) == pytest.approx(-26.347541882082094, rel=FEM_RTOL)
+        assert min(n.u[0][1] for n in t.fem.nodes) == pytest.approx(
+            -26.347541882082094, rel=FEM_RTOL
+        )
         u = {k: m.utilization[0] for k, m in t.members.items()}
         assert u["TC0"] == pytest.approx(0.263952, abs=1e-6)
         assert u["TC1"] == pytest.approx(0.222397, abs=1e-6)
@@ -321,8 +419,17 @@ class TestVierendeel:
 # ------------------------------------------------------------ portal truss ----
 def _portal(solve=True):
     p = PortalTruss()
-    quiet(p.create_truss, topology="K", ndiv=3, h2=2000, h1=1500, dx=0, nel_chord=6, nel_brace=4,
-          first_diagonal_up=True)
+    quiet(
+        p.create_truss,
+        topology="K",
+        ndiv=3,
+        h2=2000,
+        h1=1500,
+        dx=0,
+        nel_chord=6,
+        nel_brace=4,
+        first_diagonal_up=True,
+    )
     quiet(p.generate_uniform_load, "truss", q=-25, ltype="snow")
     quiet(p.create_columns, profile=SHS(250, 8), hinges=[False, False], nel=[8, 4])
     quiet(p.create_truss_to_column_joints, y_joint_node=True)
@@ -344,8 +451,17 @@ class TestPortalTruss:
 
     def test_create_truss_counts(self):
         p = PortalTruss()
-        quiet(p.create_truss, topology="K", ndiv=3, h2=2000, h1=1500, dx=0, nel_chord=6, nel_brace=4,
-              first_diagonal_up=True)
+        quiet(
+            p.create_truss,
+            topology="K",
+            ndiv=3,
+            h2=2000,
+            h1=1500,
+            dx=0,
+            nel_chord=6,
+            nel_brace=4,
+            first_diagonal_up=True,
+        )
         assert (len(p.nodes), len(p.members), len(p.truss.members)) == (19, 29, 29)
         assert p.bottom_chord_to_column is True
         assert tuple(p.truss.origin) == (0, 10000)
@@ -361,8 +477,9 @@ class TestPortalTruss:
         assert len(p.column_joints) == 4
         assert p.weight() == pytest.approx(2475.994171903596, rel=1e-9)
         # NOTE: weight_detailed returns the truss weights only (columns are printed but not returned)
-        np.testing.assert_allclose(p.weight_detailed(), [477.187621939888, 413.7922534960198,
-                                                         403.7074045346064], rtol=1e-9)
+        np.testing.assert_allclose(
+            p.weight_detailed(), [477.187621939888, 413.7922534960198, 403.7074045346064], rtol=1e-9
+        )
         assert set(p.member_groups) >= {"top_chord", "bottom_chord", "columns"}
         assert list(p.columns[0].lcr) == [1.0, 1.0] and p.columns[0].sway is True
 
@@ -379,7 +496,9 @@ class TestPortalTruss:
         r = [reaction(p, n, 0) for n in p.nodes[:2]]
         np.testing.assert_allclose(r[0], [10815.813287, 247183.401119, -33880421.5907], rtol=1e-6)
         np.testing.assert_allclose(r[1], [-10815.813288, 247183.401118, 33880421.5924], rtol=1e-6)
-        assert max(abs(n.u[0][1]) for n in p.fem.nodes) == pytest.approx(58.278456993056075, rel=1e-8)
+        assert max(abs(n.u[0][1]) for n in p.fem.nodes) == pytest.approx(
+            58.278456993056075, rel=1e-8
+        )
         u = {k: m.utilization[0] for k, m in p.members.items()}
         assert [k for k in p.members if k.startswith("COL")] == ["COL29", "COL30"]
         assert p.columns[0].utilization[0] == pytest.approx(0.45097527507, rel=1e-6)

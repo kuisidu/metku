@@ -1,5 +1,6 @@
 """The repository is public: tracked source and docs must not contain absolute
 or personal paths (home directories, cloud-drive folders, tool state folders)."""
+
 import re
 import subprocess
 from pathlib import Path
@@ -22,8 +23,9 @@ THIS_FILE = Path(__file__).resolve()
 
 def _tracked_files():
     try:
-        out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True,
-                             check=True).stdout.decode()
+        out = subprocess.run(
+            ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True
+        ).stdout.decode()
     except (OSError, subprocess.CalledProcessError):
         pytest.skip("not a git checkout")
     return [ROOT / p for p in out.split("\0") if p]
@@ -32,7 +34,11 @@ def _tracked_files():
 def test_no_personal_or_absolute_paths_in_tracked_text_files():
     offenders = []
     for path in _tracked_files():
-        if path.suffix.lower() not in TEXT_SUFFIXES or path.resolve() == THIS_FILE or not path.is_file():
+        if (
+            path.suffix.lower() not in TEXT_SUFFIXES
+            or path.resolve() == THIS_FILE
+            or not path.is_file()
+        ):
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         for no, line in enumerate(text.splitlines(), 1):

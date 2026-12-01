@@ -13,8 +13,9 @@ PKG = ROOT / "metku"
 
 
 def run(code: str):
-    return subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,
-                          timeout=600)
+    return subprocess.run(
+        [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=600
+    )
 
 
 def test_core_never_imports_the_server_or_the_sdk():
@@ -43,9 +44,11 @@ def test_core_never_imports_the_server_or_the_sdk():
 
 
 def test_importing_the_core_does_not_load_the_sdk():
-    code = ("import sys, metku.eurocodes.gen1.en1993, metku.materials, metku.sections, "
-            "metku.structures, metku.framefem, metku.raami.raami, metku.optimization.solvers, "
-            "metku.mcp_server\nassert 'mcp' not in sys.modules, 'SDK imported by the core'\n")
+    code = (
+        "import sys, metku.eurocodes.gen1.en1993, metku.materials, metku.sections, "
+        "metku.structures, metku.framefem, metku.raami.raami, metku.optimization.solvers, "
+        "metku.mcp_server\nassert 'mcp' not in sys.modules, 'SDK imported by the core'\n"
+    )
     proc = run(code)
     assert proc.returncode == 0, proc.stderr[-2000:]
 
@@ -57,7 +60,8 @@ def test_core_works_and_server_names_the_extra_without_the_sdk():
         "from metku.sections.steel.ISection import IPE\n"
         "assert IPE(300).A > 5000\n"
         "from metku.mcp_server import main\n"
-        "sys.exit(main([]))\n")
+        "sys.exit(main([]))\n"
+    )
     proc = run(code)
     assert proc.returncode == 2
     assert 'pip install "metku[mcp]"' in proc.stderr

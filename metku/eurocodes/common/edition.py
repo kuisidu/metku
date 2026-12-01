@@ -32,9 +32,7 @@ def edition_of(obj: Any) -> EurocodeGen:
     """
     edition = getattr(obj, "code_edition", None)
     if not isinstance(edition, EurocodeGen):
-        raise AttributeError(
-            f"{type(obj).__name__} does not declare a Eurocode 'code_edition'."
-        )
+        raise AttributeError(f"{type(obj).__name__} does not declare a Eurocode 'code_edition'.")
     return edition
 
 

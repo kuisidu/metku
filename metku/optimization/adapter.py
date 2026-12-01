@@ -49,8 +49,7 @@ def function_set(problem, indices: Sequence[int] | None = None) -> FunctionSet:
         n_constraints=len(cons),
         objective_gradient=problem.grad if callable(problem.grad) else None,
         constraint_gradients=grads if any(g is not None for g in grads) else None,
-        fixed_step=np.array([1.0 if isinstance(v, IntegerVariable) else np.nan
-                             for v in variables]),
+        fixed_step=np.array([1.0 if isinstance(v, IntegerVariable) else np.nan for v in variables]),
         on_hit=getattr(problem.obj, "credit_hit", None),
     )
 

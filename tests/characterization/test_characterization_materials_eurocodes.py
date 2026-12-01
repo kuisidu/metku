@@ -1,4 +1,5 @@
-﻿"""Characterization tests: pin CURRENT behaviour (not independently verified)."""
+"""Characterization tests: pin CURRENT behaviour (not independently verified)."""
+
 import pytest
 from pytest import approx
 
@@ -19,15 +20,21 @@ class TestSteelMaterial:
     def test_fy40_explicit(self):
         assert SteelMaterial(fy=355, fu=510, fy_40=335).fy_40 == 335
 
-    @pytest.mark.parametrize("grade,fy,fu", [("S235", 235, 360), ("S275", 275, 430),
-                                              ("S355", 355, 510), ("S420", 420, 520)])
+    @pytest.mark.parametrize(
+        "grade,fy,fu",
+        [("S235", 235, 360), ("S275", 275, 430), ("S355", 355, 510), ("S420", 420, 520)],
+    )
     def test_catalogue(self, grade, fy, fu):
         m = getattr(Steel, grade)
         assert (m.fy, m.fu) == (fy, fu)
 
     def test_stainless(self):
         m = StainlessSteel.EN14301_coldstrip
-        assert (m.fy, m.fu, m.E) == (230, 540, 200e3)  # D1: was 200 (unit slip), see docs/refactoring/13
+        assert (m.fy, m.fu, m.E) == (
+            230,
+            540,
+            200e3,
+        )  # D1: was 200 (unit slip), see docs/refactoring/13
 
 
 class TestTimberMaterial:
@@ -103,7 +110,9 @@ class TestEC1Wind:
 
     def test_wall_zones(self):
         z = wind.rect_building_wall_pressure(40, 20, 10, 648.0, "long")
-        assert {k: v["cpe"] for k, v in z.items()} == approx({"A": -1.2, "B": -0.8, "C": -0.5, "D": 0.7333333, "E": -0.3666667}, abs=1e-6)
+        assert {k: v["cpe"] for k, v in z.items()} == approx(
+            {"A": -1.2, "B": -0.8, "C": -0.5, "D": 0.7333333, "E": -0.3666667}, abs=1e-6
+        )
         assert z["D"]["we"] == approx(475.2)
 
     def test_interpolate(self):
@@ -144,7 +153,6 @@ class TestBolt:
         assert b.tension_resistance() == approx(141120, rel=1e-4)
 
     def test_bearing_runs(self):
-        assert Bolt(20, 8.8).bearing_resistance(510, 10, [40, 50], [70, 60]) == approx(104754, rel=1e-4)
-
-
-
+        assert Bolt(20, 8.8).bearing_resistance(510, 10, [40, 50], [70, 60]) == approx(
+            104754, rel=1e-4
+        )

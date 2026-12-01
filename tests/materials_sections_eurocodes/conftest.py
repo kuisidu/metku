@@ -3,6 +3,7 @@
 The core domain packages have a known import order (see tests/characterization/conftest.py).
 The autouse fixture restores the design-code registry so provider-swap tests cannot leak.
 """
+
 import pytest
 
 import metku.eurocodes.gen1.en1993  # noqa: F401

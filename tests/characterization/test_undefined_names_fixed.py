@@ -1,4 +1,5 @@
 """Regression tests for formerly undefined names (ruff F821) in legacy modules."""
+
 import inspect
 
 import pytest
@@ -33,7 +34,9 @@ def test_optimization_annotations_resolve():
     from metku.optimization.constraints import Constraint
     from metku.optimization.objective import ObjectiveFunction
 
-    assert "problem" in typing.get_type_hints(Constraint.__init__, localns={"OptimizationProblem": object})
+    assert "problem" in typing.get_type_hints(
+        Constraint.__init__, localns={"OptimizationProblem": object}
+    )
     assert ObjectiveFunction is not None
 
 

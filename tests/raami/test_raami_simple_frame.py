@@ -1,8 +1,18 @@
 """simple_frame builder: topology, geometry, supports and analytic checks."""
+
 import pytest
 
-from raami_helpers import (HEA, IPE, FixedSupport, LineLoad, PointLoad,
-                           XYHingedSupport, YHingedSupport, reaction, solve)
+from raami_helpers import (
+    HEA,
+    IPE,
+    FixedSupport,
+    LineLoad,
+    PointLoad,
+    XYHingedSupport,
+    YHingedSupport,
+    reaction,
+    solve,
+)
 from metku.raami.frame_builders import simple_frame
 
 
@@ -35,9 +45,10 @@ def test_geometry_profiles_and_nel():
         assert x1[1] == x2[1] > 0
 
 
-@pytest.mark.parametrize("kind,cls", [("fixed", FixedSupport),
-                                      ("xyhinged", XYHingedSupport),
-                                      ("yhinged", YHingedSupport)])
+@pytest.mark.parametrize(
+    "kind,cls",
+    [("fixed", FixedSupport), ("xyhinged", XYHingedSupport), ("yhinged", YHingedSupport)],
+)
 def test_support_types(kind, cls):
     f = simple_frame(1, 2, 3000, 5000, supports=kind)
     assert len(f.supports) == 3

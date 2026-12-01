@@ -38,7 +38,8 @@ class SolverInfo:
             except ModuleNotFoundError as exc:
                 raise ImportError(
                     f"solver {self.name!r} needs the optional package {exc.name!r}; install it "
-                    'with: pip install "metku[experimental]"') from exc
+                    'with: pip install "metku[experimental]"'
+                ) from exc
         return target
 
 
@@ -50,15 +51,23 @@ def _key(name: str) -> str:
     return str(name).strip().lower()
 
 
-def register_solver(name: str, target: type[OptSolver] | str, *, description: str = "",
-                    discrete: bool = False, gradient_based: bool = False,
-                    stochastic: bool = False, replace: bool = False) -> SolverInfo:
+def register_solver(
+    name: str,
+    target: type[OptSolver] | str,
+    *,
+    description: str = "",
+    discrete: bool = False,
+    gradient_based: bool = False,
+    stochastic: bool = False,
+    replace: bool = False,
+) -> SolverInfo:
     """Register ``target`` (an :class:`OptSolver` subclass or ``"module:Class"``) as ``name``."""
     key = _key(name)
     if key in _REGISTRY and not replace:
         raise ValueError(f"solver {name!r} is already registered")
-    if not isinstance(target, str) and not (isinstance(target, type)
-                                            and issubclass(target, OptSolver)):
+    if not isinstance(target, str) and not (
+        isinstance(target, type) and issubclass(target, OptSolver)
+    ):
         raise TypeError("target must be an OptSolver subclass or a 'module:Class' string")
     info = SolverInfo(key, target, description, discrete, gradient_based, stochastic)
     _REGISTRY[key] = info
@@ -79,8 +88,9 @@ def solver_info(spec: str | type[OptSolver]) -> SolverInfo:
     try:
         return _REGISTRY[_key(spec)]
     except KeyError:
-        raise ValueError(f"unknown solver {spec!r}; registered: "
-                         f"{', '.join(sorted(_REGISTRY))}") from None
+        raise ValueError(
+            f"unknown solver {spec!r}; registered: {', '.join(sorted(_REGISTRY))}"
+        ) from None
 
 
 def get_solver(spec: str | SolverName | type[OptSolver] | OptSolver, **options: Any) -> OptSolver:
@@ -100,21 +110,48 @@ def get_solver(spec: str | SolverName | type[OptSolver] | OptSolver, **options: 
 
 def _register_builtin() -> None:
     reg = register_solver
-    reg(SolverName.SLP, f"{_PKG}.slp:SLP", gradient_based=True,
-        description="Sequential linear programming with move limits (scipy HiGHS)")
-    reg(SolverName.MISLP, f"{_PKG}.mislp:MISLP", gradient_based=True, discrete=True,
-        description="Mixed-integer SLP: MILP step on the linearised problem (scipy HiGHS)")
-    reg(SolverName.GA, f"{_PKG}.ga:GA", discrete=True, stochastic=True,
-        description="Genetic algorithm for continuous, integer and discrete variables")
-    reg(SolverName.VNS, f"{_PKG}.vns:VNS", discrete=True, stochastic=True,
-        description="Variable neighbourhood search around any registered inner solver")
-    reg(SolverName.DISCRETE_VNS, f"{_PKG}.vns:DiscreteVNS", discrete=True, stochastic=True,
-        description="Basic VNS (shake + local search) for integer and discrete variables")
-    reg(SolverName.SLSQP, f"{_PKG}.slsqp:SLSQP", gradient_based=True,
-        description="scipy SLSQP")
+    reg(
+        SolverName.SLP,
+        f"{_PKG}.slp:SLP",
+        gradient_based=True,
+        description="Sequential linear programming with move limits (scipy HiGHS)",
+    )
+    reg(
+        SolverName.MISLP,
+        f"{_PKG}.mislp:MISLP",
+        gradient_based=True,
+        discrete=True,
+        description="Mixed-integer SLP: MILP step on the linearised problem (scipy HiGHS)",
+    )
+    reg(
+        SolverName.GA,
+        f"{_PKG}.ga:GA",
+        discrete=True,
+        stochastic=True,
+        description="Genetic algorithm for continuous, integer and discrete variables",
+    )
+    reg(
+        SolverName.VNS,
+        f"{_PKG}.vns:VNS",
+        discrete=True,
+        stochastic=True,
+        description="Variable neighbourhood search around any registered inner solver",
+    )
+    reg(
+        SolverName.DISCRETE_VNS,
+        f"{_PKG}.vns:DiscreteVNS",
+        discrete=True,
+        stochastic=True,
+        description="Basic VNS (shake + local search) for integer and discrete variables",
+    )
+    reg(SolverName.SLSQP, f"{_PKG}.slsqp:SLSQP", gradient_based=True, description="scipy SLSQP")
     reg(SolverName.COBYLA, f"{_PKG}.slsqp:COBYLA", description="scipy COBYLA (derivative free)")
-    reg(SolverName.TRUST_CONSTR, f"{_PKG}.trust_region:TrustRegionConstr", gradient_based=True,
-        description="scipy trust-constr")
+    reg(
+        SolverName.TRUST_CONSTR,
+        f"{_PKG}.trust_region:TrustRegionConstr",
+        gradient_based=True,
+        description="scipy trust-constr",
+    )
 
 
 _register_builtin()

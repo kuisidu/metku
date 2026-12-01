@@ -37,13 +37,23 @@ from metku.sections.steel.wbox import WBSection  # noqa: E402
 from metku.sections.steel.wi import WISection  # noqa: E402
 from metku.sections.steel.wq import WQSection  # noqa: E402
 from metku.sections.timber.timber_section import (  # noqa: E402
-    HarjaPalkki, KaarevaPalkki, MahaPalkki, PulpettiPalkki, TimberSection)
+    HarjaPalkki,
+    KaarevaPalkki,
+    MahaPalkki,
+    PulpettiPalkki,
+    TimberSection,
+)
 
 
 def build_examples():
     """(title, section, draw kwargs) for every drawable section type."""
-    column = ConcreteFilledTube(3000, RHS(200, 200, 8), types.SimpleNamespace(density=2500),
-                                rebar=Rebar(16), rebar_pos=[70, 70])
+    column = ConcreteFilledTube(
+        3000,
+        RHS(200, 200, 8),
+        types.SimpleNamespace(density=2500),
+        rebar=Rebar(16),
+        rebar_pos=[70, 70],
+    )
     beam = CompositeIBeam(6000, IPE(300), ConcreteSlab(120, Concrete("C30/37")))
     return [
         ("IPE 300", IPE(300), {}),
@@ -63,7 +73,11 @@ def build_examples():
         ("WB 400x200", WBSection(400, 8, 200, 12), {}),
         ("Timber C24 100x200", TimberSection(100, 200, T.C24), {}),
         ("Timber C24, R30 (3 sides)", _burnt(TimberSection(100, 200, T.C24), 30), {}),
-        ("Timber C24, R45 (4 sides)", _burnt(TimberSection(100, 200, T.C24, sides_on_fire=4), 45), {}),
+        (
+            "Timber C24, R45 (4 sides)",
+            _burnt(TimberSection(100, 200, T.C24, sides_on_fire=4), 45),
+            {},
+        ),
         ("Pulpetti 100x300, R30", _burnt(PulpettiPalkki(100, 300, 600), 30), {}),
         ("Harja 100x300, R30", _burnt(HarjaPalkki(100, 300, 600), 30), {}),
         ("Maha 100x300", MahaPalkki(100, 300, 5), {}),
@@ -90,7 +104,7 @@ def make_figure(columns=5):
         section.draw(ax=ax, **kwargs)
         ax.set_title(title, fontsize=10)
         ax.tick_params(labelsize=7)
-    for ax in flat[len(examples):]:
+    for ax in flat[len(examples) :]:
         ax.set_visible(False)
     fig.suptitle("metku sections: centroid G (red circle), shear centre S (blue cross), axes y/z")
     fig.tight_layout(rect=(0, 0, 1, 0.97))
@@ -99,7 +113,9 @@ def make_figure(columns=5):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--save", metavar="FILE", help="also save the figure to FILE (relative path)")
+    parser.add_argument(
+        "--save", metavar="FILE", help="also save the figure to FILE (relative path)"
+    )
     parser.add_argument("--no-show", action="store_true", help="do not open a window")
     args = parser.parse_args(argv)
 

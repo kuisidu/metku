@@ -24,7 +24,9 @@ class TestConstantsAndEpsilon:
 class TestSwayImperfection:
     def test_value(self):
         # phi = 1/200 * alpha_h * alpha_m,  h = 6 m, m = 2 columns
-        assert ec3.sway_imperfection(6, 2) == approx(0.005 * (2 / math.sqrt(6)) * math.sqrt(0.5 * 1.5))
+        assert ec3.sway_imperfection(6, 2) == approx(
+            0.005 * (2 / math.sqrt(6)) * math.sqrt(0.5 * 1.5)
+        )
 
     def test_alpha_h_bounds(self):
         # 2/3 <= alpha_h <= 1
@@ -38,8 +40,10 @@ class TestBucklingCurves:
 
     @pytest.mark.parametrize("lam,alpha", [(0.5, 0.34), (1.0, 0.49), (1.5, 0.21), (2.5, 0.76)])
     def test_chi_equals_closed_form(self, lam, alpha):
-        phi = 0.5 * (1 + alpha * (lam - 0.2) + lam ** 2)
-        assert ec3.buckling_reduction_factor(lam, alpha) == approx(1 / (phi + math.sqrt(phi ** 2 - lam ** 2)))
+        phi = 0.5 * (1 + alpha * (lam - 0.2) + lam**2)
+        assert ec3.buckling_reduction_factor(lam, alpha) == approx(
+            1 / (phi + math.sqrt(phi**2 - lam**2))
+        )
 
     def test_chi_bounds_and_monotonic(self):
         chis = [ec3.buckling_reduction_factor(k / 10, 0.34) for k in range(0, 40)]
@@ -48,7 +52,10 @@ class TestBucklingCurves:
 
     def test_curve_order(self):
         # a0 >= a >= b >= c >= d at fixed slenderness
-        chis = [ec3.buckling_reduction_factor(1.0, ec3.buckling_curve[k]) for k in ("a0", "a", "b", "c", "d")]
+        chis = [
+            ec3.buckling_reduction_factor(1.0, ec3.buckling_curve[k])
+            for k in ("a0", "a", "b", "c", "d")
+        ]
         assert chis == sorted(chis, reverse=True)
 
 
@@ -62,7 +69,9 @@ class TestResistances:
 
     def test_beam_column_utility(self):
         # 6.61 style: N/(chi NRk) + ky M/(chiLT MRk) + Mz part
-        assert ec3.beam_column_utility(0.3, 0.4, 1.2, chiLT=0.8, UMz=0.1) == approx(0.3 + 1.2 * 0.4 / 0.8 + 0.1)
+        assert ec3.beam_column_utility(0.3, 0.4, 1.2, chiLT=0.8, UMz=0.1) == approx(
+            0.3 + 1.2 * 0.4 / 0.8 + 0.1
+        )
 
 
 class TestInteractionFactors:
@@ -97,14 +106,19 @@ class TestInteractionFactors:
 
     def test_kzy_torsion_susceptible(self):
         # lam >= 0.4: 1 - 0.1 min(lam,1)/(CmLT - 0.25) n
-        assert ec3.kzy(UN=0.4, slend=0.8, CmLT=0.9, susceptible_to_torsion=True) == approx(1 - 0.1 * 0.8 / 0.65 * 0.4)
+        assert ec3.kzy(UN=0.4, slend=0.8, CmLT=0.9, susceptible_to_torsion=True) == approx(
+            1 - 0.1 * 0.8 / 0.65 * 0.4
+        )
         # lam < 0.4: min(0.6 + lam, ...)
         assert ec3.kzy(UN=0.4, slend=0.3, CmLT=0.9, susceptible_to_torsion=True) == approx(
-            min(0.9, 1 - 0.1 * 0.3 / 0.65 * 0.4))
+            min(0.9, 1 - 0.1 * 0.3 / 0.65 * 0.4)
+        )
 
 
 class TestEquivalentMomentFactor:
-    @pytest.mark.parametrize("ends,cm", [([100, 100], 1.0), ([0, 100], 0.6), ([-50, 100], 0.4), ([-100, 100], 0.4)])
+    @pytest.mark.parametrize(
+        "ends,cm", [([100, 100], 1.0), ([0, 100], 0.6), ([-50, 100], 0.4), ([-100, 100], 0.4)]
+    )
     def test_linear_diagrams(self, ends, cm):
         # Cm = 0.6 + 0.4 psi >= 0.4
         assert ec3.equivalent_moment_factor(ends) == approx(cm)
@@ -114,16 +128,21 @@ class TestEquivalentMomentFactor:
         assert ec3.equivalent_moment_factor([0, 0], Mspan=10, load="point") == approx(0.90)
 
     def test_consistency_with_linear_midspan(self):
-        assert ec3.equivalent_moment_factor([40, 100], Mspan=70) == approx(ec3.equivalent_moment_factor([40, 100]))
+        assert ec3.equivalent_moment_factor([40, 100], Mspan=70) == approx(
+            ec3.equivalent_moment_factor([40, 100])
+        )
 
 
 class TestClassificationLimits:
-    @pytest.mark.parametrize("fn,limits", [
-        (ec3.internal_part_in_compression, (33, 38, 42)),
-        (ec3.internal_part_in_bending, (72, 83, 124)),
-        (ec3.outstand_part_in_compression, (9, 10, 14)),
-        (ec3.CHS_class, (50, 70, 90)),
-    ])
+    @pytest.mark.parametrize(
+        "fn,limits",
+        [
+            (ec3.internal_part_in_compression, (33, 38, 42)),
+            (ec3.internal_part_in_bending, (72, 83, 124)),
+            (ec3.outstand_part_in_compression, (9, 10, 14)),
+            (ec3.CHS_class, (50, 70, 90)),
+        ],
+    )
     def test_boundaries_exact(self, fn, limits):
         e = 1.0
         for cls, lim in enumerate(limits, start=1):
@@ -131,7 +150,7 @@ class TestClassificationLimits:
             assert fn(lim + 1e-6, e) == cls + 1
 
     def test_chs_limits_scale_with_eps_squared(self):
-        assert ec3.CHS_class(50 * 0.81 ** 2, 0.81) == 1
+        assert ec3.CHS_class(50 * 0.81**2, 0.81) == 1
 
     def test_comp_bend_pure_compression_and_bending_limits(self):
         # alpha = 1 (pure compression): class 1 limit 396 e / (13 - 1) = 33 e
@@ -156,8 +175,17 @@ class TestEN1993_1_5:
     def test_lambda_p(self):
         assert ec3_5.lambda_p(200, 5, 1.0, 4.0) == approx(200 / 5 / (28.4 * 2))
 
-    @pytest.mark.parametrize("psi,k", [(1.0, 4.0), (0.0, 7.81), (-1.0, 23.9), (0.5, 8.2 / 1.55), (-0.5, 7.81 + 6.29 * 0.5 + 9.78 * 0.25),
-                                       (-2.0, 5.98 * 9)])
+    @pytest.mark.parametrize(
+        "psi,k",
+        [
+            (1.0, 4.0),
+            (0.0, 7.81),
+            (-1.0, 23.9),
+            (0.5, 8.2 / 1.55),
+            (-0.5, 7.81 + 6.29 * 0.5 + 9.78 * 0.25),
+            (-2.0, 5.98 * 9),
+        ],
+    )
     def test_internal_buckling_factor_table_4_1(self, psi, k):
         assert ec3_5.buckling_factor_internal(psi) == approx(k)
 
@@ -166,11 +194,22 @@ class TestEN1993_1_5:
         with pytest.raises(ValueError):
             ec3_5.buckling_factor_internal(-3.5)
 
-    @pytest.mark.parametrize("psi,k", [(1.0, 0.43), (0.0, 0.57), (-1.0, 0.85), (0.5, 0.57 - 0.105 + 0.0175)])
+    @pytest.mark.parametrize(
+        "psi,k", [(1.0, 0.43), (0.0, 0.57), (-1.0, 0.85), (0.5, 0.57 - 0.105 + 0.0175)]
+    )
     def test_outstand_buckling_factor_tip(self, psi, k):
         assert ec3_5.buckling_factor_outstand(psi, "tip") == approx(k)
 
-    @pytest.mark.parametrize("psi,k", [(1.0, 0.43), (0.5, 0.578 / 0.84), (0.0, 1.7), (-0.5, 1.7 + 2.5 + 17.1 * 0.25), (-1.0, 23.8)])
+    @pytest.mark.parametrize(
+        "psi,k",
+        [
+            (1.0, 0.43),
+            (0.5, 0.578 / 0.84),
+            (0.0, 1.7),
+            (-0.5, 1.7 + 2.5 + 17.1 * 0.25),
+            (-1.0, 23.8),
+        ],
+    )
     def test_outstand_buckling_factor_support(self, psi, k):
         # D11: psi = 1 fell through to the else branch (23.8)
         assert ec3_5.buckling_factor_outstand(psi, "support") == approx(k)
@@ -192,8 +231,15 @@ class TestEN1993_1_5:
     def test_shear_eta(self):
         assert ec3_5.shear_eta(355) == 1.2 and ec3_5.shear_eta(690) == 1.0
 
-    @pytest.mark.parametrize("lam,post,chi", [(0.5, "non-rigid", 1.2), (0.9, "non-rigid", 0.83 / 0.9),
-                                              (1.5, "non-rigid", 0.83 / 1.5), (1.5, "rigid", 1.37 / 2.2)])
+    @pytest.mark.parametrize(
+        "lam,post,chi",
+        [
+            (0.5, "non-rigid", 1.2),
+            (0.9, "non-rigid", 0.83 / 0.9),
+            (1.5, "non-rigid", 0.83 / 1.5),
+            (1.5, "rigid", 1.37 / 2.2),
+        ],
+    )
     def test_shear_buckling_reduction_factor(self, lam, post, chi):
         assert ec3_5.shear_buckling_reduction_factor(lam, 1.2, post) == approx(chi)
 
@@ -208,7 +254,9 @@ class TestEN1993_1_5:
         lam = ec3_5.shear_buckling_slenderness(355, tau)
         assert lam == approx(0.76 * math.sqrt(355 / tau))
         chi = ec3_5.shear_buckling_reduction_factor(lam, 1.2)
-        assert ec3_5.shear_buckling_web(chi, 355, 500, 6) == approx(chi * 355 * 500 * 6 / math.sqrt(3))
+        assert ec3_5.shear_buckling_web(chi, 355, 500, 6) == approx(
+            chi * 355 * 500 * 6 / math.sqrt(3)
+        )
 
     def test_shear_buckling_coefficient_narrow_panel(self):
         assert ec3_5.shear_buckling_coefficient(500, 250) == approx(4.0 + 5.34 * 4)

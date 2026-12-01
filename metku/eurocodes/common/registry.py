@@ -55,7 +55,5 @@ def get_code(edition: EurocodeGen, part: str) -> ModuleType:
         raise ValueError(f"Unknown Eurocode part {part!r}; known: {', '.join(_PARTS)}")
     module = import_module(f"metku.eurocodes.{edition.value}.{_PARTS[key]}")
     if getattr(module, "IMPLEMENTED", True) is False:
-        raise NotImplementedError(
-            f"{part} is not implemented for Eurocode {edition.value} yet."
-        )
+        raise NotImplementedError(f"{part} is not implemented for Eurocode {edition.value} yet.")
     return module

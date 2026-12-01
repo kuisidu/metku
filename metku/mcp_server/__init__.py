@@ -43,9 +43,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(
-        prog="metku-mcp", description="metku Model Context Protocol server (stdio by default).")
-    parser.add_argument("--transport", choices=("stdio", "sse", "streamable-http"),
-                        default="stdio", help="MCP transport (default: stdio).")
+        prog="metku-mcp", description="metku Model Context Protocol server (stdio by default)."
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("stdio", "sse", "streamable-http"),
+        default="stdio",
+        help="MCP transport (default: stdio).",
+    )
     parser.add_argument("--host", default="127.0.0.1", help="host for http transports")
     parser.add_argument("--port", type=int, default=8000, help="port for http transports")
     args = parser.parse_args(argv)

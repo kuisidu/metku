@@ -1,4 +1,5 @@
 """Modules revived after the frame2d/truss2d/legacy framefem removal run on the current API."""
+
 import runpy
 
 import numpy as np
@@ -40,10 +41,13 @@ def test_ant_colony_on_raami_ten_bar_truss():
     assert np.isfinite(fopt)
 
 
-@pytest.mark.parametrize("module", [
-    "metku.optimization_problems.problems.ibeam_test",
-    "metku.sections.timber.timber_section",
-])
+@pytest.mark.parametrize(
+    "module",
+    [
+        "metku.optimization_problems.problems.ibeam_test",
+        "metku.sections.timber.timber_section",
+    ],
+)
 def test_demo_main_runs(module, monkeypatch):
     import importlib.util
 

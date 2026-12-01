@@ -1,4 +1,5 @@
 """Runs examples/demo_portal_truss_frame.py headless and checks its results."""
+
 import importlib.util
 from pathlib import Path
 
@@ -57,8 +58,13 @@ def test_script_main_runs_headless():
     import sys
 
     root = SCRIPT.parents[1]
-    out = subprocess.run([sys.executable, str(SCRIPT), "--no-plot"], capture_output=True,
-                         text=True, cwd=root, env={**__import__("os").environ, "PYTHONPATH": str(root)},
-                         timeout=300)
+    out = subprocess.run(
+        [sys.executable, str(SCRIPT), "--no-plot"],
+        capture_output=True,
+        text=True,
+        cwd=root,
+        env={**__import__("os").environ, "PYTHONPATH": str(root)},
+        timeout=300,
+    )
     assert out.returncode == 0, out.stderr[-2000:]
     assert out.stdout.count("OK") >= 3 and "FAIL" not in out.stdout

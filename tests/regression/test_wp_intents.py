@@ -385,6 +385,8 @@ def test_wp24_gen2_skeleton_and_policy():
 @pytest.mark.parametrize("label,module", NOT_STARTED.items())
 def test_not_started_wps_are_still_not_started(label, module):
     if exists(module):
-        pytest.fail(f"{label}: {module} now exists. Add its intent check here, remove it from "
-                    "NOT_STARTED and update docs/refactoring/17-wp-verification-matrix.md.")
+        pytest.fail(
+            f"{label}: {module} now exists. Add its intent check here, remove it from "
+            "NOT_STARTED and update docs/refactoring/17-wp-verification-matrix.md."
+        )
     pytest.skip(f"{label}: not started")

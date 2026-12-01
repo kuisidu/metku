@@ -1,4 +1,5 @@
 """Smoke / characterization tests of the Raami export functions (Abaqus, Robot)."""
+
 import io
 import os
 
@@ -57,8 +58,13 @@ class TestFrameToAbaqus:
     def test_portal_frame_inp_content(self, tmp_path):
         f, ns, mems = portal_frame()
         solve(f)
-        quiet(f.to_abaqus, target_dir=str(tmp_path), filename="P", partname="Port",
-              options=AbaqusOptions())
+        quiet(
+            f.to_abaqus,
+            target_dir=str(tmp_path),
+            filename="P",
+            partname="Port",
+            options=AbaqusOptions(),
+        )
         d = tmp_path / "P_ABAQUS"
         assert sorted(os.listdir(d)) == ["P.inp", "P_Materials_Elastic.txt", "P_Sections.txt"]
         inp = (d / "P.inp").read_text()
@@ -68,31 +74,51 @@ class TestFrameToAbaqus:
         assert "*Element, type=B31" in lines
         assert "*End Part" in lines and "*End Assembly" in lines and "*End Step" in lines
         # nodes are written in metres, y mapped to the third coordinate
-        node_lines = lines[lines.index("*Node") + 1: lines.index("*Element, type=B31")]
+        node_lines = lines[lines.index("*Node") + 1 : lines.index("*Element, type=B31")]
         assert len(node_lines) == 17
-        assert node_lines[0].split(",") == ["      1", "   0.0000000000", "  0.0000000000", "   0.0000000000"]
+        assert node_lines[0].split(",") == [
+            "      1",
+            "   0.0000000000",
+            "  0.0000000000",
+            "   0.0000000000",
+        ]
         assert node_lines[2].split(",")[1].strip() == "8.0000000000"
         assert node_lines[2].split(",")[3].strip() == "4.0000000000"
         assert any(l.split(",")[1].strip() == "8.0000000000" for l in node_lines)
         assert max(float(l.split(",")[3]) for l in node_lines) == pytest.approx(4.0)
         # 16 beam elements, element 1 connects nodes 1 and 5 (first internal column node)
-        els = lines[lines.index("*Element, type=B31") + 1: lines.index("**", lines.index("*Element, type=B31"))]
+        els = lines[
+            lines.index("*Element, type=B31") + 1 : lines.index(
+                "**", lines.index("*Element, type=B31")
+            )
+        ]
         assert len(els) == 16
         assert [x.strip() for x in els[0].split(",")] == ["1", "1", "5"]
         # fixed supports at both column bases
         assert "*Nset, nset=fixed, instance=P" in lines
-        assert lines[lines.index("*Nset, nset=fixed, instance=P") + 1].split(",") == ["    1", "     4"]
+        assert lines[lines.index("*Nset, nset=fixed, instance=P") + 1].split(",") == [
+            "    1",
+            "     4",
+        ]
         assert "fixed, ENCASTRE" in lines
         assert "*Static, riks" in lines
         # include statements point to the other generated files
         assert any(l.startswith("*Include, Input=") and l.endswith("P_Sections.txt") for l in lines)
-        assert any(l.startswith("*Include, Input=") and l.endswith("P_Materials_Elastic.txt") for l in lines)
+        assert any(
+            l.startswith("*Include, Input=") and l.endswith("P_Materials_Elastic.txt")
+            for l in lines
+        )
 
     def test_sections_and_materials_headers(self, tmp_path):
         f, ns, mems = portal_frame()
         solve(f)
-        quiet(f.to_abaqus, target_dir=str(tmp_path), filename="P", partname="Port",
-              options=AbaqusOptions())
+        quiet(
+            f.to_abaqus,
+            target_dir=str(tmp_path),
+            filename="P",
+            partname="Port",
+            options=AbaqusOptions(),
+        )
         d = tmp_path / "P_ABAQUS"
         sec = (d / "P_Sections.txt").read_text()
         assert sec.startswith("** Cross-sectional data for P\n** Created on")
@@ -104,7 +130,9 @@ class TestFrameToAbaqus:
         f, ns, mems = portal_frame()
         solve(f)
         for _ in range(2):
-            f.to_abaqus(target_dir=str(tmp_path), filename="P", partname="Port", options=AbaqusOptions())
+            f.to_abaqus(
+                target_dir=str(tmp_path), filename="P", partname="Port", options=AbaqusOptions()
+            )
         assert "already exists" in capsys.readouterr().out
 
     def test_included_members_with_int_keys(self, tmp_path):
@@ -112,14 +140,19 @@ class TestFrameToAbaqus:
         (portal frame columns/beam) are exported as Abaqus I beam sections."""
         f, ns, mems = portal_frame()
         solve(f)
-        f.to_abaqus(target_dir=str(tmp_path), filename="P", partname="Port",
-                    options=AbaqusOptions(included_members=[0, 1, 2]))
+        f.to_abaqus(
+            target_dir=str(tmp_path),
+            filename="P",
+            partname="Port",
+            options=AbaqusOptions(included_members=[0, 1, 2]),
+        )
         folder = tmp_path / "P_ABAQUS"
         text = (folder / "P_Sections.txt").read_text()
         assert text.count("section=I") == 3 and "elset=0," in text.replace("elset=0, ", "elset=0,")
 
     def test_i_section_abaqus_data_is_in_metres(self, tmp_path):
         from metku.sections.steel.ISection import IPE
+
         path = tmp_path / "s.txt"
         sec = IPE(300)
         sec.abaqus(str(path), matname="M", setname="S")
@@ -132,6 +165,7 @@ class TestFrameToAbaqus:
 
     def test_sections_without_abaqus_export_say_so(self, tmp_path):
         from metku.sections.steel.CHS import CHS
+
         with pytest.raises(NotImplementedError, match="Abaqus"):
             CHS(100, 5).abaqus(str(tmp_path / "x.txt"))
 
@@ -141,6 +175,7 @@ class TestFrameToAbaqus:
         from metku.raami.raami import Raami
         from metku.raami.raami_plane_truss import PlaneTruss
         from metku.raami.raami_portal_truss import PortalTruss
+
         for cls in (Raami, PlaneTruss, PortalTruss):
             assert inspect.signature(cls.to_abaqus).parameters["options"].default is None
 
@@ -163,13 +198,21 @@ class TestTrussToAbaqus:
         d = tmp_path / "T_ABAQUS"
         assert sorted(os.listdir(d)) == ["T.inp", "T_Materials_Elastic.txt", "T_Sections.txt"]
         lines = (d / "T.inp").read_text().splitlines()
-        node_lines = lines[lines.index("*Node") + 1: lines.index("*Element, type=B31")]
+        node_lines = lines[lines.index("*Node") + 1 : lines.index("*Element, type=B31")]
         assert len(node_lines) == 62
         # chord halves become element sets with their own section/material
-        assert sorted(opts.elsets) == ["Bottom_chord_left", "Bottom_chord_right",
-                                       "Top_chord_left", "Top_chord_right"]
+        assert sorted(opts.elsets) == [
+            "Bottom_chord_left",
+            "Bottom_chord_right",
+            "Top_chord_left",
+            "Top_chord_right",
+        ]
         assert {k: len(v) for k, v in opts.elsets.items()} == {
-            "Top_chord_left": 16, "Top_chord_right": 16, "Bottom_chord_left": 14, "Bottom_chord_right": 14}
+            "Top_chord_left": 16,
+            "Top_chord_right": 16,
+            "Bottom_chord_left": 14,
+            "Bottom_chord_right": 14,
+        }
         assert len(opts.included_members) == 16 and opts.included_members[0] == "B15"
         assert "*Nset, nset=hinged, instance=T" in lines
         assert "*Nset, nset=y_supp, instance=T" in lines
@@ -186,6 +229,7 @@ class TestTrussToAbaqus:
         """Bug B9 fixed: ``options`` defaults to None and an AbaqusOptions is built per call, so
         state written during one export (elsets, included_members) no longer leaks."""
         import inspect
+
         t = self.make()
         assert inspect.signature(t.to_abaqus).parameters["options"].default is None
         for name in ("a", "b"):
@@ -207,13 +251,27 @@ class TestToRobot:
         assert "NODes 4  ELEments 3 " in lines
         assert "LENgth=mm\tForce=N " in lines
         i = lines.index("NODes ")
-        assert [l.split() for l in lines[i + 1: i + 5]] == [
-            ["1", "0", "0"], ["2", "0.0", "4000.0"], ["3", "8000.0", "4000.0"], ["4", "8000.0", "0.0"]]
+        assert [l.split() for l in lines[i + 1 : i + 5]] == [
+            ["1", "0", "0"],
+            ["2", "0.0", "4000.0"],
+            ["3", "8000.0", "4000.0"],
+            ["4", "8000.0", "0.0"],
+        ]
         j = lines.index("ELEments ")
-        assert [l.split() for l in lines[j + 4: j + 7]] == [["1", "1", "2"], ["2", "2", "3"], ["3", "4", "3"]]
+        assert [l.split() for l in lines[j + 4 : j + 7]] == [
+            ["1", "1", "2"],
+            ["2", "2", "3"],
+            ["3", "4", "3"],
+        ]
         k = lines.index("PROperties ")
-        assert lines[k + 1:k + 7] == [' "S355" ', " 1   HEA 240    ", ' "S355" ', " 2   IPE 360    ",
-                                      ' "S355" ', " 3   HEA 240    "]
+        assert lines[k + 1 : k + 7] == [
+            ' "S355" ',
+            " 1   HEA 240    ",
+            ' "S355" ',
+            " 2   IPE 360    ",
+            ' "S355" ',
+            " 3   HEA 240    ",
+        ]
         s = lines.index("SUPports ")
-        assert lines[s + 2:s + 4] == [" 1  ", " 4  "]  # fixed supports: no free dofs listed
+        assert lines[s + 2 : s + 4] == [" 1  ", " 4  "]  # fixed supports: no free dofs listed
         assert lines[-1] == "END"

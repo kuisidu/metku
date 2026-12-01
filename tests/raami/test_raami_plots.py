@@ -1,4 +1,5 @@
 """Force-diagram and buckling plots (ported from frame2d): headless smoke + content checks."""
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest

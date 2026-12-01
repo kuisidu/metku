@@ -1,4 +1,5 @@
 """Start generators of the 10-bar multi-start study and the ``grow_beta`` SLP option."""
+
 import warnings
 
 import numpy as np
@@ -7,8 +8,13 @@ import pytest
 warnings.filterwarnings("ignore")
 
 from metku.optimization.solvers import get_solver
-from metku.optimization_problems.ten_bar import (START_KINDS, THESIS_CATALOG, THESIS_SI,
-                                                 TenBarModel, start_points)
+from metku.optimization_problems.ten_bar import (
+    START_KINDS,
+    THESIS_CATALOG,
+    THESIS_SI,
+    TenBarModel,
+    start_points,
+)
 
 
 @pytest.fixture(scope="module")
@@ -45,9 +51,17 @@ def test_literal_beta_bound_stalls_from_a_very_infeasible_start(model):
     assert model.max_violation(x0) > 10
 
     def solve(**options):
-        solver = get_solver("slp", gradient="forward", move_limits=(0.1, 0.1), gamma=0.01,
-                            beta=10.0, C=2e5, adaptive_limits=False, penalty_update="monotone",
-                            **options)
+        solver = get_solver(
+            "slp",
+            gradient="forward",
+            move_limits=(0.1, 0.1),
+            gamma=0.01,
+            beta=10.0,
+            C=2e5,
+            adaptive_limits=False,
+            penalty_update="monotone",
+            **options,
+        )
         return solver.solve(model.problem(), x0=x0, maxiter=100, seed=0)
 
     assert solve().feasible

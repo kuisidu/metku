@@ -1,4 +1,5 @@
 """The generic optimization core must not depend on any domain package."""
+
 import ast
 import importlib.util
 import pkgutil
@@ -10,8 +11,20 @@ import pytest
 
 import metku.optimization as opt_pkg
 
-DOMAIN = ("frame2d", "truss2d", "raami", "structures", "sections", "eurocodes", "framefem",
-          "materials", "members", "joints", "cost", "optimization_problems")
+DOMAIN = (
+    "frame2d",
+    "truss2d",
+    "raami",
+    "structures",
+    "sections",
+    "eurocodes",
+    "framefem",
+    "materials",
+    "members",
+    "joints",
+    "cost",
+    "optimization_problems",
+)
 OPTIONAL_DEPS = ("gurobipy", "deap", "ortools", "treelib", "colorama", "sympy")
 ROOT = Path(opt_pkg.__file__).parent
 

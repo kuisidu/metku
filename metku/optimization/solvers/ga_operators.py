@@ -60,10 +60,18 @@ class GAContext:
     max_generations: int = 0
 
     @classmethod
-    def from_space(cls, space: VariableSpace, generation: int = 0,
-                   max_generations: int = 0) -> GAContext:
-        return cls(space.lb, space.ub, space.integer, space.discrete, tuple(space.levels),
-                   generation, max_generations)
+    def from_space(
+        cls, space: VariableSpace, generation: int = 0, max_generations: int = 0
+    ) -> GAContext:
+        return cls(
+            space.lb,
+            space.ub,
+            space.integer,
+            space.discrete,
+            tuple(space.levels),
+            generation,
+            max_generations,
+        )
 
     def at(self, generation: int) -> GAContext:
         return dataclasses.replace(self, generation=generation)
@@ -87,8 +95,9 @@ class GAContext:
             if self.discrete[i]:
                 out[..., i] = self.values[i][self.level_index(i, out[..., i])]
             elif self.integer[i]:
-                out[..., i] = np.clip(np.rint(out[..., i]), np.ceil(self.lb[i]),
-                                      np.floor(self.ub[i]))
+                out[..., i] = np.clip(
+                    np.rint(out[..., i]), np.ceil(self.lb[i]), np.floor(self.ub[i])
+                )
         return out
 
     def sample(self, rng: np.random.Generator, size: int) -> np.ndarray:
@@ -103,8 +112,9 @@ class GAContext:
         if self.discrete[i]:
             return rng.choice(self.values[i], size)
         if self.integer[i]:
-            return rng.integers(int(np.ceil(self.lb[i])), int(np.floor(self.ub[i])) + 1,
-                                size).astype(float)
+            return rng.integers(
+                int(np.ceil(self.lb[i])), int(np.floor(self.ub[i])) + 1, size
+            ).astype(float)
         return rng.uniform(self.lb[i], self.ub[i], size)
 
 
@@ -121,6 +131,7 @@ class OperatorRegistry:
 
     def register(self, name: str, fn: Callable | None = None, *, replace: bool = False):
         """Register ``fn`` as ``name``; usable as a decorator ``@register_x("name")``."""
+
         def add(func: Callable) -> Callable:
             key = self._key(name)
             if key in self._ops and not replace:
@@ -129,6 +140,7 @@ class OperatorRegistry:
                 raise TypeError(f"{self.kind} must be callable")
             self._ops[key] = func
             return func
+
         return add if fn is None else add(fn)
 
     def names(self) -> list[str]:
@@ -139,13 +151,15 @@ class OperatorRegistry:
         if not isinstance(spec, str) and callable(spec):
             return spec
         if not isinstance(spec, str):
-            raise TypeError(f"{self.kind} must be a registered name or a callable, "
-                            f"not {type(spec).__name__}")
+            raise TypeError(
+                f"{self.kind} must be a registered name or a callable, not {type(spec).__name__}"
+            )
         try:
             return self._ops[self._key(spec)]
         except KeyError:
-            raise ValueError(f"unknown {self.kind} {spec!r}; registered: "
-                             f"{', '.join(self.names())}") from None
+            raise ValueError(
+                f"unknown {self.kind} {spec!r}; registered: {', '.join(self.names())}"
+            ) from None
 
 
 SELECTIONS = OperatorRegistry("selection")
@@ -261,14 +275,15 @@ def neighbour(pop, rng, ctx, rate, steps: int = 1, sigma: float = 0.1, decay: fl
     get a Gaussian step of ``sigma`` x range, shrinking by ``decay`` per generation (>= 5 %)."""
     out = pop.copy()
     hit = _hits(pop, rng, rate)
-    shrink = max(0.05, decay ** ctx.generation)
+    shrink = max(0.05, decay**ctx.generation)
     for i in range(ctx.n):
         rows = np.flatnonzero(hit[:, i])
         if not len(rows):
             continue
         if ctx.discrete[i] or ctx.integer[i]:
-            move = rng.integers(1, max(1, int(steps)) + 1, len(rows)) * rng.choice([-1, 1],
-                                                                                 len(rows))
+            move = rng.integers(1, max(1, int(steps)) + 1, len(rows)) * rng.choice(
+                [-1, 1], len(rows)
+            )
             if ctx.discrete[i]:
                 lv = ctx.values[i]
                 pos = ctx.level_index(i, pop[rows, i])
@@ -277,11 +292,13 @@ def neighbour(pop, rng, ctx, rate, steps: int = 1, sigma: float = 0.1, decay: fl
                 out[rows, i] = lv[np.clip(idx, 0, len(lv) - 1)]
             else:
                 new = pop[rows, i] + move
-                out[rows, i] = np.where((new < ctx.lb[i]) | (new > ctx.ub[i]),
-                                        pop[rows, i] - move, new)
+                out[rows, i] = np.where(
+                    (new < ctx.lb[i]) | (new > ctx.ub[i]), pop[rows, i] - move, new
+                )
         else:
             out[rows, i] = pop[rows, i] + rng.normal(
-                0.0, sigma * shrink * (ctx.ub[i] - ctx.lb[i]), len(rows))
+                0.0, sigma * shrink * (ctx.ub[i] - ctx.lb[i]), len(rows)
+            )
     return out
 
 
@@ -291,7 +308,7 @@ def gaussian(pop, rng, ctx, rate, sigma: float = 0.1, decay: float = 1.0):
     range, at least one position), shrinking by ``decay`` per generation."""
     out = pop.copy()
     hit = _hits(pop, rng, rate)
-    shrink = decay ** ctx.generation
+    shrink = decay**ctx.generation
     for i in range(ctx.n):
         rows = np.flatnonzero(hit[:, i])
         if not len(rows):
@@ -299,11 +316,13 @@ def gaussian(pop, rng, ctx, rate, sigma: float = 0.1, decay: float = 1.0):
         if ctx.discrete[i]:
             lv = ctx.values[i]
             step = rng.normal(0.0, max(1.0, sigma * shrink * len(lv)), len(rows))
-            idx = np.clip(ctx.level_index(i, pop[rows, i]) + np.rint(step).astype(int), 0,
-                          len(lv) - 1)
+            idx = np.clip(
+                ctx.level_index(i, pop[rows, i]) + np.rint(step).astype(int), 0, len(lv) - 1
+            )
             out[rows, i] = lv[idx]
         else:
             span = sigma * shrink * (ctx.ub[i] - ctx.lb[i])
             out[rows, i] = pop[rows, i] + rng.normal(
-                0.0, max(1.0, span) if ctx.integer[i] else span, len(rows))
+                0.0, max(1.0, span) if ctx.integer[i] else span, len(rows)
+            )
     return out

@@ -3,6 +3,7 @@
 Prints the result table and saves a convergence plot (weight and maximum constraint violation
 per iteration). Run with ``python examples/ten_bar_slp.py [--no-raami] [--plot PATH]``.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,7 +19,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from metku.optimization.solvers import get_solver
-from metku.optimization_problems.ten_bar import (PUBLISHED_AREAS, PUBLISHED_WEIGHT, TenBarModel)
+from metku.optimization_problems.ten_bar import PUBLISHED_AREAS, PUBLISHED_WEIGHT, TenBarModel
 
 DEFAULT_PLOT = Path("ten_bar_slp_convergence.png")  # relative to the current working directory
 MAXITER = 300
@@ -52,8 +53,9 @@ def run(backend, gradient, x0):
     level, logger.level = logger.level, logging.INFO
     t0 = time.perf_counter()
     try:
-        res = get_solver("slp", gradient=gradient).solve(model.problem(), x0=x0, maxiter=MAXITER,
-                                                         seed=0, verb=True)
+        res = get_solver("slp", gradient=gradient).solve(
+            model.problem(), x0=x0, maxiter=MAXITER, seed=0, verb=True
+        )
     finally:
         logger.removeHandler(handler)
         logger.level = level
@@ -68,12 +70,16 @@ def main():
     warnings.filterwarnings("ignore")
 
     reference = TenBarModel.create("framefem")
-    print(f"published areas: W = {reference.weight(PUBLISHED_AREAS):.2f} lb "
-          f"(literature {PUBLISHED_WEIGHT}), max violation "
-          f"{reference.max_violation(PUBLISHED_AREAS):.1e}, active "
-          f"{reference.active_constraints(PUBLISHED_AREAS)}")
-    header = (f"{'backend':9}{'gradient':9}{'start':10}{'W [lb]':>10}{'iters':>6}{'FEM':>6}"
-              f"{'time s':>8}{'feas':>6}{'max viol':>10}  stop / active constraints / dA")
+    print(
+        f"published areas: W = {reference.weight(PUBLISHED_AREAS):.2f} lb "
+        f"(literature {PUBLISHED_WEIGHT}), max violation "
+        f"{reference.max_violation(PUBLISHED_AREAS):.1e}, active "
+        f"{reference.active_constraints(PUBLISHED_AREAS)}"
+    )
+    header = (
+        f"{'backend':9}{'gradient':9}{'start':10}{'W [lb]':>10}{'iters':>6}{'FEM':>6}"
+        f"{'time s':>8}{'feas':>6}{'max viol':>10}  stop / active constraints / dA"
+    )
     print(header)
     curves = {}
     for backend in ("framefem",) + (() if args.no_raami else ("raami",)):
@@ -81,10 +87,12 @@ def main():
             for name, x0 in starts().items():
                 model, res, rows, secs = run(backend, gradient, x0)
                 dev = np.max(np.abs(res.x - PUBLISHED_AREAS))
-                print(f"{backend:9}{gradient:9}{name:10}{res.f:10.2f}{res.n_iter:6d}"
-                      f"{res.n_evals:6d}{secs:8.1f}{str(res.feasible):>6}"
-                      f"{res.max_violation:10.1e}  {res.message}; "
-                      f"{','.join(model.active_constraints(res.x))}; max|dA|={dev:.2f}")
+                print(
+                    f"{backend:9}{gradient:9}{name:10}{res.f:10.2f}{res.n_iter:6d}"
+                    f"{res.n_evals:6d}{secs:8.1f}{str(res.feasible):>6}"
+                    f"{res.max_violation:10.1e}  {res.message}; "
+                    f"{','.join(model.active_constraints(res.x))}; max|dA|={dev:.2f}"
+                )
                 if backend == "framefem":
                     curves[(gradient, name)] = rows
                     if name == "all 10":
@@ -94,13 +102,25 @@ def main():
     for (gradient, name), rows in curves.items():
         w, v = np.array(rows).T
         style = "-" if gradient == "central" else "--"
-        ax_w.plot(np.arange(1, len(w) + 1), np.maximum(w - PUBLISHED_WEIGHT, 1e-2), style,
-                  label=f"{name}, {gradient}")
+        ax_w.plot(
+            np.arange(1, len(w) + 1),
+            np.maximum(w - PUBLISHED_WEIGHT, 1e-2),
+            style,
+            label=f"{name}, {gradient}",
+        )
         ax_v.plot(np.arange(1, len(v) + 1), np.maximum(v, 1e-12), style)
-    ax_w.set(xlabel="iteration", ylabel="W - 5060.85 lb (floor 0.01)", yscale="log",
-             title="weight above the literature optimum")
-    ax_v.set(xlabel="iteration", ylabel="max constraint violation [ksi or in]", yscale="log",
-             title="maximum constraint violation")
+    ax_w.set(
+        xlabel="iteration",
+        ylabel="W - 5060.85 lb (floor 0.01)",
+        yscale="log",
+        title="weight above the literature optimum",
+    )
+    ax_v.set(
+        xlabel="iteration",
+        ylabel="max constraint violation [ksi or in]",
+        yscale="log",
+        title="maximum constraint violation",
+    )
     ax_w.legend(fontsize=6, ncol=2)
     fig.tight_layout()
     args.plot.parent.mkdir(parents=True, exist_ok=True)

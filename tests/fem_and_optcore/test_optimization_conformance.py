@@ -1,5 +1,6 @@
 """Conformance suite: every registered solver follows the OptSolver contract and can be swapped
 for another one on the same problem object."""
+
 import numpy as np
 import pytest
 
@@ -66,7 +67,9 @@ def test_discrete_problem_returns_allowed_values_and_a_feasible_design(info):
 
 @pytest.mark.parametrize("info", SOLVERS, ids=IDS(SOLVERS))
 def test_same_seed_same_result(info):
-    problem, x0 = (integer_problem(), [5, 5]) if info.discrete else (quadratic_problem(), [2.0, 2.0])
+    problem, x0 = (
+        (integer_problem(), [5, 5]) if info.discrete else (quadratic_problem(), [2.0, 2.0])
+    )
     a = get_solver(info.name).solve(problem, x0=x0, maxiter=15, seed=11)
     b = get_solver(info.name).solve(problem, x0=x0, maxiter=15, seed=11)
     assert np.array_equal(a.x, b.x) and a.f == b.f and a.n_evals == b.n_evals
@@ -97,7 +100,9 @@ class _Counted:
 def test_n_evals_never_falls_below_the_distinct_designs_and_memo_gets_no_credit(info):
     """``n_evals`` = requests of the problem, cache hits included; the calls that reach the
     objective are at most that and at least the distinct designs."""
-    problem, x0 = (integer_problem(), [5, 5]) if info.discrete else (quadratic_problem(), [2.0, 2.0])
+    problem, x0 = (
+        (integer_problem(), [5, 5]) if info.discrete else (quadratic_problem(), [2.0, 2.0])
+    )
     solver = get_solver(info.name)
     with _Counted(problem) as spy:
         res = solver.solve(problem, x0=x0, maxiter=15, seed=11)
@@ -107,7 +112,9 @@ def test_n_evals_never_falls_below_the_distinct_designs_and_memo_gets_no_credit(
 
 @pytest.mark.parametrize("info", SOLVERS, ids=IDS(SOLVERS))
 def test_maxiter_is_respected(info):
-    problem, x0 = (integer_problem(), [5, 5]) if info.discrete else (quadratic_problem(), [2.0, 2.0])
+    problem, x0 = (
+        (integer_problem(), [5, 5]) if info.discrete else (quadratic_problem(), [2.0, 2.0])
+    )
     res = get_solver(info.name).solve(problem, x0=x0, maxiter=4, seed=1)
     assert res.n_iter <= 4
     assert len(res.history) <= 5

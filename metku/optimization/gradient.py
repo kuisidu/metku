@@ -113,8 +113,9 @@ class GradientProvider(Protocol):
         """Return ``(grad_f, jac_g)`` with ``jac_g`` of shape ``(n_constraints, n)``."""
         ...
 
-    def linearize(self, fs: FunctionSet, x: Vector,
-                  known: tuple[float, Vector] | None = None) -> Linearization:
+    def linearize(
+        self, fs: FunctionSet, x: Vector, known: tuple[float, Vector] | None = None
+    ) -> Linearization:
         """Return values and derivatives at ``x``; ``known = (f, g)`` avoids evaluating ``x``."""
         ...
 
@@ -142,8 +143,9 @@ class AnalyticGradient:
         self.n_evals += 1
         return fs.evaluate(np.asarray(x, dtype=float))
 
-    def linearize(self, fs: FunctionSet, x: Vector,
-                  known: tuple[float, Vector] | None = None) -> Linearization:
+    def linearize(
+        self, fs: FunctionSet, x: Vector, known: tuple[float, Vector] | None = None
+    ) -> Linearization:
         x = np.asarray(x, dtype=float)
         grad_f, jac = self.gradients(fs, x)
         f, g = known if known is not None else self.evaluate(fs, x)
@@ -238,8 +240,11 @@ class FiniteDifference:
 
     def _steps(self, fs: FunctionSet, x: Vector) -> Vector:
         scale = self.scale if self.scale is not None else fs.scale
-        scale = np.ones(fs.n) if scale is None else np.broadcast_to(
-            np.asarray(scale, dtype=float), (fs.n,))
+        scale = (
+            np.ones(fs.n)
+            if scale is None
+            else np.broadcast_to(np.asarray(scale, dtype=float), (fs.n,))
+        )
         h = self.rel_step * np.maximum(np.abs(x), scale)
         if fs.fixed_step is not None:
             fixed = np.asarray(fs.fixed_step, dtype=float)
@@ -257,8 +262,10 @@ class FiniteDifference:
             hi_room, lo_room = hi - x[i], x[i] - lo
             hi_i = h[i]
             if self.scheme is DifferenceScheme.CENTRAL and hi_room >= hi_i and lo_room >= hi_i:
-                terms = [(self._shift(x, i, hi_i), 1.0 / (2 * hi_i)),
-                         (self._shift(x, i, -hi_i), -1.0 / (2 * hi_i))]
+                terms = [
+                    (self._shift(x, i, hi_i), 1.0 / (2 * hi_i)),
+                    (self._shift(x, i, -hi_i), -1.0 / (2 * hi_i)),
+                ]
                 # keep the actual increments exact despite rounding in x +/- h
                 up, dn = terms[0][0][i] - x[i], x[i] - terms[1][0][i]
                 terms = [(terms[0][0], 1.0 / (up + dn)), (terms[1][0], -1.0 / (up + dn))]
@@ -281,8 +288,9 @@ class FiniteDifference:
         xs[i] += delta
         return xs
 
-    def gradients(self, fs: FunctionSet, x: Vector,
-                  base: tuple[float, Vector] | None = None) -> tuple[Vector, Vector]:
+    def gradients(
+        self, fs: FunctionSet, x: Vector, base: tuple[float, Vector] | None = None
+    ) -> tuple[Vector, Vector]:
         """Gradient of ``f`` and Jacobian of ``g`` at ``x``; ``base = (f, g)`` at ``x`` saves the
         forward scheme its base-point evaluation."""
         x = np.asarray(x, dtype=float)
@@ -322,8 +330,9 @@ class FiniteDifference:
                 jac[j, i] = fd_g[j]
         return grad_f, jac
 
-    def linearize(self, fs: FunctionSet, x: Vector,
-                  known: tuple[float, Vector] | None = None) -> Linearization:
+    def linearize(
+        self, fs: FunctionSet, x: Vector, known: tuple[float, Vector] | None = None
+    ) -> Linearization:
         """Values and derivatives at ``x``: ``n + 1`` evaluations (forward) or ``2 n + 1``
         (central); with ``known = (f, g)`` the evaluation of ``x`` itself is saved."""
         x = np.asarray(x, dtype=float)

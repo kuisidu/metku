@@ -16,6 +16,4 @@ def get_national_annex(country: str) -> NationalAnnex:
     try:
         return NATIONAL_ANNEXES[country.upper()]
     except KeyError:
-        raise NotImplementedError(
-            f"No gen2 National Annex defined for {country!r} yet."
-        ) from None
+        raise NotImplementedError(f"No gen2 National Annex defined for {country!r} yet.") from None

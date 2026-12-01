@@ -2,6 +2,7 @@
 
 Units follow raami: mm, N, MPa (N/mm for line loads, N*mm for moments).
 """
+
 import io
 import os
 import sys
@@ -27,7 +28,10 @@ from metku.raami.frame_loads import LineLoad, PointLoad  # noqa: E402
 from metku.raami.frame_member import SteelFrameMember  # noqa: E402
 from metku.raami.frame_node import FrameNode  # noqa: E402
 from metku.raami.frame_supports import (  # noqa: E402
-    FixedSupport, XYHingedSupport, YHingedSupport)
+    FixedSupport,
+    XYHingedSupport,
+    YHingedSupport,
+)
 from metku.raami.raami import Raami  # noqa: E402
 from metku.sections.steel.ISection import HEA, IPE  # noqa: E402
 
@@ -71,8 +75,9 @@ def cantilever(L=3000.0, P=-5000.0, nel=4, profile=None):
     return f, m
 
 
-def portal_frame(H=4000.0, L=8000.0, q=-20.0, col=None, beam=None, nel_col=4,
-                 nel_beam=8, base="fixed"):
+def portal_frame(
+    H=4000.0, L=8000.0, q=-20.0, col=None, beam=None, nel_col=4, nel_beam=8, base="fixed"
+):
     f = Raami("portal")
     ns = [FrameNode(0, 0), FrameNode(0, H), FrameNode(L, H), FrameNode(L, 0)]
     for n in ns:

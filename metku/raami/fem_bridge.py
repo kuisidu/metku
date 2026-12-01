@@ -333,7 +333,7 @@ class FEMModelBuilder:
         ends: list[dict[str, float]] = [{}, {}]
         for end, k in enumerate(rot_stiff):
             if np.isfinite(k):  # semi-rigid connection: N*mm/rad -> N*m/rad
-                for axis in (("ry", "rz") if three_d else ("rz",)):
+                for axis in ("ry", "rz") if three_d else ("rz",):
                     ends[end][axis] = float(k) * _MOMENT
         for dof in releases:
             if dof not in table:
@@ -341,9 +341,7 @@ class FEMModelBuilder:
             end, axis = table[dof]
             ends[end][axis] = 0.0
         if not three_d:
-            return {
-                "end_rotational_stiffness": (ends[0].get("rz"), ends[1].get("rz"))
-            }
+            return {"end_rotational_stiffness": (ends[0].get("rz"), ends[1].get("rz"))}
         return {"end_springs": (EndSprings(**ends[0]), EndSprings(**ends[1]))}
 
     def _support_models(self, support_id: Any, three_d: bool) -> tuple[Support, ...]:

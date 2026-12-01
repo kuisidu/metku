@@ -55,8 +55,13 @@ def centred_rectangle(width: float, depth: float, y_centre: float = 0.0) -> Ring
 
 def arc(cx: float, cy: float, r: float, a0: float, a1: float, n: int = 8) -> Ring:
     """Points of a circular arc from angle ``a0`` to ``a1`` [deg], end points included."""
-    return [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)),
-             cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+    return [
+        (
+            cx + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)),
+            cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / n)),
+        )
+        for k in range(n + 1)
+    ]
 
 
 def circle(cx: float, cy: float, r: float, n: int = 48) -> Ring:
@@ -68,11 +73,17 @@ def rounded_rectangle(width: float, depth: float, r: float) -> Ring:
     if r <= 0:
         return centred_rectangle(width, depth)
     w, h = width / 2, depth / 2
-    return (arc(w - r, -h + r, r, -90, 0) + arc(w - r, h - r, r, 0, 90)
-            + arc(-w + r, h - r, r, 90, 180) + arc(-w + r, -h + r, r, 180, 270))
+    return (
+        arc(w - r, -h + r, r, -90, 0)
+        + arc(w - r, h - r, r, 0, 90)
+        + arc(-w + r, h - r, r, 90, 180)
+        + arc(-w + r, -h + r, r, 180, 270)
+    )
 
 
-def i_polygon(h: float, bt: float, tt: float, bb: float, tb: float, tw: float, r: float = 0.0) -> Ring:
+def i_polygon(
+    h: float, bt: float, tt: float, bb: float, tb: float, tw: float, r: float = 0.0
+) -> Ring:
     """Ring of an I section with root radius ``r``; widths/thicknesses given per flange (top, bottom)."""
     yb, yt = -h / 2 + tb, h / 2 - tt  # inner flange faces
     xw = tw / 2 + r
@@ -96,16 +107,23 @@ def signed_area(ring: Sequence[tuple[float, float]]) -> float:
     return 0.5 * sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ring, [*ring[1:], ring[0]]))
 
 
-def transform(ring: Sequence[tuple[float, float]], origin: Sequence[float] = (0.0, 0.0),
-              theta: float = 0.0) -> Ring:
+def transform(
+    ring: Sequence[tuple[float, float]], origin: Sequence[float] = (0.0, 0.0), theta: float = 0.0
+) -> Ring:
     """Rotate ``ring`` by ``theta`` degrees (counter-clockwise) about the origin, then translate."""
     c, s = math.cos(math.radians(theta)), math.sin(math.radians(theta))
     return [(c * x - s * y + origin[0], s * x + c * y + origin[1]) for x, y in ring]
 
 
-def shift_parts(parts: Sequence[OutlinePart], dx: float = 0.0, dy: float = 0.0) -> list[OutlinePart]:
-    return [OutlinePart([[(x + dx, y + dy) for x, y in ring] for ring in p.rings], p.kind, p.label, p.note)
-            for p in parts]
+def shift_parts(
+    parts: Sequence[OutlinePart], dx: float = 0.0, dy: float = 0.0
+) -> list[OutlinePart]:
+    return [
+        OutlinePart(
+            [[(x + dx, y + dy) for x, y in ring] for ring in p.rings], p.kind, p.label, p.note
+        )
+        for p in parts
+    ]
 
 
 def _draw_field(ax: Any, parts: Sequence[OutlinePart], values: Field) -> None:
@@ -121,10 +139,14 @@ def geometric_centroid(parts: Sequence[OutlinePart]) -> tuple[float, float]:
             a = signed_area(ring)
             if a == 0:
                 continue
-            cx = sum((x0 + x1) * (x0 * y1 - x1 * y0)
-                     for (x0, y0), (x1, y1) in zip(ring, [*ring[1:], ring[0]])) / (6 * a)
-            cy = sum((y0 + y1) * (x0 * y1 - x1 * y0)
-                     for (x0, y0), (x1, y1) in zip(ring, [*ring[1:], ring[0]])) / (6 * a)
+            cx = sum(
+                (x0 + x1) * (x0 * y1 - x1 * y0)
+                for (x0, y0), (x1, y1) in zip(ring, [*ring[1:], ring[0]])
+            ) / (6 * a)
+            cy = sum(
+                (y0 + y1) * (x0 * y1 - x1 * y0)
+                for (x0, y0), (x1, y1) in zip(ring, [*ring[1:], ring[0]])
+            ) / (6 * a)
             w = abs(a) * (1.0 if i == 0 else -1.0)
             a_tot += w
             sx += w * cx
@@ -132,11 +154,18 @@ def geometric_centroid(parts: Sequence[OutlinePart]) -> tuple[float, float]:
     return (sx / a_tot, sy / a_tot) if a_tot else (0.0, 0.0)
 
 
-def draw_parts(parts: Sequence[OutlinePart], ax: Any = None, origin: Sequence[float] = (0.0, 0.0),
-               theta: float = 0.0, *, field: Field | None = None,
-               centroid: tuple[float, float] | None = None,
-               shear_centre: tuple[float, float] | None = None,
-               axes_at: tuple[float, float] | None = None, **style: Any) -> Any:
+def draw_parts(
+    parts: Sequence[OutlinePart],
+    ax: Any = None,
+    origin: Sequence[float] = (0.0, 0.0),
+    theta: float = 0.0,
+    *,
+    field: Field | None = None,
+    centroid: tuple[float, float] | None = None,
+    shear_centre: tuple[float, float] | None = None,
+    axes_at: tuple[float, float] | None = None,
+    **style: Any,
+) -> Any:
     """Draw ``parts`` on ``ax`` (a new figure if None) and return the Axes.
 
     ``centroid`` and ``shear_centre`` are section-frame points (before ``origin``/``theta``); they get
@@ -177,8 +206,14 @@ def draw_parts(parts: Sequence[OutlinePart], ax: Any = None, origin: Sequence[fl
     if notes:
         ax.set_xlabel("\n".join(notes), fontsize=7)
     raw = [p for part in parts for ring in part.rings for p in ring]
-    size = max(max(p[0] for p in raw) - min(p[0] for p in raw),
-               max(p[1] for p in raw) - min(p[1] for p in raw)) if raw else 1.0
+    size = (
+        max(
+            max(p[0] for p in raw) - min(p[0] for p in raw),
+            max(p[1] for p in raw) - min(p[1] for p in raw),
+        )
+        if raw
+        else 1.0
+    )
 
     if axes_at is not None:
         base = axes_at
@@ -186,25 +221,53 @@ def draw_parts(parts: Sequence[OutlinePart], ax: Any = None, origin: Sequence[fl
         for label, direction in (("y", (1.0, 0.0)), ("z", (0.0, 1.0))):
             tip = (base[0] + length * direction[0], base[1] + length * direction[1])
             (x0, y0), (x1, y1) = transform([base, tip], origin, theta)
-            arrow = ax.annotate("", xy=(x1, y1), xytext=(x0, y0), zorder=6,
-                                arrowprops={"arrowstyle": "-|>", "color": "k", "lw": 1.0,
-                                            "shrinkA": 0, "shrinkB": 0})
+            arrow = ax.annotate(
+                "",
+                xy=(x1, y1),
+                xytext=(x0, y0),
+                zorder=6,
+                arrowprops={
+                    "arrowstyle": "-|>",
+                    "color": "k",
+                    "lw": 1.0,
+                    "shrinkA": 0,
+                    "shrinkB": 0,
+                },
+            )
             arrow.set_gid(f"axis-{label}")
-            text = ax.text(x1 + 0.03 * size * (x1 - x0) / length, y1 + 0.03 * size * (y1 - y0) / length,
-                           label, ha="center", va="center", fontsize=9, style="italic", zorder=6)
+            text = ax.text(
+                x1 + 0.03 * size * (x1 - x0) / length,
+                y1 + 0.03 * size * (y1 - y0) / length,
+                label,
+                ha="center",
+                va="center",
+                fontsize=9,
+                style="italic",
+                zorder=6,
+            )
             text.set_gid(f"axis-label-{label}")
             xs.append(x1)
             ys.append(y1)
 
-    for point, name, marker, color, offset in ((centroid, "centroid", "o", "r", (-1, 1)),
-                                               (shear_centre, "shear centre", "X", "b", (1, -1))):
+    for point, name, marker, color, offset in (
+        (centroid, "centroid", "o", "r", (-1, 1)),
+        (shear_centre, "shear centre", "X", "b", (1, -1)),
+    ):
         if point is None:
             continue
         px, py = transform([point], origin, theta)[0]
         (line,) = ax.plot(px, py, marker, color=color, markersize=6, zorder=7, label=name)
         line.set_gid(name)
-        ax.text(px + offset[0] * 0.04 * size, py + offset[1] * 0.04 * size, "G" if name == "centroid" else "S",
-                color=color, ha="center", va="center", fontsize=9, zorder=7)
+        ax.text(
+            px + offset[0] * 0.04 * size,
+            py + offset[1] * 0.04 * size,
+            "G" if name == "centroid" else "S",
+            color=color,
+            ha="center",
+            va="center",
+            fontsize=9,
+            zorder=7,
+        )
 
     if xs:
         ax.update_datalim(list(zip(xs, ys)))
@@ -234,10 +297,21 @@ class SectionDrawing:
         """
         return self.centroid_point() if self.doubly_symmetric else None
 
-    def draw(self, ax: Any = None, origin: Sequence[float] = (0.0, 0.0), theta: float = 0.0, *,
-             field: Field | None = None, show_centroid: bool = True, show_shear_center: bool = True,
-             show_axes: bool = True, axes: Any = None, name: str | None = None,
-             plot_centroid: bool | None = None, **style: Any) -> Any:
+    def draw(
+        self,
+        ax: Any = None,
+        origin: Sequence[float] = (0.0, 0.0),
+        theta: float = 0.0,
+        *,
+        field: Field | None = None,
+        show_centroid: bool = True,
+        show_shear_center: bool = True,
+        show_axes: bool = True,
+        axes: Any = None,
+        name: str | None = None,
+        plot_centroid: bool | None = None,
+        **style: Any,
+    ) -> Any:
         """Draw the section and return the matplotlib Axes.
 
         Parameters
@@ -260,21 +334,46 @@ class SectionDrawing:
             ``plot_centroid`` -> ``show_centroid``; ``name`` is ignored).
         """
         if axes is not None:
-            warnings.warn("draw(axes=...) is deprecated, use ax=...", DeprecationWarning, stacklevel=2)
+            warnings.warn(
+                "draw(axes=...) is deprecated, use ax=...", DeprecationWarning, stacklevel=2
+            )
             ax = axes if ax is None else ax
         if plot_centroid is not None:
-            warnings.warn("draw(plot_centroid=...) is deprecated, use show_centroid=...",
-                          DeprecationWarning, stacklevel=2)
+            warnings.warn(
+                "draw(plot_centroid=...) is deprecated, use show_centroid=...",
+                DeprecationWarning,
+                stacklevel=2,
+            )
             show_centroid = show_centroid or plot_centroid
         if name is not None:
-            warnings.warn("draw(name=...) is deprecated and ignored", DeprecationWarning, stacklevel=2)
+            warnings.warn(
+                "draw(name=...) is deprecated and ignored", DeprecationWarning, stacklevel=2
+            )
         centre = self.centroid_point() if (show_centroid or show_axes) else None
-        return draw_parts(self.outline(), ax, origin, theta, field=field,
-                          centroid=centre if show_centroid else None,
-                          shear_centre=self.shear_centre_point() if show_shear_center else None,
-                          axes_at=centre if show_axes else None, **style)
+        return draw_parts(
+            self.outline(),
+            ax,
+            origin,
+            theta,
+            field=field,
+            centroid=centre if show_centroid else None,
+            shear_centre=self.shear_centre_point() if show_shear_center else None,
+            axes_at=centre if show_axes else None,
+            **style,
+        )
 
 
-__all__ = ["OutlinePart", "SectionDrawing", "arc", "centred_rectangle", "circle", "draw_parts",
-           "geometric_centroid", "i_polygon", "rectangle", "rounded_rectangle", "shift_parts",
-           "transform"]
+__all__ = [
+    "OutlinePart",
+    "SectionDrawing",
+    "arc",
+    "centred_rectangle",
+    "circle",
+    "draw_parts",
+    "geometric_centroid",
+    "i_polygon",
+    "rectangle",
+    "rounded_rectangle",
+    "shift_parts",
+    "transform",
+]

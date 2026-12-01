@@ -14,21 +14,20 @@ Reference problems
 * ``mixed``: min (x - 1.4)^2 + (y - 0.6)^2 with continuous x and integer y: x* = 1.4, y* = 1.
 * knapsack: 0-1 knapsack of the benchmark module, f* = -22.
 """
+
 import itertools
 import math
 
 import numpy as np
 import pytest
 
-from metku.optimization.benchmarks import (arora_lp_problem, knapsack_problem,
-                                           quadratic_problem)
+from metku.optimization.benchmarks import arora_lp_problem, knapsack_problem, quadratic_problem
 from metku.optimization.constraints import LinearConstraint, NonLinearConstraint
 from metku.optimization.gradient import AnalyticGradient, FiniteDifference
 from metku.optimization.objective import ObjectiveFunction
 from metku.optimization.solvers import DiscreteVNS, GA, MISLP, SLP, VNS
 from metku.optimization.structopt import OptimizationProblem
-from metku.optimization.variables import (DiscreteVariable, IndexVariable, IntegerVariable,
-                                          Variable)
+from metku.optimization.variables import DiscreteVariable, IndexVariable, IntegerVariable, Variable
 
 CATALOGUE = [1.0, 2.0, 3.0, 4.0, 6.0]
 
@@ -58,8 +57,9 @@ def sections():
     return p
 
 
-SECTIONS_BEST = min((a + 2 * b, (a, b)) for a, b in itertools.product(CATALOGUE, CATALOGUE)
-                    if 4 / a + 4 / b <= 3)
+SECTIONS_BEST = min(
+    (a + 2 * b, (a, b)) for a, b in itertools.product(CATALOGUE, CATALOGUE) if 4 / a + 4 / b <= 3
+)
 
 
 def integers():
@@ -71,8 +71,11 @@ def integers():
     return p
 
 
-INTEGERS_BEST = min(((x - 2.6) ** 2 + (y - 1.2) ** 2, (x, y))
-                    for x, y in itertools.product(range(6), range(6)) if x + y >= 4)
+INTEGERS_BEST = min(
+    ((x - 2.6) ** 2 + (y - 1.2) ** 2, (x, y))
+    for x, y in itertools.product(range(6), range(6))
+    if x + y >= 4
+)
 
 
 def mixed():
@@ -129,8 +132,9 @@ def test_slp_uses_the_injected_provider():
     assert provider.n_evals > 0
 
 
-@pytest.mark.parametrize("scheme, first, per_gradient",
-                         [("forward", 2 + 1, 2), ("central", 2 * 2 + 1, 2 * 2)])
+@pytest.mark.parametrize(
+    "scheme, first, per_gradient", [("forward", 2 + 1, 2), ("central", 2 * 2 + 1, 2 * 2)]
+)
 def test_slp_n_evals_is_gradient_cost_plus_trial_evaluations(scheme, first, per_gradient):
     """Documented total: the first linearisation costs n + 1 (forward) or 2 n + 1 (central), each
     later one n or 2 n (f and g at the accepted trial point are reused), plus one evaluation per
@@ -255,8 +259,9 @@ def test_ga_custom_operators_and_penalty_are_used():
         calls["penalty"] += 1
         return 1e3 * float(np.sum(viol))
 
-    GA(pop_size=6, mutation=mutate, crossover=cross, penalty=penalty,
-       patience=3).solve(sections(), seed=0, maxiter=5)
+    GA(pop_size=6, mutation=mutate, crossover=cross, penalty=penalty, patience=3).solve(
+        sections(), seed=0, maxiter=5
+    )
     assert all(calls.values())
 
 
@@ -270,7 +275,8 @@ def test_vns_with_ga_inner_solver_finds_the_discrete_optimum():
 
 def test_vns_accepts_any_registered_inner_solver():
     r = VNS(solver="mislp", step_length=1, max_expansion=3).solve(
-        integers(), x0=[5, 5], seed=0, maxiter=20)
+        integers(), x0=[5, 5], seed=0, maxiter=20
+    )
     assert r.feasible and tuple(r.x) == INTEGERS_BEST[1]
 
 

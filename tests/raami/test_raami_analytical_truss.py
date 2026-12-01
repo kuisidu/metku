@@ -1,14 +1,13 @@
 """Analytical verification of the Raami truss classes."""
+
 import numpy as np
 import pytest
 
-from raami_helpers import (E_STEEL, FrameNode, PointLoad, XYHingedSupport,
-                           YHingedSupport, quiet, reaction)
+from raami_helpers import E_STEEL, PointLoad, XYHingedSupport, YHingedSupport, quiet, reaction
 from metku.raami.raami_plane_truss import SlopedTruss
 from metku.raami.raami_portal_truss import PortalTruss
-from metku.raami.raami_simple_truss import SimpleTruss, ten_bar_truss, three_bar_truss
+from metku.raami.raami_simple_truss import SimpleTruss, three_bar_truss
 from metku.raami.raami_vierendeel import VierendeelTruss
-from metku.sections.steel.ISection import IPE
 from metku.sections.steel.RHS import RHS, SHS
 
 
@@ -26,8 +25,13 @@ def _solved_simple(nodes, members, profs, loads, supports):
 def test_triangle_truss_member_forces_and_apex_deflection():
     L, h, P = 4000.0, 1500.0, 50e3
     prof = RHS(60, 60, 4)
-    t = _solved_simple([[0, 0], [L, 0], [L / 2, h]], [[0, 1], [0, 2], [1, 2]], [prof] * 3,
-                       [(2, [0, -P, 0])], [(XYHingedSupport, 0), (YHingedSupport, 1)])
+    t = _solved_simple(
+        [[0, 0], [L, 0], [L / 2, h]],
+        [[0, 1], [0, 2], [1, 2]],
+        [prof] * 3,
+        [(2, [0, -P, 0])],
+        [(XYHingedSupport, 0), (YHingedSupport, 1)],
+    )
     Ls = np.hypot(L / 2, h)
     sin_a, tan_a = h / Ls, h / (L / 2)
     N_bottom = P / (2 * tan_a)
@@ -66,9 +70,18 @@ def test_three_bar_truss_equilibrium_and_compatibility():
 def _ten_bar(L=3000.0, F=200e3):
     nodes = [[2 * L, L], [2 * L, 0], [L, L], [L, 0], [0, 0], [0, L]]
     mems = [[4, 2], [2, 0], [5, 3], [3, 1], [2, 3], [0, 1], [4, 3], [5, 2], [2, 1], [3, 0]]
-    return _solved_simple(nodes, mems, [RHS(50, 50, 3)] * 10,
-                          [(1, [0, -F, 0]), (3, [0, -F, 0])],
-                          [(XYHingedSupport, 4), (XYHingedSupport, 5)]), nodes, mems, F
+    return (
+        _solved_simple(
+            nodes,
+            mems,
+            [RHS(50, 50, 3)] * 10,
+            [(1, [0, -F, 0]), (3, [0, -F, 0])],
+            [(XYHingedSupport, 4), (XYHingedSupport, 5)],
+        ),
+        nodes,
+        mems,
+        F,
+    )
 
 
 def test_ten_bar_truss_node_equilibrium_and_global_statics():
@@ -78,7 +91,7 @@ def test_ten_bar_truss_node_equilibrium_and_global_statics():
     for (a, b), n in zip(mems, N):
         d = np.array(nodes[b], float) - np.array(nodes[a], float)
         d /= np.linalg.norm(d)
-        balance[a] += n * d    # tension pulls node a toward b
+        balance[a] += n * d  # tension pulls node a toward b
         balance[b] -= n * d
     ext = np.zeros((6, 2))
     ext[1] = [0, -F]
@@ -133,9 +146,16 @@ def test_sloped_k_truss_chord_forces_match_bending_analogy():
     L = t.span
     Mmax = abs(q) * sum(m.length() for m in t.top_chord) * L / 8
     h = t.Hmid  # distance between top chord apex and bottom chord at midspan
-    top_mid = [m for m in t.top_chord if abs(m.nodes[0].x - L / 2) < 1 or abs(m.nodes[1].x - L / 2) < 1]
-    bot_mid = [m for m in t.bottom_chord if m.nodes[0].x < L / 2 < m.nodes[1].x or
-               abs(m.nodes[0].x - L / 2) < 1 or abs(m.nodes[1].x - L / 2) < 1]
+    top_mid = [
+        m for m in t.top_chord if abs(m.nodes[0].x - L / 2) < 1 or abs(m.nodes[1].x - L / 2) < 1
+    ]
+    bot_mid = [
+        m
+        for m in t.bottom_chord
+        if m.nodes[0].x < L / 2 < m.nodes[1].x
+        or abs(m.nodes[0].x - L / 2) < 1
+        or abs(m.nodes[1].x - L / 2) < 1
+    ]
     Nt = min(min(m.nodal_forces[0]["N"]) for m in top_mid)
     Nb = max(max(m.nodal_forces[0]["N"]) for m in bot_mid)
     assert Nt < 0 < Nb
@@ -186,8 +206,17 @@ def test_vierendeel_midspan_deflection_vs_composite_beam():
 
 def _solved_portal_truss():
     p = PortalTruss()
-    quiet(p.create_truss, topology="K", ndiv=3, h2=2000, h1=1500, dx=0, nel_chord=6, nel_brace=4,
-          first_diagonal_up=True)
+    quiet(
+        p.create_truss,
+        topology="K",
+        ndiv=3,
+        h2=2000,
+        h1=1500,
+        dx=0,
+        nel_chord=6,
+        nel_brace=4,
+        first_diagonal_up=True,
+    )
     q = -25.0
     quiet(p.generate_uniform_load, "truss", q=q, ltype="snow")
     quiet(p.create_columns, profile=SHS(250, 8), hinges=[False, False], nel=[8, 4])

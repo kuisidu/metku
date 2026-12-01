@@ -23,7 +23,7 @@ import time
 import matplotlib
 import numpy as np
 
-from metku.raami.frame_loads import LoadCase, LoadCombination
+from metku.raami.frame_loads import LoadCombination
 from metku.raami.raami_portal_truss import PortalTruss
 from metku.sections.steel.RHS import SHS
 
@@ -70,8 +70,12 @@ def applied_load(p, lid):
         el = model.elements[q.element]
         a, b = model.nodes[el.node_i], model.nodes[el.node_j]
         length = np.hypot(b.x - a.x, b.y - a.y)
-        total += (q.q_start + q.q_end) / 2 * length * (
-            np.array([0.0, 1.0]) if q.direction == "y" else np.array([1.0, 0.0]))
+        total += (
+            (q.q_start + q.q_end)
+            / 2
+            * length
+            * (np.array([0.0, 1.0]) if q.direction == "y" else np.array([1.0, 0.0]))
+        )
     return total
 
 
@@ -99,9 +103,11 @@ def analyse(plot=True, save=None):
         applied = applied_load(p, lid)
         got = sum(p.fem.reactions(lid)[n][:2] for n in base)
         err = np.abs(got + applied).max()
-        print(f"  {name:<5s} applied ({applied[0] / 1e3:9.3f}, {applied[1] / 1e3:9.3f}) kN, "
-              f"reactions ({got[0] / 1e3:9.3f}, {got[1] / 1e3:9.3f}) kN, residual {err:.2e} N "
-              f"-> {'OK' if err < 1e-6 * np.abs(applied).max() else 'FAIL'}")
+        print(
+            f"  {name:<5s} applied ({applied[0] / 1e3:9.3f}, {applied[1] / 1e3:9.3f}) kN, "
+            f"reactions ({got[0] / 1e3:9.3f}, {got[1] / 1e3:9.3f}) kN, residual {err:.2e} N "
+            f"-> {'OK' if err < 1e-6 * np.abs(applied).max() else 'FAIL'}"
+        )
     # --- member forces ------------------------------------------------------------------
     rows = []
     for key in ("TC0", "TC3", "BC8", "B15", "COL29"):
@@ -115,7 +121,9 @@ def analyse(plot=True, save=None):
     sway = max(abs(n.u[ULS][0]) for n in nodes)
     timed("second-order (P-delta) analysis", p.second_order_analysis, ULS)
     sway2 = max(abs(n.u2[ULS][0]) for n in nodes)
-    print(f"\n  max |ux|: {sway:.3f} mm first order, {sway2:.3f} mm second order (x{sway2 / sway:.3f})")
+    print(
+        f"\n  max |ux|: {sway:.3f} mm first order, {sway2:.3f} mm second order (x{sway2 / sway:.3f})"
+    )
     factors = timed("buckling analysis", p.buckling_analysis, ULS, 2)
     print(f"  critical load factors (ULS loads): {', '.join(f'{a:.2f}' for a in factors)}")
 

@@ -3,6 +3,7 @@
 Two local optima exist for continuous areas: the published one (5060.85 lb, A6 = 0.551) and a
 neighbouring one at 5076.6 lb with A6 at its lower bound; SLSQP shows the same two.
 """
+
 import warnings
 
 import numpy as np
@@ -11,11 +12,21 @@ import pytest
 warnings.filterwarnings("ignore")
 
 from metku.optimization.solvers import get_solver
-from metku.optimization_problems.ten_bar import (A_MAX, A_MIN, PUBLISHED_AREAS, PUBLISHED_WEIGHT,
-                                                 THESIS_AS_PRINTED, THESIS_CATALOG,
-                                                 THESIS_DISCRETE_AREAS,
-                                                 THESIS_DISCRETE_MASS, THESIS_SI, THESIS_SLP_AREAS,
-                                                 THESIS_SLP_MASS, THESIS_X0, TenBarModel)
+from metku.optimization_problems.ten_bar import (
+    A_MAX,
+    A_MIN,
+    PUBLISHED_AREAS,
+    PUBLISHED_WEIGHT,
+    THESIS_AS_PRINTED,
+    THESIS_CATALOG,
+    THESIS_DISCRETE_AREAS,
+    THESIS_DISCRETE_MASS,
+    THESIS_SI,
+    THESIS_SLP_AREAS,
+    THESIS_SLP_MASS,
+    THESIS_X0,
+    TenBarModel,
+)
 
 LOCAL_OPTIMUM_WEIGHT = 5076.6
 
@@ -23,12 +34,12 @@ LOCAL_OPTIMUM_WEIGHT = 5076.6
 def solve(gradient, x0, backend="framefem", **options):
     model = TenBarModel.create(backend)
     res = get_solver("slp", gradient=gradient, **options).solve(
-        model.problem(), x0=x0, maxiter=300, seed=0)
+        model.problem(), x0=x0, maxiter=300, seed=0
+    )
     return model, res
 
 
-@pytest.mark.parametrize("gradient, start", [("forward", 1.0), ("central", 1.0),
-                                             ("forward", 30.0)])
+@pytest.mark.parametrize("gradient, start", [("forward", 1.0), ("central", 1.0), ("forward", 30.0)])
 def test_slp_reaches_the_published_optimum(gradient, start):
     model, res = solve(gradient, np.full(10, start))
     assert res.feasible
@@ -73,20 +84,25 @@ def test_raami_adapter_agrees_with_framefem():
     model = TenBarModel.create("raami")
     model.response(areas)
     assert model.response(other)[1] == pytest.approx(
-        TenBarModel.create("framefem").response(other)[1], rel=1e-8, abs=1e-10)
+        TenBarModel.create("framefem").response(other)[1], rel=1e-8, abs=1e-10
+    )
 
 
 # ---- thesis configuration (SI units, Sec. 5.1 of the master's thesis)
 def solve_thesis(m=0.1, backend="framefem", **options):
     model = TenBarModel.create(backend, THESIS_SI)
-    solver = get_solver("slp", gradient="forward", move_limits=(m, m), gamma=0.01, beta=10.0,
-                        C=2e5, **options)
-    return model, solver.solve(model.problem(THESIS_X0), x0=np.full(10, THESIS_X0), maxiter=300,
-                               seed=0)
+    solver = get_solver(
+        "slp", gradient="forward", move_limits=(m, m), gamma=0.01, beta=10.0, C=2e5, **options
+    )
+    return model, solver.solve(
+        model.problem(THESIS_X0), x0=np.full(10, THESIS_X0), maxiter=300, seed=0
+    )
 
 
-@pytest.mark.parametrize("areas, mass", [(THESIS_SLP_AREAS, THESIS_SLP_MASS),
-                                         (THESIS_DISCRETE_AREAS, THESIS_DISCRETE_MASS)])
+@pytest.mark.parametrize(
+    "areas, mass",
+    [(THESIS_SLP_AREAS, THESIS_SLP_MASS), (THESIS_DISCRETE_AREAS, THESIS_DISCRETE_MASS)],
+)
 def test_thesis_model_reproduces_the_thesis_masses(areas, mass):
     model = TenBarModel.create("framefem", THESIS_SI)
     assert model.weight(areas) == pytest.approx(mass, rel=1e-5)
@@ -95,8 +111,10 @@ def test_thesis_model_reproduces_the_thesis_masses(areas, mass):
     assert set(THESIS_DISCRETE_AREAS) <= set(THESIS_CATALOG)
 
 
-@pytest.mark.parametrize("options", [{}, {"adaptive_limits": False},
-                                     {"adaptive_limits": False, "penalty_update": "monotone"}])
+@pytest.mark.parametrize(
+    "options",
+    [{}, {"adaptive_limits": False}, {"adaptive_limits": False, "penalty_update": "monotone"}],
+)
 def test_slp_from_the_thesis_start_reaches_the_thesis_optimum(options):
     model, res = solve_thesis(**options)
     assert res.feasible
@@ -118,18 +136,23 @@ def test_figure_values_as_printed_do_not_reproduce_the_thesis_tables():
     masses and the active u_y2 limit need 444.82 kN and 2768 kg/m^3 (THESIS_SI)."""
     printed = TenBarModel.create("framefem", THESIS_AS_PRINTED)
     used = TenBarModel.create("framefem", THESIS_SI)
-    for areas, mass in ((THESIS_SLP_AREAS, THESIS_SLP_MASS),
-                        (THESIS_DISCRETE_AREAS, THESIS_DISCRETE_MASS)):
+    for areas, mass in (
+        (THESIS_SLP_AREAS, THESIS_SLP_MASS),
+        (THESIS_DISCRETE_AREAS, THESIS_DISCRETE_MASS),
+    ):
         assert printed.weight(areas) == pytest.approx(mass * 2720 / 2768, rel=1e-5)
         assert printed.max_violation(areas) == 0.0
         assert printed.constraint_values(areas).max() == pytest.approx(-0.9, abs=1e-3)
         assert printed.active_constraints(areas) == []
         # the displacements scale with F, the stresses too
         assert np.abs(printed.response(areas)[1]).max() == pytest.approx(
-            np.abs(used.response(areas)[1]).max() * 44.537 / 444.82, rel=1e-8)
+            np.abs(used.response(areas)[1]).max() * 44.537 / 444.82, rel=1e-8
+        )
 
 
-@pytest.mark.parametrize("gradient, first, per_gradient", [("forward", 11, 10), ("central", 21, 20)])
+@pytest.mark.parametrize(
+    "gradient, first, per_gradient", [("forward", 11, 10), ("central", 21, 20)]
+)
 def test_slp_n_evals_counts_every_fe_analysis_including_the_gradient(gradient, first, per_gradient):
     """Thesis start, SI data. ``analyse`` is the real FE solve; each design is solved once, so
     the solver's ``n_evals`` equals the solves, and decomposes into the numerical gradient
@@ -140,8 +163,9 @@ def test_slp_n_evals_counts_every_fe_analysis_including_the_gradient(gradient, f
     solves = []
     inner = model.analyse
     model.analyse = lambda a: solves.append(1) or inner(a)
-    solver = get_solver("slp", gradient=gradient, move_limits=(0.1, 0.1), gamma=0.01, beta=10.0,
-                        C=2e5)
+    solver = get_solver(
+        "slp", gradient=gradient, move_limits=(0.1, 0.1), gamma=0.01, beta=10.0, C=2e5
+    )
     res = solver.solve(model.problem(THESIS_X0), x0=np.full(10, THESIS_X0), maxiter=100, seed=0)
     gradient_cost = first + (solver.n_linearizations - 1) * per_gradient
     assert res.n_evals == len(solves) == model.n_analyses == res.n_distinct
@@ -149,8 +173,11 @@ def test_slp_n_evals_counts_every_fe_analysis_including_the_gradient(gradient, f
     if gradient == "forward":
         assert res.n_evals == solver.n_trial_evals + gradient_cost
     else:
-        assert solver.n_trial_evals + 0.8 * gradient_cost < res.n_evals \
+        assert (
+            solver.n_trial_evals + 0.8 * gradient_cost
+            < res.n_evals
             <= solver.n_trial_evals + gradient_cost
+        )
     assert solver.n_linearizations * per_gradient > 0.8 * res.n_evals  # the gradient dominates
 
 
@@ -163,7 +190,8 @@ def test_discrete_vns_from_the_rounded_slp_point_reaches_the_thesis_discrete_opt
     model = TenBarModel.create("framefem", THESIS_SI)
     assert model.weight(start) == pytest.approx(2511.17, abs=0.01)
     res = get_solver("discrete-vns", step_length=1, max_neighbourhood=4).solve(
-        model.problem(THESIS_X0, THESIS_CATALOG), x0=start, seed=seed, maxiter=100)
+        model.problem(THESIS_X0, THESIS_CATALOG), x0=start, seed=seed, maxiter=100
+    )
     assert res.feasible
     assert res.f == pytest.approx(THESIS_DISCRETE_MASS, abs=0.01)
     assert res.x == pytest.approx(THESIS_DISCRETE_AREAS)

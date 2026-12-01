@@ -29,7 +29,9 @@ class TestSteelMaterial:
         m = SteelMaterial(fy=355, fu=510)
         assert (m.E, m.nu, m.fy_40) == (210e3, 0.3, 355)
 
-    @pytest.mark.parametrize("name,fy,fu", [("S235", 235, 360), ("S275", 275, 430), ("S355", 355, 510)])
+    @pytest.mark.parametrize(
+        "name,fy,fu", [("S235", 235, 360), ("S275", 275, 430), ("S355", 355, 510)]
+    )
     def test_catalogue_matches_steel_data(self, name, fy, fu):
         a, b = getattr(Steel, name), steel_data.Steel(name)
         assert (a.fy, a.fu, a.E) == (b.fy, b.fu, b.E) == (fy, fu, 210e3)
@@ -38,7 +40,9 @@ class TestSteelMaterial:
 class TestStainlessSteelDataclass:
     """D1: StainlessSteel catalogue used E = 200 (a GPa number) in a MPa-based class."""
 
-    @pytest.mark.parametrize("name", ["EN14301_coldstrip", "EN14301_hotsrip", "EN14301_hotplate", "EN14301_sections"])
+    @pytest.mark.parametrize(
+        "name", ["EN14301_coldstrip", "EN14301_hotsrip", "EN14301_hotplate", "EN14301_sections"]
+    )
     def test_E_in_mpa(self, name):
         assert getattr(StainlessSteel, name).E == 200e3
 
@@ -132,6 +136,7 @@ class TestOneMaterialModel:
 
     def test_from_quantities_rejects_wrong_dimension(self):
         from metku.units import UnitError
+
         with pytest.raises(UnitError):
             SteelMaterial.from_quantities("355 mm", "510 MPa")
 
@@ -142,18 +147,22 @@ class TestOneMaterialModel:
 
     def test_sections_take_a_steel_material(self):
         from metku.sections.steel.ISection import IPE
+
         custom = SteelMaterial(fy=300, fu=450, name="custom")
         s = IPE(300, fy=custom)
         assert s.material is custom and s.fy == 300 and s.NRd == approx(s.A * 300)
 
     def test_sections_reject_uncatalogued_numeric_fy(self):
         from metku.sections.steel.ISection import IPE
+
         with pytest.raises(ValueError, match="SteelMaterial"):
             IPE(300, fy=333)
 
 
 class TestTimberData:
-    @pytest.mark.parametrize("grade", list(solid_timber) + list(glt) + list(lvl), ids=lambda g: g.name)
+    @pytest.mark.parametrize(
+        "grade", list(solid_timber) + list(glt) + list(lvl), ids=lambda g: g.name
+    )
     def test_every_grade_constructs_and_is_consistent(self, grade):
         t = Timber(grade)
         assert t.rhomean >= t.rhok > 0

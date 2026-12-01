@@ -29,8 +29,12 @@ class CalcInput:
     description: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "value": self.value, "unit": self.unit,
-                "description": self.description}
+        return {
+            "name": self.name,
+            "value": self.value,
+            "unit": self.unit,
+            "description": self.description,
+        }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CalcInput:
@@ -68,26 +72,39 @@ class CalculationRecord:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "quantity": self.quantity, "symbol": self.symbol, "result": self.result,
-            "unit": self.unit, "formula": self.formula, "clause": self.clause,
+            "quantity": self.quantity,
+            "symbol": self.symbol,
+            "result": self.result,
+            "unit": self.unit,
+            "formula": self.formula,
+            "clause": self.clause,
             "inputs": [i.to_dict() for i in self.inputs],
             "intermediates": [i.to_dict() for i in self.intermediates],
             "action": None if self.action is None else self.action.to_dict(),
-            "utilisation": self.utilisation, "edition": self.edition, "annex": self.annex,
-            "validation_status": self.validation_status, "notes": self.notes,
+            "utilisation": self.utilisation,
+            "edition": self.edition,
+            "annex": self.annex,
+            "validation_status": self.validation_status,
+            "notes": self.notes,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CalculationRecord:
         action = data.get("action")
         return cls(
-            quantity=data["quantity"], symbol=data["symbol"], result=data["result"],
-            unit=data["unit"], formula=data["formula"], clause=data["clause"],
+            quantity=data["quantity"],
+            symbol=data["symbol"],
+            result=data["result"],
+            unit=data["unit"],
+            formula=data["formula"],
+            clause=data["clause"],
             inputs=[CalcInput.from_dict(i) for i in data.get("inputs", [])],
             intermediates=[CalcInput.from_dict(i) for i in data.get("intermediates", [])],
             action=None if action is None else CalcInput.from_dict(action),
-            utilisation=data.get("utilisation"), edition=data.get("edition", ""),
-            annex=data.get("annex", ""), validation_status=data.get("validation_status", UNVERIFIED),
+            utilisation=data.get("utilisation"),
+            edition=data.get("edition", ""),
+            annex=data.get("annex", ""),
+            validation_status=data.get("validation_status", UNVERIFIED),
             notes=data.get("notes", ""),
         )
 
@@ -120,8 +137,10 @@ class CalculationRecord:
             lines += ["Intermediate values:", *map(row, self.intermediates), ""]
         lines.append(f"Result: {self.symbol} = {self.result:.6g}{unit}")
         if self.action is not None and self.utilisation is not None:
-            lines.append(f"Utilisation: {self.action.name} / {self.symbol} = "
-                         f"{self.action.value:.6g} / {self.result:.6g} = {self.utilisation:.3f}")
+            lines.append(
+                f"Utilisation: {self.action.name} / {self.symbol} = "
+                f"{self.action.value:.6g} / {self.result:.6g} = {self.utilisation:.3f}"
+            )
         tail = ", ".join(x for x in (self.edition, self.annex and f"annex {self.annex}") if x)
         lines.append(f"Edition: {tail or '-'}; validation: {self.validation_status}")
         if self.notes:

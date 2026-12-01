@@ -6,7 +6,6 @@ Numeric pins were taken before the decoupling and must not change.
 import subprocess
 import sys
 
-import pytest
 from pytest import approx
 
 from metku.materials.timber_data import T
