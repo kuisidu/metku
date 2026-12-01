@@ -85,6 +85,8 @@ def buckling_factor_internal(psi=1.0):
         ksigma = 23.9
     elif psi > -3:
         ksigma = 5.98 * (1 - psi) ** 2
+    else:
+        raise ValueError(f"Table 4.1 is defined for psi > -3, got psi = {psi}")
 
     return ksigma
 
@@ -109,7 +111,7 @@ def buckling_factor_outstand(psi=1.0, sigma1="tip"):
     else:
         if psi == 1.0:
             ksigma = 0.43
-        if psi < 1.0 and psi > 0.0:
+        elif psi < 1.0 and psi > 0.0:
             ksigma = 0.578 / (psi + 0.34)
         elif psi == 0.0:
             ksigma = 1.7
