@@ -643,7 +643,7 @@ class ZSection:
         if self.ca > 0.0:            
             """ Edge stiffener is present """
             # Number of segments in the section            
-            #nseg = prof_eff.n-1
+            nseg = prof_eff.n-1
             
             # Move the node of the edge stiffener up
             #prof_eff.nodes[-1].z += (1-self._rho_t_lip)*self.bt_lip_center
