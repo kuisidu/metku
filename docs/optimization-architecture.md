@@ -55,6 +55,89 @@ gradient_based=..., stochastic=...)`, `get_solver(name | class | instance, **opt
 `vns`, `discrete-vns`, `slsqp`, `cobyla`, `trust-constr`), case-insensitive. `VNS` takes any
 registered solver as its inner solver (`VNS(solver="mislp")`).
 
+## GA operators
+
+The genetic algorithm (`GA`, options in `GAOptions`) is assembled from replaceable parts: parent
+**selection**, **crossover** and **mutation**, each chosen by registered name or given as your own
+callable. Populations are float arrays `(size, n_genes)`; one gene is one variable (for a
+`DiscreteVariable` the catalogue value itself). Randomness comes from the numpy `Generator`
+`rng` the solver passes in, so `seed` keeps runs reproducible. The GA snaps every operator
+result to the allowed values (bounds, integers, catalogue), so an operator may return values
+between the allowed ones.
+
+| operator | signature | returns |
+|---|---|---|
+| selection | `f(scores, n, rng, ctx, **selection_params)` | `n` parent indices (int array); `scores`: lower is better, constraint handling already folded in |
+| crossover | `f(a, b, rng, ctx, **crossover_params)` | `(c1, c2)`, arrays shaped like `a`, `b` (row `k` of `a` pairs with row `k` of `b`) |
+| mutation | `f(pop, rng, ctx, rate, **mutation_params)` | array shaped like `pop`; `rate` = `GAOptions.mutation_rate` |
+
+`ctx` is a read-only `GAContext` (`metku.optimization.solvers.ga_operators`): `lb`, `ub`,
+`integer`, `discrete` (bool arrays per gene), `values` (sorted catalogue per discrete gene, else
+`None`), `generation`, `max_generations`, and helpers `snap(pop)`, `sample(rng, size)`,
+`sample_gene(rng, i, size)`, `level_index(i, x)`. Wrong shapes or indices raise `ValueError`.
+
+Built-in names (case-insensitive; `StrEnum`s `SelectionMethod`, `CrossoverMethod`,
+`MutationMethod`):
+
+* selection: `tournament` (`size`, default `GAOptions.tournament`), `roulette`, `rank`
+  (`pressure`), `truncation` (`fraction`: uniformly among the best);
+* crossover: `one_point`, `two_point`, `uniform` (`swap_prob`), `blend` (BLX-alpha, `alpha`),
+  `mixed` (default: uniform exchange for integer/discrete genes, BLX for continuous ones);
+* mutation: `gaussian` (default; `sigma` x range, for catalogues x number of values, at least one
+  position; `decay` per generation), `neighbour` (`steps` positions up/down in the catalogue,
+  Gaussian for continuous genes), `uniform` (reset to a random allowed value).
+
+Other `GAOptions`: `pop_size`, `generations` (limit when `solve` gets no `maxiter`),
+`crossover_rate` (probability a pair is recombined), `mutation_rate` (per gene), `elite` (best
+designs copied unchanged; `elite=0` can lose the best design), `replacement` (`"generational"` or
+`"plus"` = mu + lambda), `constraint_handling` (`"deb"` feasibility rules, or `"static"`:
+`f + penalty_factor * total violation`; `penalty=callable` replaces both), `max_evals` (distinct
+designs analysed), `restart_after` (random restart of all but the elite after that many
+generations without gain), `patience`, `seed`. `GA(...)` and `get_solver("ga", ...)` take them as
+keywords; an unknown name raises `ValueError`. `VNS` keeps working with `GA` as inner solver.
+
+```python
+# ga-operators-example
+import numpy as np
+
+from metku.optimization.constraints import NonLinearConstraint
+from metku.optimization.objective import ObjectiveFunction
+from metku.optimization.solvers import GA
+from metku.optimization.solvers.ga_operators import register_mutation
+from metku.optimization.structopt import OptimizationProblem
+from metku.optimization.variables import DiscreteVariable
+
+def sizing():                           # min a1 + 2 a2  s.t.  4/a1 + 4/a2 <= 3, catalogue areas
+    p = OptimizationProblem("sizing")
+    for name in ("a1", "a2"):
+        p.add(DiscreteVariable(name, values=[1, 2, 3, 4, 6, 8], value=8))
+    p.add(ObjectiveFunction("f", lambda a: a[0] + 2 * a[1]))
+    p.add(NonLinearConstraint(lambda a: 4 / a[0] + 4 / a[1] - 3, "<", "stiffness"))
+    return p
+
+def swap_halves(a, b, rng, ctx, cut=1):  # own crossover: exchange the genes from index `cut`
+    return (np.hstack((a[:, :cut], b[:, cut:])), np.hstack((b[:, :cut], a[:, cut:])))
+
+@register_mutation("one_step")           # own mutation, selectable by name afterwards
+def one_step(pop, rng, ctx, rate, step=1):
+    hit = rng.random(pop.shape) < rate
+    return pop + hit * rng.choice([-step, step], pop.shape)
+
+options = {
+    "by name": dict(selection="rank", crossover="two_point", mutation="neighbour"),
+    "own callables": dict(selection="tournament", selection_params={"size": 4},
+                          crossover=swap_halves, crossover_params={"cut": 1},
+                          mutation="one_step", mutation_params={"step": 1}),
+}
+for label, opts in options.items():
+    res = GA(pop_size=20, patience=40, **opts).solve(sizing(), seed=3, maxiter=100)
+    print(f"{label:14s} a = {res.x}  f = {res.f}  feasible = {res.feasible}")
+```
+
+Both runs end at `a = (4, 2)`, `f = 8` (checked by `tests/fem_and_optcore/test_optimization_docs.py`).
+Settings and measurements on the thesis 10-bar truss (42-value catalogue):
+`examples/ten_bar_ga.py`, `docs/refactoring/12-thesis-ten-bar.md`.
+
 ## Derivatives without the domain model
 
 Gradient based solvers (SLP, MISLP) ask a `GradientProvider` for the objective gradient and the

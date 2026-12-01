@@ -88,6 +88,37 @@ class SolverName(_LenientStrEnum):
     DISCRETE_VNS = "discrete-vns"
 
 
+class SelectionMethod(_LenientStrEnum):
+    """Parent selection of the genetic algorithm (``register_selection`` adds more names)."""
+    TOURNAMENT = "tournament"
+    ROULETTE = "roulette"
+    RANK = "rank"
+    TRUNCATION = "truncation"
+
+
+class CrossoverMethod(_LenientStrEnum):
+    """Recombination of the genetic algorithm (``register_crossover`` adds more names)."""
+    ONE_POINT = "one_point"
+    TWO_POINT = "two_point"
+    UNIFORM = "uniform"
+    BLEND = "blend"
+    MIXED = "mixed"
+
+
+class MutationMethod(_LenientStrEnum):
+    """Mutation of the genetic algorithm (``register_mutation`` adds more names)."""
+    UNIFORM = "uniform"
+    NEIGHBOUR = "neighbour"
+    GAUSSIAN = "gaussian"
+
+
+class ConstraintHandling(_LenientStrEnum):
+    """DEB: feasibility rules (feasible beats infeasible, infeasible ranked by violation);
+    STATIC: objective plus a fixed factor times the total violation."""
+    DEB = "deb"
+    STATIC = "static"
+
+
 class ObjectiveEnum(Enum):
     WEIGHT = 1
     COST = 2

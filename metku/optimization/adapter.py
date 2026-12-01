@@ -101,6 +101,11 @@ class DesignEvaluator:
         self.penalty = penalty
         self._cache: dict[bytes, Evaluation] = {}
 
+    @property
+    def n_unique(self) -> int:
+        """Number of distinct designs evaluated so far."""
+        return len(self._cache)
+
     def __call__(self, x: np.ndarray) -> Evaluation:
         key = np.asarray(x, dtype=float).tobytes()
         hit = self._cache.get(key)

@@ -79,6 +79,7 @@ class VNS(OptSolver):
         params = dict(opts.solver_params or {})
         if str(opts.solver).lower() == SolverName.GA:
             params.setdefault("pop_size", opts.pop_size)
+            params.setdefault("elite", 1)
             params.setdefault("first_improvement", opts.first_improvement)
         return get_solver(opts.solver, **params)
 

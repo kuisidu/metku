@@ -5,8 +5,10 @@
 """Genetic algorithm for continuous, integer, binary, index and discrete variables.
 
 Pure numpy; all randomness comes from the solver's seeded generator, so ``solve(..., seed=s)``
-is reproducible. Constraints are handled by Deb's feasibility rules unless a ``penalty``
-function is given.
+is reproducible. Selection, crossover and mutation are replaceable: pass a registered name or
+your own callable (signatures and registries in :mod:`metku.optimization.solvers.ga_operators`).
+Constraints are handled by Deb's feasibility rules (default), a static penalty, or a custom
+``penalty`` function.
 """
 
 from __future__ import annotations
@@ -19,6 +21,10 @@ from typing import Any
 import numpy as np
 
 from metku.optimization.adapter import DesignEvaluator, Evaluation
+from metku.optimization.optimzation_enums import (ConstraintHandling, CrossoverMethod,
+                                                  MutationMethod, SelectionMethod)
+from metku.optimization.solvers.ga_operators import (CROSSOVERS, MUTATIONS, SELECTIONS,
+                                                     GAContext)
 from metku.optimization.solvers.optsolver import DEFAULT_MAXITER, OptSolver
 from metku.optimization.variable_space import VariableSpace
 
@@ -30,30 +36,57 @@ class GAOptions:
     """Options of :class:`GA`.
 
     :param pop_size: population size
+    :param generations: generation limit when ``solve`` gets no ``maxiter``
     :param mutation_rate: probability that a gene is mutated
     :param crossover_rate: probability that a pair of parents is recombined
     :param elite: number of best designs copied unchanged into the next generation
-    :param tournament: tournament size of the parent selection
+    :param selection: parent selection: ``"tournament"``, ``"roulette"``, ``"rank"``,
+        ``"truncation"``, another registered name or ``selection(scores, n, rng, ctx, **params)``
+    :param crossover: ``"one_point"``, ``"two_point"``, ``"uniform"``, ``"blend"``, ``"mixed"``,
+        another registered name or ``crossover(a, b, rng, ctx, **params) -> (c1, c2)``
+    :param mutation: ``"neighbour"``, ``"uniform"``, ``"gaussian"``, another registered name or
+        ``mutation(pop, rng, ctx, rate, **params) -> pop``
+    :param selection_params: keyword arguments of the selection operator
+    :param crossover_params: keyword arguments of the crossover operator
+    :param mutation_params: keyword arguments of the mutation operator
+    :param tournament: tournament size when ``selection`` is ``"tournament"`` (overridden by
+        ``selection_params["size"]``)
+    :param constraint_handling: ``"deb"`` (feasibility rules) or ``"static"``
+        (``f + penalty_factor * total violation``)
+    :param penalty_factor: factor of the static penalty (same unit as the objective)
     :param penalty: ``penalty(violations) -> float`` added to the objective instead of the
-        feasibility rules (``violations`` are non-negative, 0 = satisfied)
-    :param mutation_fun: ``mutation_fun(individual: list, **mutation_kwargs)``, in place; replaces
-        the built-in mutation
-    :param crossover_fun: ``crossover_fun(a: list, b: list, **crossover_kwargs)``, in place;
-        replaces the built-in crossover. Results are snapped to allowed values.
+        constraint handling above (``violations`` are non-negative, 0 = satisfied)
+    :param seed: seed used when ``solve`` is called without ``seed``
+    :param max_evals: stop after this many distinct designs have been evaluated (repeated
+        designs are cached and free)
+    :param restart_after: generations without improvement after which the population is
+        replaced by random designs (the ``elite`` best are kept); ``None`` = never
+    :param replacement: ``"generational"`` (offspring replace the population except for the
+        ``elite`` best) or ``"plus"`` ((mu + lambda): the best ``pop_size`` distinct designs of
+        parents and offspring survive; ``elite`` is then implied)
     :param first_improvement: stop as soon as the best design improves on the starting design
     :param patience: stop after this many generations without improvement
     """
 
-    pop_size: int = 20
+    pop_size: int = 30
+    generations: int | None = None
     mutation_rate: float = 0.2
     crossover_rate: float = 0.8
-    elite: int = 1
+    elite: int = 3
+    selection: str | SelectionMethod | Callable[..., Any] = SelectionMethod.TOURNAMENT
+    crossover: str | CrossoverMethod | Callable[..., Any] = CrossoverMethod.MIXED
+    mutation: str | MutationMethod | Callable[..., Any] = MutationMethod.GAUSSIAN
+    selection_params: dict | None = None
+    crossover_params: dict | None = None
+    mutation_params: dict | None = None
     tournament: int = 3
+    constraint_handling: str | ConstraintHandling = ConstraintHandling.DEB
+    penalty_factor: float = 1e3
     penalty: Callable[[np.ndarray], float] | None = None
-    mutation_fun: Callable[..., Any] | None = None
-    mutation_kwargs: dict | None = None
-    crossover_fun: Callable[..., Any] | None = None
-    crossover_kwargs: dict | None = None
+    seed: int | None = None
+    max_evals: int | None = None
+    restart_after: int | None = None
+    replacement: str = "generational"
     first_improvement: bool = False
     patience: int = 30
 
@@ -66,52 +99,92 @@ class GA(OptSolver):
 
     def __init__(self, options: GAOptions | None = None, **overrides: Any) -> None:
         super().__init__(options, **overrides)
-        if self.options.pop_size < 2:
+        opts = self.options
+        if opts.pop_size < 2:
             raise ValueError("pop_size must be at least 2")
-        self.pop_size = self.options.pop_size
+        if not 0 <= opts.elite <= opts.pop_size:
+            raise ValueError("elite must be between 0 and pop_size")
+        for name in ("mutation_rate", "crossover_rate"):
+            if not 0.0 <= getattr(opts, name) <= 1.0:
+                raise ValueError(f"{name} must be in [0, 1]")
+        if opts.replacement not in ("generational", "plus"):
+            raise ValueError("replacement must be 'generational' or 'plus'")
+        self.pop_size = opts.pop_size
+        self.handling = ConstraintHandling(opts.constraint_handling)
+        self._select = SELECTIONS.get(opts.selection)
+        self._cross = CROSSOVERS.get(opts.crossover)
+        self._mutate = MUTATIONS.get(opts.mutation)
+        self._select_kw = dict(opts.selection_params or {})
+        if self._select is SELECTIONS.get(SelectionMethod.TOURNAMENT):
+            self._select_kw.setdefault("size", opts.tournament)
+        self._cross_kw = dict(opts.crossover_params or {})
+        self._mutate_kw = dict(opts.mutation_params or {})
 
-    # ----------------------------------------------------------------- operators
-    def _crossover(self, space: VariableSpace, a: np.ndarray, b: np.ndarray):
+    def solve(self, problem, x0=None, maxiter: int = -1, maxtime: float = -1,
+              seed: int | None = None, **kwargs):
+        return super().solve(problem, x0=x0, maxiter=maxiter, maxtime=maxtime,
+                             seed=self.options.seed if seed is None else seed, **kwargs)
+
+    # ----------------------------------------------------------------- helpers
+    def _penalty(self):
         opts = self.options
-        if opts.crossover_fun is not None:
-            a, b = list(a), list(b)
-            opts.crossover_fun(a, b, **(opts.crossover_kwargs or {}))
-            return space.snap(a), space.snap(b)
-        swap = self.rng.random(space.n) < 0.5
-        alpha = self.rng.uniform(-0.25, 1.25, space.n)
-        blend = space.integer | space.discrete
+        if opts.penalty is not None:
+            return opts.penalty
+        if self.handling is ConstraintHandling.STATIC:
+            factor = opts.penalty_factor
+            return lambda viol: factor * float(np.sum(viol))
+        return None
+
+    def _scores(self, evals: list[Evaluation]) -> np.ndarray:
+        """Lower-is-better score per design; Deb's rule: feasible = objective, infeasible =
+        worst feasible objective + total violation."""
+        if self._penalty() is not None:
+            return np.array([ev.rank[1] for ev in evals])
+        feasible = [ev.f for ev in evals if ev.feasible]
+        worst = max(feasible) if feasible else 0.0
+        return np.array([ev.f if ev.feasible else worst + ev.violation for ev in evals])
+
+    def _offspring(self, pop, scores, count, ctx):
+        opts = self.options
+        pairs = (count + 1) // 2
+        idx = np.asarray(self._select(scores, 2 * pairs, self.rng, ctx, **self._select_kw))
+        if idx.shape != (2 * pairs,) or not np.issubdtype(idx.dtype, np.integer) \
+                or idx.min() < 0 or idx.max() >= len(pop):
+            raise ValueError(f"selection must return {2 * pairs} indices into the population")
+        a, b = pop[idx[:pairs]], pop[idx[pairs:]]
         c1, c2 = a.copy(), b.copy()
-        # integer and discrete genes are exchanged, continuous genes blended
-        c1[blend & swap], c2[blend & swap] = b[blend & swap], a[blend & swap]
-        cont = ~blend
-        c1[cont] = a[cont] + alpha[cont] * (b[cont] - a[cont])
-        c2[cont] = b[cont] + alpha[cont] * (a[cont] - b[cont])
-        return space.snap(c1), space.snap(c2)
-
-    def _mutate(self, space: VariableSpace, x: np.ndarray, radius: float) -> np.ndarray:
-        opts = self.options
-        if opts.mutation_fun is not None:
-            ind = list(x)
-            opts.mutation_fun(ind, **(opts.mutation_kwargs or {}))
-            return space.snap(ind)
-        x = x.copy()
-        for i in np.flatnonzero(self.rng.random(space.n) < opts.mutation_rate):
-            x[i] = space.move(self.rng, x, i, radius)
-        return space.snap(x)
-
-    def _select(self, ranks: list[tuple]) -> int:
-        idx = self.rng.integers(0, len(ranks), self.options.tournament)
-        return int(min(idx, key=lambda i: ranks[i]))
+        do = self.rng.random(pairs) < opts.crossover_rate
+        if do.any():
+            r1, r2 = self._cross(a[do], b[do], self.rng, ctx, **self._cross_kw)
+            r1, r2 = np.asarray(r1, dtype=float), np.asarray(r2, dtype=float)
+            if r1.shape != a[do].shape or r2.shape != r1.shape:
+                raise ValueError(f"crossover must return two arrays of shape {a[do].shape}")
+            c1[do], c2[do] = r1, r2
+        kids = np.vstack((c1, c2))[:count]
+        mutated = np.asarray(self._mutate(kids, self.rng, ctx, opts.mutation_rate,
+                                          **self._mutate_kw), dtype=float)
+        if mutated.shape != kids.shape:
+            raise ValueError(f"mutation must return an array of shape {kids.shape}")
+        return ctx.snap(mutated)
 
     # ----------------------------------------------------------------------- run
+    def _survivors(self, evaluate, pool: np.ndarray, ctx: GAContext) -> np.ndarray:
+        """The best ``pop_size`` distinct designs of ``pool`` (parents and offspring)."""
+        pool = pool[np.sort(np.unique(pool, axis=0, return_index=True)[1])]
+        scores = self._scores([evaluate(x) for x in pool])
+        best = pool[np.argsort(scores, kind="stable")[:self.pop_size]]
+        if len(best) < self.pop_size:  # the pool has fewer distinct designs than the population
+            best = np.vstack((best, ctx.sample(self.rng, self.pop_size - len(best))))
+        return best
     def _solve(self, problem, x0=None, maxiter: int = -1, maxtime: float = -1, verb: bool = False,
                **_ignored):
         opts = self.options
-        maxiter = maxiter if maxiter > 0 else DEFAULT_MAXITER
+        maxiter = maxiter if maxiter > 0 else (opts.generations or DEFAULT_MAXITER)
         space = VariableSpace(problem.vars)
-        evaluate = DesignEvaluator(problem, opts.penalty)
+        evaluate = DesignEvaluator(problem, self._penalty())
+        ctx = GAContext.from_space(space, max_generations=maxiter)
 
-        pop = [space.sample(self.rng) for _ in range(opts.pop_size)]
+        pop = ctx.sample(self.rng, opts.pop_size)
         if x0 is not None:
             pop[0] = space.snap(self.initial_point(x0))
         evals: list[Evaluation] = [evaluate(x) for x in pop]
@@ -120,39 +193,42 @@ class GA(OptSolver):
         best_rank, best_i = min((ev.rank, i) for i, ev in enumerate(evals))
         best_x, best_ev = pop[best_i].copy(), evals[best_i]
         self._note(best_x, best_ev)
-        stagnant = 0
+        stagnant = since_gain = 0
 
         for gen in range(maxiter):
             if self.time_is_up():
                 self.message = "time limit reached"
                 break
             self.n_iter = gen + 1
-            order = sorted(range(len(pop)), key=lambda i: evals[i].rank)
-            nxt = [pop[i].copy() for i in order[:opts.elite]]
-            ranks = [ev.rank for ev in evals]
-            radius = max(0.05, 0.97 ** gen)
-            while len(nxt) < opts.pop_size:
-                a, b = pop[self._select(ranks)], pop[self._select(ranks)]
-                if self.rng.random() < opts.crossover_rate:
-                    c1, c2 = self._crossover(space, a, b)
-                else:
-                    c1, c2 = a.copy(), b.copy()
-                nxt.append(self._mutate(space, c1, radius))
-                if len(nxt) < opts.pop_size:
-                    nxt.append(self._mutate(space, c2, radius))
-            pop = nxt
+            if opts.max_evals is not None and evaluate.n_unique >= opts.max_evals:
+                self.message = "evaluation limit reached"
+                break
+            scores = self._scores(evals)
+            order = np.argsort(scores, kind="stable")
+            elite = pop[order[:opts.elite]]
+            if opts.restart_after and since_gain >= opts.restart_after:
+                pop = np.vstack((elite, ctx.sample(self.rng, opts.pop_size - opts.elite)))
+                since_gain = 0
+            elif opts.replacement == "plus":
+                kids = self._offspring(pop, scores, opts.pop_size, ctx.at(gen))
+                pop = self._survivors(evaluate, np.vstack((pop, kids)), ctx)
+            else:
+                kids = self._offspring(pop, scores, opts.pop_size - opts.elite, ctx.at(gen))
+                pop = np.vstack((elite, kids))
             evals = [evaluate(x) for x in pop]
 
             rank, i = min((ev.rank, k) for k, ev in enumerate(evals))
+            since_gain += 1
             if rank < best_rank:
                 best_rank, best_x, best_ev = rank, pop[i].copy(), evals[i]
                 self._note(best_x, best_ev)
-                stagnant = 0
+                stagnant = since_gain = 0
             else:
                 stagnant += 1
-            self.history.append(best_ev.f)
+            shown = self.best_f if self.best_x is not None else best_ev.f  # feasible if known
+            self.history.append(shown)
             if verb:
-                logger.info("generation %d: best f = %.6g violation = %.3g", gen + 1, best_ev.f,
+                logger.info("generation %d: best f = %.6g violation = %.3g", gen + 1, shown,
                             best_ev.violation)
             if opts.first_improvement and start_rank is not None and best_rank < start_rank:
                 self.message = "improved on the starting design"

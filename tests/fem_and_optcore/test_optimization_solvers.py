@@ -226,19 +226,19 @@ def test_ga_continuous_quadratic():
 def test_ga_custom_operators_and_penalty_are_used():
     calls = {"mutate": 0, "cross": 0, "penalty": 0}
 
-    def mutate(ind, **kw):
+    def mutate(pop, rng, ctx, rate):
         calls["mutate"] += 1
-        ind[0] = ind[0] + 1
+        return pop + 1.0
 
-    def cross(a, b, **kw):
+    def cross(a, b, rng, ctx):
         calls["cross"] += 1
-        a[0], b[0] = b[0], a[0]
+        return b, a
 
     def penalty(viol):
         calls["penalty"] += 1
         return 1e3 * float(np.sum(viol))
 
-    GA(pop_size=6, mutation_fun=mutate, crossover_fun=cross, penalty=penalty,
+    GA(pop_size=6, mutation=mutate, crossover=cross, penalty=penalty,
        patience=3).solve(sections(), seed=0, maxiter=5)
     assert all(calls.values())
 

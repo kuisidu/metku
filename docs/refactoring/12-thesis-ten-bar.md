@@ -172,3 +172,61 @@ Other discrete runs: MISLP from x0 2614.81 kg (78 analyses), MISLP from the roun
 - THESIS_AS_PRINTED preset (documentation of Fig. 5.1 as printed).
 - SLP option `penalty_update` (`"powell"` default, `"monotone"` legacy). No other solver
   change; no flaw found in the solver by this study.
+
+## Genetic algorithm with replaceable operators, 10 seeds
+
+`GA` was made modular (selection, crossover, mutation by name or callable; Deb rules or static
+penalty; elitism, mu + lambda, restarts; `docs/optimization-architecture.md`). Benchmark:
+`examples/ten_bar_ga.py`, the 10-bar truss on the 42-value catalogue, **random starts** (no
+starting design), seeds 0-9, `n_analyses` = distinct designs analysed (FEM analyses, repeated
+designs are cached), "found" = feasible mass within 0.01 kg of the thesis 2489.95 kg, "to find" =
+mean analyses used until then (generation granularity, over the successful runs). Time is the
+mean wall time per run on a shared, loaded machine (about 10 s per 6000 analyses unloaded, 20-30 s
+when other jobs ran; read it as a rough number, rows are not timing-comparable).
+
+| setting (changes to the default only) | mean [kg] | best | worst | found | analyses | to find |
+|---|---|---|---|---|---|---|
+| previous GA (pop 20, elite 1, neighbour move), budget 6000 | 2587.3 | 2492.9 | 2700.6 | 0/10 | 6007 | - |
+| **new default, patience 30, <= 100 generations** | 2548.9 | 2506.4 | 2607.6 | 0/10 | 2496 | - |
+| **new default, budget 6000** (pop 30, elite 3, tournament 3, mixed, gaussian, rate 0.2) | 2499.1 | 2489.95 | 2516.5 | 4/10 | 6010 | 3716 |
+| tournament 2 / 5 | 2512.2 / 2509.9 | 2490.4 / 2489.95 | 2557.9 / 2578.0 | 0 / 3 | 6015 / 6007 | - / 4264 |
+| rank / roulette / truncation | 2521.6 / 2503.1 / 2517.0 | 2493.9 / 2489.95 / 2490.4 | 2555 / 2548 / 2597 | 0 / 2 / 0 | 6010 | - / 4608 / - |
+| crossover one_point / two_point / uniform / blend | 2503.3 / 2496.1 / 2504.2 / 2516.8 | 2489.95 / 2489.95 / 2489.95 / 2496.0 | 2553 / 2516 / 2527 / 2542 | 4 / 1 / 3 / 0 | 6008-6013 | 4570 / 3115 / 5543 / - |
+| mutation neighbour / neighbour steps 2 / uniform reset | 2572.5 / 2544.5 / 2568.7 | 2513.5 / 2493.3 / 2537.6 | 2620 / 2589 / 2637 | 0 | 6011-6014 | - |
+| gaussian sigma 0.05 / 0.2 | 2519.7 / 2612.3 | 2489.95 / 2496.5 | 2578 / 2991 | 3 / 0 | 6009 | 5025 / - |
+| mutation rate 0.1 / 0.3 | 2526.0 / 2509.8 | 2489.95 / 2490.4 | 2580 / 2577 | 2 / 0 | 6005-6016 | 4736 / - |
+| crossover rate 1.0 | 2505.5 | 2490.4 | 2527.5 | 0/10 | 6010 | - |
+| elite 0 / 1 / 5 | 2532.3 / 2505.6 / 2545.6 | 2490.4 / 2490.4 / 2489.95 | 2580 / 2520 / 2933 | 0 / 0 / 1 | 6007-6013 | - / - / 4289 |
+| static penalty 1e3 | 2284.7 | 2199.1 | 2802.2 | 0/10 | 6010 | **infeasible results** |
+| static penalty 1e4 / 1e5 | 2495.2 / 2503.8 | 2489.95 / 2490.4 | 2523 / 2523 | 5 / 0 | 6009-6012 | 4152 / - |
+| mu + lambda replacement | 2502.5 | 2489.95 | 2540.4 | 2/10 | 6010 | 3209 |
+| restart after 15 stagnant generations | 2508.7 | 2489.95 | 2551.9 | 3/10 | 6009 | 4444 |
+| pop 20 / 50 / 100 | 2506.4 / 2516.5 / 2548.3 | 2489.95 / 2490.4 / 2498.6 | 2553 / 2683 / 2722 | 2 / 0 / 0 | 6004-6043 | 5110 / - / - |
+| **default, budget 15000** | 2491.3 | 2489.95 | 2500.2 | 8/10 | 15004 | 6345 |
+| default + restart after 15, budget 15000 | 2491.4 | 2489.95 | 2500.2 | 8/10 | 15012 | 8526 |
+| **default, budget 30000** | 2489.95 | 2489.95 | 2489.95 | **10/10** | 30008 | 8273 |
+| default + restart after 15, budget 30000 | 2489.95 | 2489.95 | 2489.95 | 10/10 | 30014 | 10749 |
+
+Findings (differences of a few tenths of a kg or of one hit in ten are within the seed noise of
+10 runs, so no single operator is ranked here):
+
+- The thesis optimum 2489.95 kg is reached, but **not reliably at a thesis-like budget**: 4/10
+  seeds at 6000 analyses (thesis: 6130 +- 560), 8/10 at 15000, 10/10 at 30000 (the successful
+  runs need 6000-11000 analyses on average, the unsuccessful ones sit a few 0.1 kg above). The
+  two-phase SLP + `discrete-vns` pipeline above needs about 1500 analyses for 10/10; the GA is
+  the slower, derivative-free alternative that needs no start design.
+- Compared with the previous GA at the same 6000 analyses the new defaults lower the mean from
+  2587 to 2499 kg and the worst run from 2701 to 2516 kg; the earlier single run from the
+  uniform start (pop 100, 300 generations) gave 2647.9 kg. Most of it comes from elitism with 3
+  designs plus the Gaussian step mutation; neighbour-position mutation alone (+/- 1 position)
+  and uniform reset are clearly worse here (2570 kg means).
+- Selection scheme, crossover type and crossover rate matter little (means 2496-2522 kg, all
+  within noise); blend crossover (continuous recombination of catalogue indices) is the weakest.
+- Constraint handling: Deb's feasibility rules are scale free; the static penalty works only if
+  the factor is large enough for the normalised constraints (factor 1e3 returned infeasible
+  designs 2200-2800 kg, 1e4 and 1e5 are as good as Deb, one setting reached 5/10 hits, which is
+  noise-level evidence of an advantage). Default stays Deb.
+- Larger populations do not help at a fixed budget (pop 100: 2548 kg); restarts and mu + lambda
+  did not change the hit rates measurably. The default stops at `patience=30` generations
+  (about 2500 analyses, mean 2549 kg); for the thesis optimum raise `max_evals` and
+  `patience`, e.g. `GA(max_evals=30000, patience=10**6)`.
