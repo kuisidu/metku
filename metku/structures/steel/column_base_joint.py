@@ -12,6 +12,7 @@ Column base joint according to EN 1993-1-8
 
 import math
 
+import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import matplotlib.lines as lines
@@ -28,7 +29,9 @@ from metku.sections.steel.ISection import HEA
 from metku.structures.steel.plates import RectPlate
 from metku.materials.steel_data import Steel
 from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import TENSION_ROW, COMPRESSION_ROW, SHEAR_ROW, COMBI_ROW
-from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import TStubEndPlate, BoltRow
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import TStubEndPlate, TStubColumnFlange, BoltRow
+from metku.eurocodes.gen1.en1993.en1993_1_8.en1993_1_8 import ROW_OUTSIDE_BEAM_TENSION_FLANGE
+import metku.eurocodes.gen1.en1993.en1993_1_8.component_method as cm
 
 ROW_OUTSIDE_COLUMN_FLANGE = "Row outside column flange"
 ROW_INSIDE_COLUMN_FLANGE = "Row inside column flange"
