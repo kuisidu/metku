@@ -49,7 +49,7 @@ def charring_speed(rhok: float, type: TimberType | str, hardness: Hardness | str
                 if rhok >= 290:
                     beta = [0.65, 0.7]
         elif hardness == 'hardwood':
-            if rhok == 290:
+            if rhok >= 290:
                 beta = [0.65, 0.7]
             if rhok >= 450:
                 beta = [0.5, 0.55]
@@ -100,7 +100,7 @@ def d_char_n(fp: FireProtection, t: (int, float), beta_n: float) -> float:
     if fp.t_ch < fp.t_f:
         if t < fp.t_f:
             return (t - fp.t_ch) * 0.73 * beta_n + k0 * d0
-        elif fp.t_f < t < fp.t_a:
+        elif fp.t_f <= t < fp.t_a:
             return (fp.t_f - fp.t_ch) * 0.73 * beta_n + (t - fp.t_f) * 2 * beta_n + k0 * d0
         else:
             return (fp.t_f - fp.t_ch) * 0.73 * beta_n + (fp.t_a - fp.t_f) * 2 * beta_n + (t - fp.t_a) * beta_n + k0 * d0
