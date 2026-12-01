@@ -62,9 +62,10 @@ def build_examples():
         ("WQ 400 (150/250)", WQSection(400, 8, [150, 250], [10, 12]), {}),
         ("WB 400x200", WBSection(400, 8, 200, 12), {}),
         ("Timber C24 100x200", TimberSection(100, 200, T.C24), {}),
-        ("Timber C24, R30 fire", _burnt_timber(), {}),
-        ("Pulpetti 100x300", PulpettiPalkki(100, 300, 600), {}),
-        ("Harja 100x300", HarjaPalkki(100, 300, 600), {}),
+        ("Timber C24, R30 (3 sides)", _burnt(TimberSection(100, 200, T.C24), 30), {}),
+        ("Timber C24, R45 (4 sides)", _burnt(TimberSection(100, 200, T.C24, sides_on_fire=4), 45), {}),
+        ("Pulpetti 100x300, R30", _burnt(PulpettiPalkki(100, 300, 600), 30), {}),
+        ("Harja 100x300, R30", _burnt(HarjaPalkki(100, 300, 600), 30), {}),
         ("Maha 100x300", MahaPalkki(100, 300, 5), {}),
         ("Kaareva 100x300", KaarevaPalkki(100, 300, 5, 5, 3000), {}),
         ("Composite I beam", beam, {}),
@@ -72,9 +73,9 @@ def build_examples():
     ]
 
 
-def _burnt_timber():
-    section = TimberSection(100, 200, T.C24)
-    section.R = 30
+def _burnt(section, minutes):
+    """Section exposed to standard fire for ``minutes``: the burnt area is drawn dark grey."""
+    section.R = minutes
     return section
 
 

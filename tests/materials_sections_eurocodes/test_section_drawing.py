@@ -23,7 +23,8 @@ from metku.sections.steel.RHS import RHS, SHS  # noqa: E402
 from metku.sections.steel.wbox import WBSection  # noqa: E402
 from metku.sections.steel.wi import WISection  # noqa: E402
 from metku.sections.steel.wq import WQSection  # noqa: E402
-from metku.sections.timber.timber_section import TimberSection  # noqa: E402
+from metku.sections.timber.timber_section import (  # noqa: E402
+    HarjaPalkki, KaarevaPalkki, MahaPalkki, PulpettiPalkki, TimberSection)
 
 
 def _beam():
@@ -111,9 +112,58 @@ class TestOutlineGeometry:
 
     def test_timber_outline_follows_fire_reduction(self):
         s = TimberSection(100, 200, T.C24)
+        assert [p.kind for p in s.outline()] == ["timber"]
         assert abs(signed_area(s.outline()[0].rings[0])) == approx(20000)
         s.R = 30
-        assert abs(signed_area(s.outline()[0].rings[0])) == approx(s.B * s.H)
+        residual = next(p for p in s.outline() if p.kind == "timber")
+        assert abs(signed_area(residual.rings[0])) == approx(s.B * s.H)
+
+    @pytest.mark.parametrize("make", [
+        lambda: TimberSection(100, 200, T.C24),
+        lambda: TimberSection(100, 200, T.GL28c),
+        lambda: TimberSection(100, 200, T.C24, sides_on_fire=4),
+        lambda: PulpettiPalkki(100, 300, 600),
+        lambda: HarjaPalkki(100, 300, 600),
+        lambda: MahaPalkki(100, 300, 5),
+        lambda: KaarevaPalkki(100, 300, 5, 5, 3000)],
+        ids=["C24", "GL28c", "four-sides", "Pulpetti", "Harja", "Maha", "Kaareva"])
+    @pytest.mark.parametrize("minutes", [15, 30, 60])
+    def test_burnt_plus_residual_equals_original_area(self, make, minutes):
+        s = make()
+        original = s._B * s._H
+        s.R = minutes
+        parts = {p.kind: p for p in s.outline()}
+        residual = abs(signed_area(parts["timber"].rings[0]))
+        outer, hole = parts["burnt"].rings
+        burnt = abs(signed_area(outer)) - abs(signed_area(hole))
+        assert residual == approx(s.B * s.H)
+        assert burnt > 0 and burnt + residual == approx(abs(signed_area(outer)))
+        assert abs(signed_area(outer)) == approx(original, rel=1e-6)
+
+    def test_burnt_area_matches_charring_depths_by_hand(self):
+        # unprotected, fire on bottom and both sides: d = beta_n t + d0 = 0.8*30 + 7 = 31 mm
+        s = TimberSection(100, 200, T.C24)
+        s.R = 30
+        parts = {p.kind: p for p in s.outline()}
+        burnt = abs(signed_area(parts["burnt"].rings[0])) - abs(signed_area(parts["burnt"].rings[1]))
+        assert burnt == approx(100 * 200 - (100 - 62) * (200 - 31))
+        x0, y0, x1, y1 = (min(p[0] for p in parts["timber"].rings[0]), min(p[1] for p in parts["timber"].rings[0]),
+                          max(p[0] for p in parts["timber"].rings[0]), max(p[1] for p in parts["timber"].rings[0]))
+        assert (x0, x1) == approx((-50 + 31, 50 - 31)) and (y0, y1) == approx((-100 + 31, 100))
+        assert "charred depth" in parts["burnt"].note and "R30" in parts["burnt"].note
+
+    def test_burnt_part_is_dark_grey_drawn_below_the_residual_and_centroid_follows(self):
+        s = TimberSection(100, 200, T.C24)
+        s.R = 30
+        ax = s.draw(origin=(10.0, 20.0))
+        burnt, residual = ax.patches[0], ax.patches[1]
+        assert max(burnt.get_facecolor()[:3]) < 0.4 and residual.get_facecolor()[0] > 0.8
+        # the centroid of the residual section sits above the mid-depth (bottom is burnt)
+        assert _marker(ax, "centroid") == approx((10.0, 20.0 + 0.5 * 31))
+        assert "charred depth" in ax.get_xlabel()
+
+    def test_no_burnt_part_without_fire(self):
+        assert all(p.kind != "burnt" for p in TimberSection(100, 200, T.C24).outline())
 
     def test_composite_beam_slab_sits_on_the_steel(self):
         b = _beam()

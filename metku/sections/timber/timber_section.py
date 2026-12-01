@@ -14,7 +14,7 @@ from scipy import integrate
 
 from metku.common.edition import EurocodeGen
 from metku.sections.design_codes import FireProtectionLike as FireProtection, get_design_code
-from metku.sections.drawing import OutlinePart, SectionDrawing, centred_rectangle
+from metku.sections.drawing import OutlinePart, SectionDrawing, centred_rectangle, rectangle
 from metku.materials.timber_data import Timber, T
 
 import matplotlib.pyplot as plt
@@ -35,9 +35,46 @@ class TimberSection(SectionDrawing):
     code_edition = EurocodeGen.GEN1
     doubly_symmetric = True
 
+    def _char_depths(self):
+        """Charred depth per side [mm] (left, right, bottom, top) at the current fire duration ``R``."""
+        if not self.R:
+            return 0.0, 0.0, 0.0, 0.0
+        d_char = get_design_code("timber").d_char_n
+        top = d_char(self.fire_protection_top, self.R, self.beta_n) if self.sides_on_fire == 4 else 0.0
+        return (d_char(self.fire_protection_left, self.R, self.beta_n),
+                d_char(self.fire_protection_right, self.R, self.beta_n),
+                d_char(self.fire_protection_bottom, self.R, self.beta_n), top)
+
+    def _residual_rectangle(self):
+        """(x0, y0, x1, y1) of the residual section inside the original one, centred on the original."""
+        dl, dr, db, dt = self._char_depths()
+        width, height = self.B, self.H
+        full_b = self._B if width <= 1e-5 else width + dl + dr
+        full_h = self._H if height <= 1e-5 else height + db + dt
+        x0, y0 = -full_b / 2 + dl, -full_h / 2 + db
+        return (x0, y0, x0 + width, y0 + height), (full_b, full_h)
+
     def outline(self):
-        """Rectangle B x H (the residual section when a fire duration ``R`` is set)."""
-        return [OutlinePart([centred_rectangle(self.B, self.H)], kind="timber", label=repr(self.material))]
+        """Original section as a rectangle; with fire duration ``R`` the burnt (charred) area is a
+        separate part of kind ``"burnt"`` around the residual (effective) section."""
+        (x0, y0, x1, y1), (full_b, full_h) = self._residual_rectangle()
+        residual = OutlinePart([rectangle(x0, y0, x1, y1)], kind="timber", label=repr(self.material))
+        if not self.R:
+            return [residual]
+        dl, dr, db, dt = self._char_depths()
+        burnt = OutlinePart([centred_rectangle(full_b, full_h), rectangle(x0, y0, x1, y1)], kind="burnt",
+                            label="burnt", note=(f"R{self.R:g}: charred depth left {dl:.0f}, right {dr:.0f}, "
+                                                 f"bottom {db:.0f}, top {dt:.0f} mm; "
+                                                 f"residual {x1 - x0:.0f} x {y1 - y0:.0f} mm"))
+        return [burnt, residual]
+
+    def centroid_point(self):
+        """Centroid of the residual section (shifts away from the burnt sides)."""
+        (x0, y0, x1, y1), _ = self._residual_rectangle()
+        return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
+
+    def shear_centre_point(self):
+        return self.centroid_point()
 
     def __init__(self, B: (int, float), H: (int, float), material: T=T.GL30c,
                  fire_protection_right: FireProtection = None, fire_protection_left: FireProtection = None,

@@ -30,6 +30,7 @@ _DEFAULT_STYLE: dict[str, dict[str, Any]] = {
     "concrete": {"facecolor": "#c8c8c8", "edgecolor": "k", "linewidth": 1.0},
     "rebar": {"facecolor": "k", "edgecolor": "k", "linewidth": 0.8},
     "timber": {"facecolor": "#e9d3a8", "edgecolor": "k", "linewidth": 1.2},
+    "burnt": {"facecolor": "#4a4a4a", "edgecolor": "k", "linewidth": 1.2},
 }
 
 
@@ -40,6 +41,7 @@ class OutlinePart:
     rings: list[Ring]
     kind: str = "steel"
     label: str = ""
+    note: str = ""  # short text shown under the drawing (e.g. burn depths)
 
 
 def rectangle(x0: float, y0: float, x1: float, y1: float) -> Ring:
@@ -102,7 +104,7 @@ def transform(ring: Sequence[tuple[float, float]], origin: Sequence[float] = (0.
 
 
 def shift_parts(parts: Sequence[OutlinePart], dx: float = 0.0, dy: float = 0.0) -> list[OutlinePart]:
-    return [OutlinePart([[(x + dx, y + dy) for x, y in ring] for ring in p.rings], p.kind, p.label)
+    return [OutlinePart([[(x + dx, y + dy) for x, y in ring] for ring in p.rings], p.kind, p.label, p.note)
             for p in parts]
 
 
@@ -171,6 +173,9 @@ def draw_parts(parts: Sequence[OutlinePart], ax: Any = None, origin: Sequence[fl
         kw = {**_DEFAULT_STYLE.get(part.kind, _DEFAULT_STYLE["steel"]), **style}
         ax.add_patch(PathPatch(Path(verts, codes), **kw))
 
+    notes = [part.note for part in parts if part.note]
+    if notes:
+        ax.set_xlabel("\n".join(notes), fontsize=7)
     raw = [p for part in parts for ring in part.rings for p in ring]
     size = max(max(p[0] for p in raw) - min(p[0] for p in raw),
                max(p[1] for p in raw) - min(p[1] for p in raw)) if raw else 1.0
