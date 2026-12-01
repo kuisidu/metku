@@ -1,7 +1,7 @@
 """In-process MCP client tests for every tool, plus the tool-schema snapshot.
 
 Regenerate the snapshot after an intended schema change:
-``python tests/mcp_server/test_server.py --update``.
+``PYTHONPATH=. python tests/mcp_server/test_server.py --update``.
 """
 
 import asyncio
@@ -122,6 +122,30 @@ def test_run_optimizer():
 def test_run_optimizer_rejects_unbounded_runs():
     res = call("run_optimizer", {"request": {"solver": "ga", "max_iterations": 10**6}})
     assert res.isError and "max_iterations" in res.content[0].text
+
+
+def test_stdio_server_process_answers_requests():
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    params = StdioServerParameters(command=sys.executable, args=["-m", "metku.mcp_server"],
+                                   cwd=Path(__file__).resolve().parents[2])
+
+    async def go():
+        async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+            await session.initialize()
+            tools = [t.name for t in (await session.list_tools()).tools]
+            res = await session.call_tool("list_sections", {"request": {"contains": "IPE 300"}})
+            check = await session.call_tool("check_section", {"request": {
+                "section": {"type": "catalogue", "name": "IPE 300"}, "code_edition": "gen1",
+                "N_Ed_kN": -100}})
+            return tools, res.structuredContent["names"], check.isError
+
+    async def guarded():
+        return await asyncio.wait_for(go(), 120)
+
+    tools, names, check_failed = asyncio.run(guarded())
+    assert sorted(tools) == TOOLS and names == ["IPE 300"] and not check_failed
 
 
 def test_tool_schemas_match_the_snapshot():

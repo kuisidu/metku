@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -31,12 +33,20 @@ INSTRUCTIONS = (
 )
 
 
+def _call_quietly(fn: Callable[..., Any], *args: Any) -> Any:
+    # Legacy metku code prints; on the stdio transport stdout carries the protocol, so any
+    # stray print must go to stderr (the transport holds its own handle on the real stdout).
+    with contextlib.redirect_stdout(sys.stderr):
+        return fn(*args)
+
+
 async def _offload(fn: Callable[..., Any], *args: Any) -> Any:
     """Run a blocking tool in a worker thread so the protocol loop stays responsive."""
-    return await anyio.to_thread.run_sync(fn, *args)
+    return await anyio.to_thread.run_sync(_call_quietly, fn, *args)
 
 
 def build_server() -> FastMCP:
+    tools.warm_up()
     mcp = FastMCP("metku", instructions=INSTRUCTIONS)
 
     @mcp.tool(description=(

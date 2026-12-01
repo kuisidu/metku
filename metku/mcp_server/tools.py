@@ -50,6 +50,29 @@ def _bootstrap() -> None:
     import metku.structures  # noqa: F401
 
 
+def warm_up() -> None:
+    """Import everything the tools need in the calling (main) thread.
+
+    The foundation packages have circular imports; importing them first from concurrent worker
+    threads can deadlock on the import locks, so the server does it once, up front.
+    """
+    _bootstrap()
+    _catalogue()
+    import metku.framefem  # noqa: F401
+    import metku.optimization.constraints  # noqa: F401
+    import metku.optimization.objective  # noqa: F401
+    import metku.optimization.solvers  # noqa: F401
+    import metku.optimization.structopt  # noqa: F401
+    import metku.optimization.variables  # noqa: F401
+    import metku.optimization_problems.ten_bar  # noqa: F401
+    import metku.sections.steel.CHS  # noqa: F401
+    import metku.sections.steel.ISection  # noqa: F401
+    import metku.sections.steel.RHS  # noqa: F401
+    from metku.eurocodes.common import get_code  # noqa: F401
+
+    importlib.import_module(_SECTION_CODE_MODULES["gen1"])
+
+
 # ------------------------------------------------------------------------------ catalogue
 @lru_cache(maxsize=1)
 def _catalogue() -> dict[str, Any]:
