@@ -60,3 +60,4 @@ nav:
       - Materials: reference/materials.md
       - FEM: reference/fem.md
   - Migration to 1.0: migration.md
+  - MCP server: mcp-server.md

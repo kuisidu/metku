@@ -91,6 +91,7 @@ Optional extras (defined in `pyproject.toml`), installed with e.g. `pip install 
 | `experimental` | deap, ortools, treelib, colorama, openpyxl, xlsxwriter, sympy, pygame, pyautocad, plotly | GA/PSO/VNS/BnB/SLP solvers, the legacy `optimization_problems` (Excel/plot/render output); `colorama` only colours a cost printout |
 | `gurobi` | gurobipy | Gurobi LP backend |
 | `opensees` | openseespy | `metku.framefem.opensees.OpenSeesSolver` cross-check (wheels exist only for some Python versions, e.g. CPython 3.12 on Windows) |
+| `mcp` | mcp (official MCP SDK) | `metku-mcp` server, see `docs/mcp-server.md` |
 | `docs` | mkdocs, mkdocs-material, mkdocstrings | building the documentation |
 | `dev` | pytest, ruff, mypy, import-linter, build and type stubs | development |
 

@@ -1,0 +1,68 @@
+# MCP server (`metku-mcp`)
+
+`metku-mcp` exposes a few stateless metku calculations as [Model Context Protocol](https://modelcontextprotocol.io)
+tools, so an AI assistant (Claude Desktop, GitHub Copilot, any MCP client) can call them. It is an
+**optional extra**: the core library never imports it or the MCP SDK.
+
+```
+pip install "metku[mcp]"        # from a checkout: pip install -e ".[mcp]"
+metku-mcp                       # stdio transport (default)
+metku-mcp --transport streamable-http --host 127.0.0.1 --port 8000
+```
+
+Without the extra, `metku-mcp` exits with a message naming `pip install "metku[mcp]"`.
+
+## Client configuration
+
+Claude Desktop (`claude_desktop_config.json`), VS Code / Copilot (`.vscode/mcp.json`, with the
+top-level key `servers` instead of `mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "metku": { "command": "metku-mcp", "args": [] }
+  }
+}
+```
+
+If `metku-mcp` is not on the `PATH`, point `command` at the script inside the environment where the
+extra is installed (`<venv>/bin/metku-mcp` or `<venv>\Scripts\metku-mcp.exe`), or launch it with
+that environment's interpreter: `{"command": "<venv>/bin/python", "args": ["-m", "metku.mcp_server"]}`.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `list_solvers` | optimizers registered in metku and which ones `run_optimizer` accepts |
+| `list_sections` | catalogue names (IPE, HE, RHS, SHS, CHS), filter by family / text |
+| `section_properties` | properties of an I / RHS / SHS / CHS section (catalogue name or dimensions) and a PNG drawing with centroid, shear centre and axes |
+| `check_section` | EN 1993-1-1 cross-section check; `code_edition` (`gen1`/`gen2`) is required, `gen2` is not implemented yet |
+| `solve_fem` | linear or second-order solve of a declarative `FEMModel` (SI units) with the native solver |
+| `run_optimizer` | `slp`, `mislp`, `ga` or `vns` on the built-in 10-bar truss benchmark; reports the raw total number of FE analyses |
+
+Every tool takes one `request` object; units are in the field names (`h_mm`, `N_Ed_kN`,
+`M_Ed_y_kNm`, ...). The FEM model uses SI units (m, N, Pa, N*m). The JSON schemas are pinned in
+`tests/mcp_server/tool_schemas.json`.
+
+Example arguments of `check_section`:
+
+```json
+{"request": {"section": {"type": "catalogue", "name": "HEA 200"}, "code_edition": "gen1",
+             "N_Ed_kN": -300, "M_Ed_y_kNm": 50, "V_Ed_kN": 40}}
+```
+
+## Limits and errors
+
+* `run_optimizer`: `max_iterations` <= 300, `max_evaluations` <= 20000 (enforced by `ga`),
+  `max_time_s` <= 300; the solver stops at its deadline. Tools run in a worker thread.
+* `solve_fem`: at most 2000 elements.
+* Invalid input returns a tool error with a readable message (field path and reason), never a
+  traceback.
+
+## Scope and caveats
+
+Tools are stateless: nothing is kept between calls. The section check is simplified (class, N, V,
+M, linear interaction N + My + Mz; no member buckling) and its results are marked
+`validation_status = "unverified"` until a human verifies the module (see
+[Verification](concepts/verification.md)). Only public numbers and clause references are used. The
+design is described in `docs/refactoring/15-mcp-server.md` (repository only).
