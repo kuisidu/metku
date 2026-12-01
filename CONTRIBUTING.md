@@ -20,6 +20,16 @@ mypy
 
 Write a characterization test before refactoring. Keep diffs small.
 
+When a work package is completed, re-run the regression audit and update the matrix (definition of
+done in `docs/refactoring/03-plan.md` section I, procedures in
+`docs/refactoring/17-wp-verification-matrix.md`):
+
+```bash
+python -m pytest -m wp_regression -q    # one intent check per work package, seconds
+lint-imports
+python -m pytest tests -q               # all folders, about 5 minutes
+```
+
 ## Style
 
 - Ruff handles lint and formatting (config in `pyproject.toml`).

@@ -89,6 +89,7 @@ markers = [
     "slow: long-running tests (deselect with -m 'not slow')",
     "verified: calculation checked against a public worked example / manufacturer table",
     "optional_dep: requires an optional extra (experimental, opensees, gurobi)",
+    "wp_regression: fast per-work-package intent checks (tests/regression); run after every WP",
 ]
 
 # ---------------------------------------------------------------- ruff

@@ -20,6 +20,8 @@ Legend: **IAAP** = implemented, awaiting plan approval (uncommitted in working t
 Not done: everything in §B beyond the above.
 
 ## B. Work packages
+Per-WP test procedure, acceptance criteria, status verified against the repo and the regression audit: [`17-wp-verification-matrix.md`](17-wp-verification-matrix.md). Definition of done: section I.
+
 | WP | Goal (size) | Files affected | Risks | Depends | Tests proving it |
 |---|---|---|---|---|---|
 | WP-0 | Baseline: run/review IAAP work (S) | `tests/**` | half-finished sessions | – | `pytest tests` green, recorded |
@@ -102,3 +104,12 @@ Proposed first wave (parallel, disjoint files):
 3. **WP-6a (after G3 approval)** – FEMSolver Protocol + bug B2 xfail/fix: touches `metku/framefem/**` and `tests/fem_and_optcore/**` only.
 4. **WP-21a** – docs-site skeleton (decision Sphinx/MkDocs needed first; otherwise skip): touches `docs/**` except `docs/refactoring/**`.
 Then wave 2: WP-2 (`pyproject.toml`, `tests/architecture/`) after WP-1; WP-4 (`metku/eurocodes/**`) after WP-2 and G2; WP-3 after the units decision.
+
+## I. Definition of done for a work package (regression gate)
+Per-WP test procedures, acceptance criteria, and the audit results are in
+[`17-wp-verification-matrix.md`](17-wp-verification-matrix.md). A WP is **not done** until:
+1. Its own tests pass (new behaviour has a characterization or analytical test first).
+2. The regression audit is re-run: `python -m pytest -m wp_regression -q` (every earlier WP's intent), `lint-imports`, `python -m pytest tests -q` (and `tests/regression/test_examples_headless.py`), plus `ruff check .` / `mypy` per the matrix.
+3. Every earlier WP whose intent is touched (column "Later WPs that can affect it" in the matrix) is re-checked; drift is fixed in this WP or logged as a bug item in section B.
+4. The matrix row of this WP is updated (status, procedure, acceptance), its intent check is added to `tests/regression/test_wp_intents.py` (and removed from `NOT_STARTED`), and the drift table is refreshed.
+5. `CHANGELOG.md` is updated for API changes; standards numerics stay human-verified (WP-20), a green run never marks anything verified.
