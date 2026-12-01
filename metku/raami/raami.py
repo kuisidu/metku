@@ -1125,7 +1125,7 @@ class Raami:
             """
             f.write("END")
                     
-    def to_abaqus(self,target_dir='C:/Users/kmela/Data/',filename="Raami",partname='Frame',options=None):
+    def to_abaqus(self,target_dir='./',filename="Raami",partname='Frame',options=None):
         """ Writes the finite element model to ABAQUS 
         
             1. Create folder for the files

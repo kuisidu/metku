@@ -439,7 +439,7 @@ def stress_strain_curves(temp=[400,500,600,700],hardening=False,write=False):
             st[idx].append(stress(e,t,210000,355,hardening)/355)
      
     if write:
-        f = open(r'C:\Users\kmela\OneDrive - TUNI.fi\TRY\LaTeX\figures\luku6\jannitys_venyma_hiiliteras_lujittuminen.dat','w')
+        f = open('jannitys_venyma_hiiliteras_lujittuminen.dat','w')
         top_row = 'Venymä'
         for t in temp:
             top_row += ' {0:4.0f}C'.format(t)
@@ -478,7 +478,7 @@ def stress_strain_curves_stainless(steel="1.4301",temp=[400,600,700,800],write=F
             st[idx].append(stress_stainless(e,t,ssteel.E,ssteel.fy,ssteel.fu)/ssteel.fy)
      
     if write:
-        f = open(r'C:\Users\kmela\OneDrive - TUNI.fi\TRY\LaTeX\figures\luku6\jannitys_venyma_rosteri.dat','w')
+        f = open('jannitys_venyma_rosteri.dat','w')
         top_row = ''
         for t in temp:
             top_row += 'Venymä {0:4.0f}C '.format(t)
@@ -544,7 +544,7 @@ def unprotected_sections(write=False):
         plt.yticks(np.arange(0,900,50))
     
     if write:
-        f = open(r'C:\Users\kmela\OneDrive - TUNI.fi\TRY\LaTeX\figures\luku6\suojaamattomat_IH_hiilivety.dat','w')
+        f = open('suojaamattomat_IH_hiilivety.dat','w')
         """
         top_row = 'Venymä'
         for t in temp:

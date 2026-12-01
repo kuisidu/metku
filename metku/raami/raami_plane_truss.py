@@ -358,7 +358,7 @@ class PlaneTruss(Raami):
         
         return bmax
     
-    def to_abaqus(self,target_dir='C:/Users/kmela/Data/',filename="Raami",partname='Truss',options=None):
+    def to_abaqus(self,target_dir='./',filename="Raami",partname='Truss',options=None):
         """ Exports truss to abaqus 
             The export method of 'raami' is mainly used. The main point here is to
             write the MPCs corresponding to eccentricity elements

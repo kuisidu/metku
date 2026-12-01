@@ -5,7 +5,6 @@
 """
 Created on Fri Nov 30 11:43:48 2018
 
-@author: huuskoj
 """
 
 import unittest

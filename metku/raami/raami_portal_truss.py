@@ -1021,5 +1021,5 @@ if __name__ == "__main__":
     #p.plot()
     
     #opts = AbaqusOptions(x_monitor = 0.5*p.L, n_monitored = 2)
-    #p.to_abaqus(target_dir='C:/Users/kmela/Data/',filename='K-portaali',partname="K-portaali",options=opts)
+    #p.to_abaqus(target_dir='./',filename='K-portaali',partname="K-portaali",options=opts)
         
