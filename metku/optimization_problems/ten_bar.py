@@ -269,3 +269,51 @@ class TenBarModel:
             p.add(NonLinearConstraint((lambda j: lambda x: self.constraint_values(x)[j])(j), "<",
                                       name))
         return p
+
+
+START_KINDS = ("uniform", "loguniform", "catalogue", "mix", "upper")
+
+
+def start_points(kind: str, n: int, model: TenBarModel, seed: int = 0,
+                 catalog: Sequence[float] = THESIS_CATALOG) -> np.ndarray:
+    """``(n, 10)`` seeded random start designs for multi-start studies.
+
+    * ``uniform`` / ``loguniform`` - every area independently within ``[a_min, a_max]``;
+    * ``catalogue`` - every area a random value of ``catalog``;
+    * ``mix`` - even rows feasible by construction (a uniform draw scaled up by the smallest
+      common factor that satisfies all constraints), odd rows infeasible (uniform in
+      ``[a_min, 0.2 a_max]``, redrawn until a constraint is violated);
+    * ``upper`` - uniform in ``[0.1, 1] a_max`` (heavy designs).
+    """
+    c = model.config
+    rng = np.random.default_rng(seed)
+    if kind == "uniform":
+        return rng.uniform(c.a_min, c.a_max, (n, 10))
+    if kind == "loguniform":
+        return np.exp(rng.uniform(np.log(c.a_min), np.log(c.a_max), (n, 10)))
+    if kind == "catalogue":
+        return rng.choice(np.asarray(catalog, dtype=float), (n, 10))
+    if kind == "upper":
+        return rng.uniform(0.1 * c.a_max, c.a_max, (n, 10))
+    if kind != "mix":
+        raise ValueError(f"unknown start kind {kind!r}; choose from {START_KINDS}")
+    tol = 1e-4
+    out = np.empty((n, 10))
+    for i in range(n):
+        while True:
+            if i % 2 == 0:
+                x = rng.uniform(c.a_min, 0.5 * c.a_max, 10)
+                s_hi = c.a_max / x.max()
+                if model.max_violation(x * s_hi) > 0.0:
+                    continue
+                lo, hi = 0.0, s_hi
+                for _ in range(40):
+                    mid = 0.5 * (lo + hi)
+                    lo, hi = (lo, mid) if model.max_violation(x * mid) <= 0.0 else (mid, hi)
+                x = np.clip(x * hi, c.a_min, c.a_max)
+            else:
+                x = rng.uniform(c.a_min, 0.2 * c.a_max, 10)
+            if (model.max_violation(x) <= tol) == (i % 2 == 0):
+                break
+        out[i] = x
+    return out

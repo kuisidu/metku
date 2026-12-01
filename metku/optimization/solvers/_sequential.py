@@ -112,7 +112,8 @@ class SequentialLinear(OptSolver):
             delta = self._range(x, space)
             dl = np.maximum(space.lb - x, -self.move_limits[0] * delta * var_scale)
             du = np.minimum(space.ub - x, self.move_limits[1] * delta * var_scale)
-            beta_cap = self.beta if self.beta <= 0 else max(self.beta, 1.5 * viol.max(initial=0.0))
+            beta_cap = self.beta if self.beta <= 0 or not getattr(opts, "grow_beta", True) \
+                else max(self.beta, 1.5 * viol.max(initial=0.0))
             freeze_all = space.integer | space.discrete
             modes = (False, True) if self.discrete_aware and freeze_all.any() else (False,)
             accepted = converged = False

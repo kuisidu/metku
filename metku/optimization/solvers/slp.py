@@ -45,6 +45,9 @@ class SLPOptions:
     :param penalty_update: ``"powell"`` (default) lets the merit penalty follow the LP
         multipliers down as well as up; ``"monotone"`` only ever raises it (the earlier
         behaviour, kept to reproduce published runs)
+    :param grow_beta: let the bound of `beta` grow to 1.5 times the current maximum violation
+        (default); False keeps it at `beta`, so the LP is infeasible (the step is rejected)
+        when the violation exceeds it, the literal reading of the thesis relaxation
     """
 
     move_limits: tuple[float, float] = (0.05, 0.05)
@@ -59,6 +62,7 @@ class SLPOptions:
     expand: float = 2.0
     adaptive_limits: bool = True
     penalty_update: str = "powell"
+    grow_beta: bool = True
 
 
 class SLP(SequentialLinear):

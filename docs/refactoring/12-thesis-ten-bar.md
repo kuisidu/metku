@@ -140,6 +140,64 @@ determined. The legacy variant's creeping at small m (monotone penalty rejects s
 limits collapse) is not seen in the thesis either, which converges within 40 iterations for
 m = 0.05, so the default solver is the closer match there.
 
+## Multi-start study 2: five start distributions, N = 100 per cell
+
+The thesis start distribution is unknown (the author: "the starting points were random"), so
+`examples/ten_bar_multistart.py` repeats the study for five seeded distributions
+(`start_points` in `metku.optimization_problems.ten_bar`; bounds 1044.9 ... 21607.5 mm^2):
+`uniform` and `loguniform` within the bounds, `catalogue` (random Table A.1 values), `mix` (even
+rows feasible by construction - a uniform draw scaled up uniformly to the smallest feasible
+factor - odd rows infeasible, uniform in [1044.9, 0.2 ub]) and `upper` (uniform in
+[0.1, 1] ub). Settings as in the thesis: mL = mU = m (range limits), gamma = 0.01, beta = 10,
+C = 2e5, tolerance 1e-4, 100 iterations, forward gradient. Variants: `default`; `legacy`
+(monotone penalty, fixed limits); `thesis-literal` = legacy + `grow_beta=False` (new option, see
+below); also the exploratory `legacy-relative` (limits relative to the current value) and
+`legacy-fixed-beta` (`update_beta=False`, identical to legacy in every cell). Full table with
+iterations, analyses, times and stop reasons: `12-thesis-ten-bar-multistart.md` (generated).
+Runtime: 6000 SLP runs in 1139 s wall clock with 18 workers (median 1.5-3.9 s per run).
+"Opt" = feasible and within 0.5 % of 2487.01 kg; "inf" = infeasible at the end (max violation
+> 1e-4); the rest is feasible but not at the optimum (creeping at the iteration limit).
+Entries are opt % / inf % at m = 0.05, 0.1, 0.2.
+
+| start | default | legacy | thesis-literal | legacy-relative |
+|---|---|---|---|---|
+| uniform | 100/0, 100/0, 100/0 | 34/0, 66/0, 96/0 | 34/0, 66/1, 95/2 | 20/0, 25/0, 37/0 |
+| loguniform | 100/0, 100/0, 100/0 | 15/0, 44/0, 88/0 | 15/9, 41/23, 75/14 | 1/0, 1/0, 3/0 |
+| catalogue | 100/0, 100/0, 100/0 | 13/0, 31/0, 88/1 | 12/5, 22/32, 74/16 | 0/0, 0/0, 0/0 |
+| mix | 100/0, 100/0, 100/0 | 79/0, 95/0, 99/0 | 79/0, 78/21, 93/6 | 50/0, 50/0, 50/0 |
+| upper | 100/0, 100/0, 100/0 | 41/0, 74/0, 98/0 | 41/0, 74/2, 98/0 | 28/0, 32/0, 55/0 |
+
+Plots (session `files/`): `ten_bar_multistart_summary.png` (stacked shares per distribution,
+variant and m) and `ten_bar_multistart_convergence.png` (mass history per run, uniform starts).
+
+### Findings
+
+* The default solver reaches the optimum in 100 % of the 1500 runs of every distribution and
+  m, none ends infeasible (median 67-79 iterations, 508-658 analyses). The thesis's "almost
+  always" is matched or exceeded.
+* Legacy (monotone penalty): never stuck infeasible (one run in 1500 at m = 0.2 from catalogue
+  starts hit the iteration limit infeasible); its failure mode is feasible creeping at small m
+  (optimum 13-41 % at m = 0.05 except `mix` 79 %), improving with m (88-99 % at 0.2). Relative
+  move limits are much worse (creeping everywhere), so they are not the thesis's setting.
+* **The thesis's ~25 % infeasible-stuck at m = 0.2 is not reproduced by the repo's legacy
+  variant for any distribution (0-1 %)**. It appears only when the bound of the relaxation
+  variable is taken literally (`thesis-literal`: beta never above 10, tightened by `update_beta`
+  whenever the LP needs less than 1): then 2-16 % of the m = 0.2 runs stop with "no improving
+  step" at an infeasible point (loguniform 14 %, catalogue 16 %, mix 6 %), and at m = 0.1 up to
+  32 % (catalogue), 23 % (loguniform), 21 % (mix). That is the same order as the thesis figure
+  but not a match (the thesis has most failures at 0.2, here at 0.1) and needs those starts.
+* Mechanism (checked: with `update_beta=False` the literal variant fails 0 of 40 `mix` starts at
+  m = 0.1 against 8 of 40 with it): `update_beta` tightens beta to the small violation the LP
+  needed once; a later step raises the violation above that bound (presumably accepted by the merit
+    function, not traced step by step), the linearised problem is
+  infeasible inside the move limits (beta capped), the step is rejected twice in a row and the
+  solver stops. The default solver lets the bound grow to 1.5 x the current violation, so
+  the LP always has a feasible point and the penalty (default: Powell update) pulls the iterate back.
+  The starting violation (up to 7 in the infeasible starts, below beta = 10) is not the cause.
+* `grow_beta=False` is a cheap option (default True, behaviour unchanged). Whether the thesis
+  solver did this is not known; it is a hypothesis consistent with the described symptom
+  (stops at low mass, infeasible, tens of iterations) only. Not adopted anywhere by default.
+
 ## Two-phase SLP + VNS (thesis: 2489.95 kg, 6130 +- 560 analyses), 10 seeds
 
 Continuous SLP (100 iterations max) -> nearest catalogue values (2511.17 kg, feasible) -> VNS on
