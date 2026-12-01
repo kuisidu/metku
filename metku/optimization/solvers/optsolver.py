@@ -9,7 +9,7 @@ Contract
 ``solver.solve(problem, x0=None, maxiter=-1, maxtime=-1, seed=None, **kwargs)`` returns an
 :class:`OptimizationResult`. Subclasses implement ``_solve`` (same arguments) and leave their
 findings in ``best_x``/``best_f``/``history``; ``solve`` takes care of seeding, timing, counting
-objective evaluations and checking feasibility. Solver settings are a ``@dataclass(slots=True)``
+objective evaluations (see :class:`OptimizationResult`), timing and checking feasibility. Solver settings are a ``@dataclass(slots=True)``
 class assigned to ``Options``; they can be given as ``options=`` and/or as keyword arguments.
 
 Solvers see the problem only through the ``OptimizationProblem`` interface (variables, ``obj``,
@@ -39,15 +39,29 @@ FEASIBLE_ATTEMPTS = 1000
 
 
 class _CountingObjective:
-    """Transparent proxy that counts calls of ``problem.obj``."""
+    """Transparent proxy that counts the evaluations requested of ``problem.obj``.
+
+    ``count`` is the number of calls; ``credit_hit`` adds a request that a memoising caller
+    answered from its cache, so that memoisation never lowers the count. ``distinct`` is the
+    number of different designs among all requests.
+    """
 
     def __init__(self, fun):
         self.fun = fun
         self.count = 0
+        self._seen: set[bytes] = set()
 
     def __call__(self, x):
         self.count += 1
+        self._seen.add(np.asarray(x, dtype=float).tobytes())
         return self.fun(x)
+
+    def credit_hit(self, x=None):
+        self.count += 1
+
+    @property
+    def distinct(self) -> int:
+        return len(self._seen)
 
     def __getattr__(self, name):
         return getattr(self.fun, name)
@@ -131,7 +145,8 @@ class OptSolver:
                 random.setstate(legacy_rng[1])
         if self.best_x is None and isinstance(raw, tuple) and len(raw) >= 2:
             self.best_f, self.best_x = raw[0], raw[1]
-        return self._finish(problem, counter.count, time.perf_counter() - start)
+        return self._finish(problem, counter.count, time.perf_counter() - start,
+                            counter.distinct)
 
     def _solve(self, problem, x0=None, maxiter: int = -1, maxtime: float = -1,
                log: bool = True, verb: bool = False, plot: bool = False, **_ignored):
@@ -201,7 +216,8 @@ class OptSolver:
             self.best_f = problem.obj(self.X)
         return self.best_f, self.best_x
 
-    def _finish(self, problem, n_evals: int, elapsed: float) -> OptimizationResult:
+    def _finish(self, problem, n_evals: int, elapsed: float,
+                n_distinct: int = 0) -> OptimizationResult:
         x = self.best_x if self.best_x is not None else self.X
         x = np.asarray(x, dtype=float).copy()
         if len(problem.cons):
@@ -217,6 +233,7 @@ class OptSolver:
         self.best_x = x
         return OptimizationResult(
             x=x, f=f, feasible=feasible, n_iter=self.n_iter, n_evals=n_evals,
+            n_distinct=n_distinct,
             history=list(self.history), max_violation=max_violation,
             message=self.message or "", solver=self.name or type(self).__name__,
             elapsed=elapsed)

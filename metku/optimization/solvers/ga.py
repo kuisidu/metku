@@ -57,8 +57,8 @@ class GAOptions:
     :param penalty: ``penalty(violations) -> float`` added to the objective instead of the
         constraint handling above (``violations`` are non-negative, 0 = satisfied)
     :param seed: seed used when ``solve`` is called without ``seed``
-    :param max_evals: stop after this many distinct designs have been evaluated (repeated
-        designs are cached and free)
+    :param max_evals: stop after this many evaluations have been requested (repeated designs
+        count again; see ``OptimizationResult.n_evals``)
     :param restart_after: generations without improvement after which the population is
         replaced by random designs (the ``elite`` best are kept); ``None`` = never
     :param replacement: ``"generational"`` (offspring replace the population except for the
@@ -168,14 +168,20 @@ class GA(OptSolver):
         return ctx.snap(mutated)
 
     # ----------------------------------------------------------------------- run
-    def _survivors(self, evaluate, pool: np.ndarray, ctx: GAContext) -> np.ndarray:
-        """The best ``pop_size`` distinct designs of ``pool`` (parents and offspring)."""
-        pool = pool[np.sort(np.unique(pool, axis=0, return_index=True)[1])]
-        scores = self._scores([evaluate(x) for x in pool])
-        best = pool[np.argsort(scores, kind="stable")[:self.pop_size]]
+    def _survivors(self, evaluate, pool: np.ndarray, pool_evals: list[Evaluation],
+                   ctx: GAContext) -> tuple[np.ndarray, list[Evaluation]]:
+        """The best ``pop_size`` distinct designs of ``pool`` (parents and offspring) with their
+        evaluations (``pool_evals`` are those of ``pool``)."""
+        keep = np.sort(np.unique(pool, axis=0, return_index=True)[1])
+        pool, pool_evals = pool[keep], [pool_evals[i] for i in keep]
+        order = np.argsort(self._scores(pool_evals), kind="stable")[:self.pop_size]
+        best, evals = pool[order], [pool_evals[i] for i in order]
         if len(best) < self.pop_size:  # the pool has fewer distinct designs than the population
-            best = np.vstack((best, ctx.sample(self.rng, self.pop_size - len(best))))
-        return best
+            extra = ctx.sample(self.rng, self.pop_size - len(best))
+            best = np.vstack((best, extra))
+            evals += [evaluate(x) for x in extra]
+        return best, evals
+
     def _solve(self, problem, x0=None, maxiter: int = -1, maxtime: float = -1, verb: bool = False,
                **_ignored):
         opts = self.options
@@ -200,22 +206,26 @@ class GA(OptSolver):
                 self.message = "time limit reached"
                 break
             self.n_iter = gen + 1
-            if opts.max_evals is not None and evaluate.n_unique >= opts.max_evals:
+            if opts.max_evals is not None and evaluate.n_requests >= opts.max_evals:
                 self.message = "evaluation limit reached"
                 break
             scores = self._scores(evals)
             order = np.argsort(scores, kind="stable")
             elite = pop[order[:opts.elite]]
+            elite_evals = [evals[k] for k in order[:opts.elite]]
             if opts.restart_after and since_gain >= opts.restart_after:
                 pop = np.vstack((elite, ctx.sample(self.rng, opts.pop_size - opts.elite)))
+                evals = elite_evals + [evaluate(x) for x in pop[len(elite):]]
                 since_gain = 0
             elif opts.replacement == "plus":
                 kids = self._offspring(pop, scores, opts.pop_size, ctx.at(gen))
-                pop = self._survivors(evaluate, np.vstack((pop, kids)), ctx)
+                kid_evals = [evaluate(x) for x in kids]
+                pop, evals = self._survivors(evaluate, np.vstack((pop, kids)),
+                                             evals + kid_evals, ctx)
             else:
                 kids = self._offspring(pop, scores, opts.pop_size - opts.elite, ctx.at(gen))
                 pop = np.vstack((elite, kids))
-            evals = [evaluate(x) for x in pop]
+                evals = elite_evals + [evaluate(x) for x in kids]
 
             rank, i = min((ev.rank, k) for k, ev in enumerate(evals))
             since_gain += 1
@@ -228,8 +238,8 @@ class GA(OptSolver):
             shown = self.best_f if self.best_x is not None else best_ev.f  # feasible if known
             self.history.append(shown)
             if verb:
-                logger.info("generation %d: best f = %.6g violation = %.3g", gen + 1, shown,
-                            best_ev.violation)
+                logger.info("generation %d: best f = %.6g violation = %.3g evals = %d", gen + 1,
+                            shown, best_ev.violation, evaluate.n_requests)
             if opts.first_improvement and start_rank is not None and best_rank < start_rank:
                 self.message = "improved on the starting design"
                 break

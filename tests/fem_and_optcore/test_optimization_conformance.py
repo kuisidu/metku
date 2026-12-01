@@ -48,7 +48,7 @@ def test_continuous_problem_result_contract(info):
     assert res.x.shape == (2,) and np.all(res.x >= -5) and np.all(res.x <= 5)
     assert res.f == pytest.approx(problem.obj(res.x))
     assert res.feasible and res.max_violation <= problem.con_tol
-    assert res.n_evals > 0 and res.solver
+    assert 0 < res.n_distinct <= res.n_evals and res.solver
     assert solver.best_f == res.f and np.array_equal(solver.best_x, res.x)
     assert res.f < 8.0  # better than the starting design (2, 2)
     f, x = res  # tuple-compatible
@@ -70,6 +70,39 @@ def test_same_seed_same_result(info):
     a = get_solver(info.name).solve(problem, x0=x0, maxiter=15, seed=11)
     b = get_solver(info.name).solve(problem, x0=x0, maxiter=15, seed=11)
     assert np.array_equal(a.x, b.x) and a.f == b.f and a.n_evals == b.n_evals
+    assert 0 < a.n_distinct <= a.n_evals and a.n_distinct == b.n_distinct
+
+
+class _Counted:
+    """Wraps ``problem.obj`` to count the true calls made while a solver runs."""
+
+    def __init__(self, problem):
+        self.problem, self.calls, self.fun = problem, 0, problem.obj
+
+    def __enter__(self):
+        outer = self
+
+        def spy(x):
+            outer.calls += 1
+            return outer.fun(x)
+
+        self.problem.obj = spy
+        return self
+
+    def __exit__(self, *exc):
+        self.problem.obj = self.fun
+
+
+@pytest.mark.parametrize("info", SOLVERS, ids=IDS(SOLVERS))
+def test_n_evals_never_falls_below_the_distinct_designs_and_memo_gets_no_credit(info):
+    """``n_evals`` = requests of the problem, cache hits included; the calls that reach the
+    objective are at most that and at least the distinct designs."""
+    problem, x0 = (integer_problem(), [5, 5]) if info.discrete else (quadratic_problem(), [2.0, 2.0])
+    solver = get_solver(info.name)
+    with _Counted(problem) as spy:
+        res = solver.solve(problem, x0=x0, maxiter=15, seed=11)
+    assert res.n_distinct <= res.n_evals
+    assert res.n_evals >= spy.calls >= res.n_distinct
 
 
 @pytest.mark.parametrize("info", SOLVERS, ids=IDS(SOLVERS))

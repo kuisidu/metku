@@ -49,8 +49,31 @@ def test_central_accuracy_and_count():
     df, dg = fd.gradients(fs, X)
     assert rel_err(df, grad_f(X)) < 1e-8 and rel_err(dg, jac_g(X)) < 1e-8
     assert fd.n_evals == 2 * 3
-    fd.linearize(fs, X)
-    assert fd.n_evals == 2 * 3 + 1  # the base point is the only new evaluation
+    fd.linearize(fs, X)  # 2 n again plus f(x) itself; the cache saves time, not count
+    assert fd.n_evals == 2 * (2 * 3) + 1
+
+
+def test_raw_model_calls_match_the_documented_gradient_cost():
+    """Forward: n + 1 (base point included), n with ``known``; central: 2 n; never cached away."""
+    n = 3
+    for scheme, cost, cost_known in (("forward", n + 1, n), ("central", 2 * n, 2 * n)):
+        calls = []
+        fs = fset(objective=lambda x: calls.append(1) or f(x))
+        fd = FiniteDifference(scheme, cache_size=0)
+        fd.gradients(fs, X)
+        assert len(calls) == fd.n_evals == cost
+        calls.clear()
+        fd.n_evals = 0
+        fd.gradients(fs, X, base=(f(X), g(X)))
+        assert len(calls) == fd.n_evals == cost_known
+        calls.clear()
+        fd.n_evals = 0
+        fd.linearize(fs, X, known=(f(X), g(X)))
+        assert len(calls) == fd.n_evals == cost_known
+        calls.clear()
+        fd.n_evals = 0
+        fd.linearize(fs, X)
+        assert len(calls) == fd.n_evals == cost_known + 1  # f(x) itself: n + 1 or 2 n + 1
 
 
 def test_linearize_returns_values_and_derivatives():
@@ -59,16 +82,26 @@ def test_linearize_returns_values_and_derivatives():
     assert lin.jac_g.shape == (2, 3)
 
 
-def test_cache_hits_on_repeated_point_and_dedup_of_base():
+def test_cache_hits_are_counted_as_requests():
     fd = FiniteDifference("forward")
     fs = fset()
     fd.gradients(fs, X)
     n = fd.n_evals
-    fd.gradients(fs, X.copy())
-    assert fd.n_evals == n and fd.cache_hits >= n
+    assert n == 3 + 1 and fd.n_calls == n and fd.cache_hits == 0
+    fd.gradients(fs, X.copy())  # answered from the cache, still n requests
+    assert fd.n_evals == 2 * n and fd.n_calls == n and fd.cache_hits == n
     fd.gradients(fset(), X)  # another function set: the memoised values do not apply
-    assert fd.n_evals == 2 * n
+    assert fd.n_evals == 3 * n and fd.n_calls == 2 * n
     FiniteDifference("forward", cache_size=0).gradients(fs, X)
+
+
+def test_cache_hits_are_reported_to_the_function_set():
+    hits = []
+    fs = fset(on_hit=hits.append)
+    fd = FiniteDifference("forward")
+    fd.gradients(fs, X)
+    fd.gradients(fs, X)
+    assert len(hits) == 3 + 1
 
 
 @pytest.mark.parametrize("scheme", ["forward", "central"])

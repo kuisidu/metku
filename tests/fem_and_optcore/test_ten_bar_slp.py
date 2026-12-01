@@ -129,6 +129,31 @@ def test_figure_values_as_printed_do_not_reproduce_the_thesis_tables():
             np.abs(used.response(areas)[1]).max() * 44.537 / 444.82, rel=1e-8)
 
 
+@pytest.mark.parametrize("gradient, first, per_gradient", [("forward", 11, 10), ("central", 21, 20)])
+def test_slp_n_evals_counts_every_fe_analysis_including_the_gradient(gradient, first, per_gradient):
+    """Thesis start, SI data. ``analyse`` is the real FE solve; each design is solved once, so
+    the solver's ``n_evals`` equals the solves, and decomposes into the numerical gradient
+    (n + 1 or 2 n + 1 at the start, n or 2 n at each later accepted point) and one analysis per
+    trial point. A variable at its bound is differenced one-sidedly (one evaluation instead of
+    two), so the central total is an upper bound there (bars 2, 5, 6, 10 sit at the bound)."""
+    model = TenBarModel.create("framefem", THESIS_SI)
+    solves = []
+    inner = model.analyse
+    model.analyse = lambda a: solves.append(1) or inner(a)
+    solver = get_solver("slp", gradient=gradient, move_limits=(0.1, 0.1), gamma=0.01, beta=10.0,
+                        C=2e5)
+    res = solver.solve(model.problem(THESIS_X0), x0=np.full(10, THESIS_X0), maxiter=100, seed=0)
+    gradient_cost = first + (solver.n_linearizations - 1) * per_gradient
+    assert res.n_evals == len(solves) == model.n_analyses == res.n_distinct
+    assert res.n_evals == solver.gradient.n_evals
+    if gradient == "forward":
+        assert res.n_evals == solver.n_trial_evals + gradient_cost
+    else:
+        assert solver.n_trial_evals + 0.8 * gradient_cost < res.n_evals \
+            <= solver.n_trial_evals + gradient_cost
+    assert solver.n_linearizations * per_gradient > 0.8 * res.n_evals  # the gradient dominates
+
+
 def test_discrete_vns_from_the_rounded_slp_point_reaches_the_thesis_discrete_optimum(seed=0):
     """Thesis two-phase scheme: the SLP optimum rounded to the catalogue (2511.17 kg) is one
     catalogue step (A4) from the 2489.95 kg optimum, which the basic VNS finds in about 1000

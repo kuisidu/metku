@@ -10,6 +10,18 @@ same solver runs on any problem that can be expressed as callables.
   scale, bound-aware one-sided fallback, memoisation of evaluations, an evaluation counter and
   an injectable ``map`` for parallel evaluation. Analytic derivatives supplied by the problem
   take precedence; only the missing ones are differentiated numerically.
+
+Counting. One *evaluation* is one request for ``(f, g)`` at one point. ``n_evals`` counts every
+request the provider serves, gradient evaluations included, and gives the memoisation cache no
+credit: a request answered from the cache still counts (``cache_hits`` says how many). The only
+requests that are not made are those the algorithm does not need: the base point of a gradient
+is evaluated once, not once per variable, and ``linearize(..., known=(f, g))`` reuses values the
+caller already has instead of asking again. Hence a gradient costs ``n`` evaluations (forward,
+base point known), ``n + 1`` (forward, base point not yet evaluated) or ``2 n`` (central), where
+``n`` is the number of variables with a non-empty range that need a numerical derivative (a
+variable at a bound is differenced one-sidedly with a single evaluation, also in the central
+scheme).
+
 * :class:`AnalyticGradient` - uses the supplied derivatives only and fails if one is missing.
 """
 
@@ -45,7 +57,9 @@ class FunctionSet:
     (raw ``g(x)``; the sense of each constraint is the solver's business). ``objective_gradient``
     and ``constraint_gradients[j]`` are optional analytic derivatives. ``fixed_step[i]`` (finite)
     overrides the step of variable ``i``, e.g. 1 for integer variables; ``scale[i]`` is the
-    magnitude used in the relative step ``rel_step * max(|x_i|, scale_i)``.
+    magnitude used in the relative step ``rel_step * max(|x_i|, scale_i)``. ``on_hit(x)`` is
+    called whenever a provider answers a request from its cache, so that the caller's evaluation
+    counter can include it.
     """
 
     objective: Callable[[Vector], float]
@@ -57,6 +71,7 @@ class FunctionSet:
     constraint_gradients: Sequence[Callable[[Vector], Vector] | None] | None = None
     fixed_step: Vector | None = None
     scale: Vector | None = None
+    on_hit: Callable[[Vector], None] | None = None
 
     @property
     def n(self) -> int:
@@ -85,7 +100,8 @@ class Linearization:
 
 @runtime_checkable
 class GradientProvider(Protocol):
-    """Source of first derivatives; ``n_evals`` counts point evaluations of the function set."""
+    """Source of first derivatives; ``n_evals`` counts the point evaluations requested of the
+    function set, cache hits included (see the module docstring)."""
 
     n_evals: int
 
@@ -97,8 +113,9 @@ class GradientProvider(Protocol):
         """Return ``(grad_f, jac_g)`` with ``jac_g`` of shape ``(n_constraints, n)``."""
         ...
 
-    def linearize(self, fs: FunctionSet, x: Vector) -> Linearization:
-        """Return values and derivatives at ``x``."""
+    def linearize(self, fs: FunctionSet, x: Vector,
+                  known: tuple[float, Vector] | None = None) -> Linearization:
+        """Return values and derivatives at ``x``; ``known = (f, g)`` avoids evaluating ``x``."""
         ...
 
 
@@ -125,17 +142,19 @@ class AnalyticGradient:
         self.n_evals += 1
         return fs.evaluate(np.asarray(x, dtype=float))
 
-    def linearize(self, fs: FunctionSet, x: Vector) -> Linearization:
+    def linearize(self, fs: FunctionSet, x: Vector,
+                  known: tuple[float, Vector] | None = None) -> Linearization:
         x = np.asarray(x, dtype=float)
         grad_f, jac = self.gradients(fs, x)
-        f, g = self.evaluate(fs, x)
-        return Linearization(f, g, grad_f, jac)
+        f, g = known if known is not None else self.evaluate(fs, x)
+        return Linearization(f, np.asarray(g, dtype=float), grad_f, jac)
 
 
 class FiniteDifference:
     """Forward or central finite differences with memoisation.
 
-    :param scheme: ``forward`` (n + 1 evaluations) or ``central`` (2 n evaluations)
+    :param scheme: ``forward`` (n + 1 evaluations, n when f(x) is known) or ``central``
+        (2 n evaluations, f(x) not needed)
     :param rel_step: relative step; default 1e-6 (forward) or 1e-5 (central)
     :param scale: scalar or per-variable magnitude used when ``|x_i|`` is small; overrides
         ``FunctionSet.scale``; default 1
@@ -147,6 +166,9 @@ class FiniteDifference:
     Steps are shortened or flipped to stay inside the bounds, so the objective is never
     evaluated outside ``[lb, ub]``: at a limit the one-sided difference towards the interior is
     used (also for ``central``).
+
+    ``n_evals`` counts all requests (``n_calls`` of them reached the function set,
+    ``cache_hits`` were answered from the cache); the cache saves time, not count.
     """
 
     def __init__(
@@ -164,7 +186,8 @@ class FiniteDifference:
         self.scale = scale
         self.cache_size = int(cache_size)
         self.map_fn: MapFunction = map_fn if map_fn is not None else _serial_map
-        self.n_evals = 0
+        self.n_evals = 0  # requests served, cache hits included
+        self.n_calls = 0  # requests that reached the function set
         self.cache_hits = 0
         self._cache: OrderedDict[bytes, tuple[float, Vector]] = OrderedDict()
         self._cache_owner: FunctionSet | None = None
@@ -184,16 +207,21 @@ class FiniteDifference:
             self._cache_owner = fs
         keys = [p.tobytes() for p in points]
         missing: dict[bytes, Vector] = {}
+        counted: set[bytes] = set()
         for key, p in zip(keys, points):
-            if key in self._cache:
-                self.cache_hits += 1
+            if key in self._cache:  # a point repeated inside one batch is one request
+                if key not in counted:
+                    counted.add(key)
+                    self.cache_hits += 1
+                    self.n_evals += 1
+                    if fs.on_hit is not None:
+                        fs.on_hit(p)
                 self._cache.move_to_end(key)
             elif key not in missing:
                 missing[key] = p
-            else:
-                self.cache_hits += 1
         if missing:
             results = list(self.map_fn(fs.evaluate, [p.copy() for p in missing.values()]))
+            self.n_calls += len(results)
             self.n_evals += len(results)
             fresh = dict(zip(missing.keys(), results))
         else:
@@ -253,7 +281,10 @@ class FiniteDifference:
         xs[i] += delta
         return xs
 
-    def gradients(self, fs: FunctionSet, x: Vector) -> tuple[Vector, Vector]:
+    def gradients(self, fs: FunctionSet, x: Vector,
+                  base: tuple[float, Vector] | None = None) -> tuple[Vector, Vector]:
+        """Gradient of ``f`` and Jacobian of ``g`` at ``x``; ``base = (f, g)`` at ``x`` saves the
+        forward scheme its base-point evaluation."""
         x = np.asarray(x, dtype=float)
         n, m = fs.n, fs.n_constraints
         grad_f = np.zeros(n)
@@ -271,14 +302,17 @@ class FiniteDifference:
             return grad_f, jac
 
         plan = self._plan(fs, x)
-        points = [p for _, terms in plan for p, _ in terms]
+        points = [p for _, terms in plan for p, _ in terms if base is None or p is not x]
         values = self._evaluate_many(fs, points) if points else []
         k = 0
         for i, terms in plan:
             fd_f, fd_g = 0.0, np.zeros(m)
-            for _, weight in terms:
-                f_val, g_val = values[k]
-                k += 1
+            for p, weight in terms:
+                if base is not None and p is x:
+                    f_val, g_val = base[0], np.asarray(base[1], dtype=float)
+                else:
+                    f_val, g_val = values[k]
+                    k += 1
                 fd_f += weight * f_val
                 if m:
                     fd_g = fd_g + weight * g_val
@@ -288,10 +322,14 @@ class FiniteDifference:
                 jac[j, i] = fd_g[j]
         return grad_f, jac
 
-    def linearize(self, fs: FunctionSet, x: Vector) -> Linearization:
+    def linearize(self, fs: FunctionSet, x: Vector,
+                  known: tuple[float, Vector] | None = None) -> Linearization:
+        """Values and derivatives at ``x``: ``n + 1`` evaluations (forward) or ``2 n + 1``
+        (central); with ``known = (f, g)`` the evaluation of ``x`` itself is saved."""
         x = np.asarray(x, dtype=float)
-        f, g = self.evaluate(fs, x)
-        grad_f, jac = self.gradients(fs, x)
+        f, g = known if known is not None else self.evaluate(fs, x)
+        g = np.asarray(g, dtype=float)
+        grad_f, jac = self.gradients(fs, x, base=(f, g))
         return Linearization(f, g.copy(), grad_f, jac)
 
 

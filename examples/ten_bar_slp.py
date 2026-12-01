@@ -82,7 +82,7 @@ def main():
                 model, res, rows, secs = run(backend, gradient, x0)
                 dev = np.max(np.abs(res.x - PUBLISHED_AREAS))
                 print(f"{backend:9}{gradient:9}{name:10}{res.f:10.2f}{res.n_iter:6d}"
-                      f"{model.n_analyses:6d}{secs:8.1f}{str(res.feasible):>6}"
+                      f"{res.n_evals:6d}{secs:8.1f}{str(res.feasible):>6}"
                       f"{res.max_violation:10.1e}  {res.message}; "
                       f"{','.join(model.active_constraints(res.x))}; max|dA|={dev:.2f}")
                 if backend == "framefem":

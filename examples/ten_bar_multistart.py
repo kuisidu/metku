@@ -53,7 +53,8 @@ def job(args):
     model, res, rows, secs = run_slp(x0, m=m, maxiter=MAXITER, variant=variant)
     f, v = np.array(rows).T if rows else (np.zeros(0), np.zeros(0))
     return dict(dist=dist, variant=variant, m=m, k=k, f=f, v=v, mass=res.f, n_iter=res.n_iter,
-                feasible=res.feasible, viol=res.max_violation, analyses=model.n_analyses,
+                feasible=res.feasible, viol=res.max_violation, analyses=res.n_evals,
+                distinct=res.n_distinct,
                 secs=secs, message=res.message, x0_mass=float(model.weight(x0)),
                 x0_viol=model.max_violation(x0))
 
@@ -72,6 +73,8 @@ def summarise(runs, dists, variants):
                     infeasible=100 * sum(not r["feasible"] for r in sel) / n,
                     iters=np.median([r["n_iter"] for r in sel]),
                     analyses=np.median([r["analyses"] for r in sel]),
+                    distinct=np.median([r["distinct"] for r in sel]),
+                    repeated=sum(r["analyses"] != r["distinct"] for r in sel),
                     secs=np.median([r["secs"] for r in sel]),
                     messages=Counter(r["message"] for r in sel if not r["feasible"])))
     return rows
@@ -79,15 +82,19 @@ def summarise(runs, dists, variants):
 
 def table_markdown(rows, n, workers, elapsed):
     out = [f"Multi-start SLP, N = {n} per cell, forward gradient, {MAXITER} iterations; "
-           f"{workers} worker(s), {elapsed:.0f} s wall clock in total.", "",
+           f"{workers} worker(s), {elapsed:.0f} s wall clock in total. Analyses = "
+           "`OptimizationResult.n_evals` (every FE analysis requested, numerical gradient "
+           "included, no cache credit); distinct = different designs among them "
+           f"(`n_evals != n_distinct` in {sum(r['repeated'] for r in rows)} runs).", "",
            "| start | variant | m | optimum % | infeasible at end % | feasible, other % | "
-           "iters (median) | analyses (median) | time [s] (median) | infeasible stop reasons |",
-           "|---|---|---|---|---|---|---|---|---|---|"]
+           "iters (median) | analyses (median) | distinct (median) | time [s] (median) | "
+           "infeasible stop reasons |",
+           "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         why = ", ".join(f"{k}: {v}" for k, v in r["messages"].items()) or "-"
         out.append(f"| {r['dist']} | {r['variant']} | {r['m']} | {r['optimum']:.0f} | "
                    f"{r['infeasible']:.0f} | {r['creeping']:.0f} | {r['iters']:.0f} | "
-                   f"{r['analyses']:.0f} | {r['secs']:.1f} | {why} |")
+                   f"{r['analyses']:.0f} | {r['distinct']:.0f} | {r['secs']:.1f} | {why} |")
     return "\n".join(out) + "\n"
 
 

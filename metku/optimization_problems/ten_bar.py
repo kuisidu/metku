@@ -197,7 +197,9 @@ class TenBarModel:
     """Weight (mass) and smooth constraints of the 10-bar truss on top of an analysis backend.
 
     Every distinct design is analysed once (all constraint rows share the analysis).
-    ``n_analyses`` counts the real FEM analyses.
+    ``n_analyses`` counts those real FEM solves, i.e. the distinct designs; it is not the solver's
+    count of requested analyses (``OptimizationResult.n_evals``, which counts repeated requests
+    too and is the number to report).
     """
 
     analyse: Callable[[Sequence[float]], tuple[np.ndarray, np.ndarray]]

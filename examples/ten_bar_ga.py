@@ -3,8 +3,9 @@
 
 Runs the GA from random starts (10 seeds per setting, no starting design) with the default
 options and with other operators / constraint handling / elitism / replacement, and prints the
-mass reached, how often the thesis optimum is found, the distinct designs analysed (FEM
-analyses; repeated designs are cached) and the time. ``--quick`` runs a small subset.
+mass reached, how often the thesis optimum is found, the analyses requested (``n_evals``: every
+requested design counts, repeated ones too) and the distinct designs among them, and the time.
+``--quick`` runs a small subset.
 
     python examples/ten_bar_ga.py [--seeds N] [--workers N] [--quick]
 
@@ -29,7 +30,7 @@ from metku.optimization_problems.ten_bar import (THESIS_CATALOG, THESIS_DISCRETE
 TOL = 0.01  # kg: "reached the thesis optimum"
 UNLIMITED = 10**6  # patience of the budget-limited runs: only max_evals stops them
 def budget(n, **options):
-    """The GA defaults (or ``options`` instead) stopped by ``n`` analysed designs only."""
+    """The GA defaults (or ``options`` instead) stopped by ``n`` requested analyses only."""
     return {"max_evals": n, "patience": UNLIMITED, **options}
 
 
@@ -81,21 +82,21 @@ QUICK = (0, 1, 2)
 
 
 class GenerationLog(logging.Handler):
-    """``(best feasible mass, FEM analyses so far)`` after every generation."""
+    """``(best feasible mass, analyses so far)`` after every generation."""
 
-    def __init__(self, model):
+    def __init__(self):
         super().__init__(logging.INFO)
-        self.model, self.rows = model, []
+        self.rows = []
 
     def emit(self, record):
-        _, best, violation = record.args
-        self.rows.append((best if violation <= 1e-9 else np.inf, self.model.n_analyses))
+        _, best, violation, n_evals = record.args
+        self.rows.append((best if violation <= 1e-9 else np.inf, n_evals))
 
 
 def run(job):
     options, generations, seed = job
     model = TenBarModel.create("framefem", THESIS_SI)
-    log = GenerationLog(model)
+    log = GenerationLog()
     logger = logging.getLogger("metku.optimization.solvers.ga")
     logger.addHandler(log)
     logger.setLevel(logging.INFO)
@@ -106,8 +107,8 @@ def run(job):
     finally:
         logger.removeHandler(log)
     hit = next((n for f, n in log.rows if f <= THESIS_DISCRETE_MASS + TOL), None)
-    return dict(mass=res.f, feasible=res.feasible, analyses=model.n_analyses, hit=hit,
-                secs=time.perf_counter() - t0)
+    return dict(mass=res.f, feasible=res.feasible, analyses=res.n_evals, distinct=res.n_distinct,
+                hit=hit, secs=time.perf_counter() - t0)
 
 
 def main():
@@ -123,7 +124,7 @@ def main():
     print(f"GA on the 10-bar truss, 42-value catalogue, {args.seeds} seeds, no starting design "
           f"(thesis optimum {THESIS_DISCRETE_MASS} kg)")
     print(f"{'setting':42}{'mean kg':>9}{'best':>9}{'worst':>9}{'found':>7}{'analyses':>9}"
-          f"{'to find':>9}{'time s':>8}  feasible")
+          f"{'distinct':>9}{'to find':>9}{'time s':>8}  feasible")
     with ProcessPoolExecutor(args.workers) as pool:
         for label, options, generations in settings:
             runs = list(pool.map(run, [(options, generations, s) for s in range(args.seeds)]))
@@ -132,6 +133,7 @@ def main():
             to_find = f"{np.mean(hits):9.0f}" if hits else f"{'-':>9}"
             print(f"{label:42}{mass.mean():9.2f}{mass.min():9.2f}{mass.max():9.2f}"
                   f"{len(hits):4d}/{args.seeds:<2d}{np.mean([r['analyses'] for r in runs]):9.0f}"
+                  f"{np.mean([r['distinct'] for r in runs]):9.0f}"
                   f"{to_find}{np.mean([r['secs'] for r in runs]):8.1f}  "
                   f"{all(r['feasible'] for r in runs)}", flush=True)
 

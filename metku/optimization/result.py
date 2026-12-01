@@ -16,7 +16,10 @@ class OptimizationResult:
     :param f: objective value at ``x``
     :param feasible: ``x`` satisfies all constraints within the problem's tolerance
     :param n_iter: iterations (generations, neighbourhood changes, ...) performed
-    :param n_evals: objective evaluations made, including those spent on derivatives
+    :param n_evals: analyses requested of the problem: every evaluation of the objective (with
+        its constraints) at a design, numerical-gradient evaluations included, with no credit for
+        memoisation or caches (a repeated request counts again)
+    :param n_distinct: number of different designs among those requests (``<= n_evals``)
     :param history: best objective value after each iteration
     :param max_violation: largest constraint violation at ``x`` (0 when feasible)
     :param message: why the solver stopped
@@ -31,6 +34,7 @@ class OptimizationResult:
     feasible: bool
     n_iter: int = 0
     n_evals: int = 0
+    n_distinct: int = 0
     history: list[float] = field(default_factory=list)
     max_violation: float = 0.0
     message: str = ""

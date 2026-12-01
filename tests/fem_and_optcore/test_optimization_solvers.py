@@ -129,6 +129,23 @@ def test_slp_uses_the_injected_provider():
     assert provider.n_evals > 0
 
 
+@pytest.mark.parametrize("scheme, first, per_gradient",
+                         [("forward", 2 + 1, 2), ("central", 2 * 2 + 1, 2 * 2)])
+def test_slp_n_evals_is_gradient_cost_plus_trial_evaluations(scheme, first, per_gradient):
+    """Documented total: the first linearisation costs n + 1 (forward) or 2 n + 1 (central), each
+    later one n or 2 n (f and g at the accepted trial point are reused), plus one evaluation per
+    trial point. Every request counts, answered from the cache or not."""
+    problem, calls = circle(), []
+    fun = problem.obj
+    problem.obj = lambda x: calls.append(1) or fun(x)
+    solver = SLP(gradient=scheme)
+    r = solver.solve(problem, x0=[0.0, 0.0], maxiter=200)
+    expected = solver.n_trial_evals + first + (solver.n_linearizations - 1) * per_gradient
+    assert r.n_evals == expected == solver.gradient.n_evals
+    assert len(calls) + solver.gradient.cache_hits == r.n_evals
+    assert r.n_distinct <= r.n_evals and r.n_distinct == len(calls)  # no repeated designs here
+
+
 def test_slp_with_locked_variable_and_linear_constraint():
     p = OptimizationProblem("locked")
     p.add(Variable("x", lb=0, ub=10, value=5.0))

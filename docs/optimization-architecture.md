@@ -30,10 +30,45 @@ result = solver.solve(problem, x0=None, maxiter=-1, maxtime=-1, seed=None, **sol
 `solve` is implemented once in `OptSolver` (seeding, timing, counting objective evaluations,
 feasibility check); a solver implements `_solve` and leaves its findings in `best_x`, `best_f`
 and `history`. The returned `OptimizationResult` has `x`, `f`, `feasible`, `max_violation`,
-`n_iter`, `n_evals` (objective evaluations, derivatives included), `history`, `message`,
+`n_iter`, `n_evals` and `n_distinct` (see *Counting analyses*), `history`, `message`,
 `solver`, `elapsed`, and unpacks as `f, x = solver.solve(...)`. `solver.best_x`, `best_f`,
 `feasible` keep working. `maxiter <= 0` selects the solver default, `maxtime` is in seconds,
 the same `seed` gives the same result.
+
+### Counting analyses
+
+`OptimizationResult.n_evals` is the number of **analyses the solver requested**: one analysis =
+one evaluation of the objective together with the constraints at one design (for a structure,
+one FE solve). It is the same quantity for every solver and contains everything the algorithm
+asks for, in particular the evaluations of a **numerical gradient**, the trial/merit
+evaluations of a line search or step acceptance, population members and neighbours. It gets **no
+credit for memoisation**: a request that a cache (finite-difference cache, GA/VNS design memo,
+a model's own cache) answers without recomputing still counts. `n_distinct` is the number of
+different designs among those requests (`n_distinct <= n_evals`); the difference is the work a
+cache saved. A model that memoises internally (`TenBarModel.n_analyses`) therefore reports
+`n_distinct`-like numbers, not `n_evals`.
+
+Counting is done once, in `OptSolver.solve`, on calls of `problem.obj`; the memoising helpers
+(`FiniteDifference`, `DesignEvaluator`) report their cache hits to the same counter
+(`FunctionSet.on_hit`). What is *not* a request: the base point of a gradient is evaluated once
+and shared by all variables; a solver that already holds the values of a design (SLP at the
+accepted trial point, GA elites and surviving parents) uses them instead of asking again.
+Costs, with `n` = number of variables:
+
+| item | evaluations |
+|---|---|
+| forward-difference gradient, `f(x)` known | `n` |
+| forward-difference gradient incl. `f(x)` (`linearize` alone, SLP start) | `n + 1` |
+| central-difference gradient (+1 for `f(x)` if not known) | `2 n` |
+| variable at a bound (any scheme), or with an empty range | 1, or 0 |
+| analytic derivatives | 0 |
+| SLP / MISLP total, forward | `(n + 1) + n_trials + n (n_linearizations - 1)` |
+| GA | initial population + offspring (every child, duplicates included) |
+| VNS / DiscreteVNS | every design the search asks for (revisits count again) |
+| scipy solvers, PSO, default loop | every call of `problem.obj` |
+
+`SLP.n_trial_evals` and `SLP.n_linearizations` expose the two terms of the SLP total.
+`GAOptions.max_evals` limits `n_evals`.
 
 ## Options
 
@@ -91,8 +126,8 @@ Other `GAOptions`: `pop_size`, `generations` (limit when `solve` gets no `maxite
 `crossover_rate` (probability a pair is recombined), `mutation_rate` (per gene), `elite` (best
 designs copied unchanged; `elite=0` can lose the best design), `replacement` (`"generational"` or
 `"plus"` = mu + lambda), `constraint_handling` (`"deb"` feasibility rules, or `"static"`:
-`f + penalty_factor * total violation`; `penalty=callable` replaces both), `max_evals` (distinct
-designs analysed), `restart_after` (random restart of all but the elite after that many
+`f + penalty_factor * total violation`; `penalty=callable` replaces both), `max_evals` (stop
+after that many requested analyses, repeated designs count), `restart_after` (random restart of all but the elite after that many
 generations without gain), `patience`, `seed`. `GA(...)` and `get_solver("ga", ...)` take them as
 keywords; an unknown name raises `ValueError`. `VNS` keeps working with `GA` as inner solver.
 
@@ -145,10 +180,12 @@ constraint Jacobian. The provider sees only a `FunctionSet`: `objective(x)`, `co
 bounds, optional analytic derivatives. Pass `gradient=` to the solver: a provider instance,
 `"forward"` or `"central"` (default `FiniteDifference("forward")`).
 
-* `FiniteDifference(scheme, rel_step, scale, cache_size, map_fn)`: forward costs n + 1
-  evaluations, central 2 n; step `rel_step * max(|x_i|, scale_i)` (1 for integer-like
-  variables); one-sided at bounds, never outside them; memoised per function set;
-  `n_evals`/`cache_hits` counters; `map_fn(fun, points)` evaluates the perturbed points in
+* `FiniteDifference(scheme, rel_step, scale, cache_size, map_fn)`: forward costs `n` evaluations
+  with `f(x)` known (SLP) and `n + 1` without, central `2 n` (see *Counting analyses*); step
+  `rel_step * max(|x_i|, scale_i)` (1 for integer-like
+  variables); one-sided at bounds, never outside them; memoised per function set (saves time,
+  not count: `n_evals` counts requests, `n_calls` those that reached the model, `cache_hits`
+  the rest); `map_fn(fun, points)` evaluates the perturbed points in
   parallel when the model is safe to call concurrently.
 * Analytic derivatives take precedence: `problem.grad`, `Constraint.grad`/`NonLinearConstraint(...,
   grad=)` and the rows of `LinearConstraint` are used and only the missing ones are differenced.

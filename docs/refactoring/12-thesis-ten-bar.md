@@ -38,18 +38,24 @@ stresses stay well below the limit (the largest is about 98 MPa).
 
 ## Continuous SLP from x0 = 12835.5 (m = 0.1, gamma = 0.01, beta = 10, C = 2e5, range limits)
 
-| run | mass [kg] | iterations | analyses* | time [s] | max viol | max abs dA vs thesis [mm^2] |
-|---|---|---|---|---|---|---|
-| thesis | 2487.01 | - | 3900 | - | <= 1e-4 | - |
-| forward, default (adaptive on, Powell) | 2486.80 | 67 | 507 | 1.0 | 4.2e-5 | 197 |
-| forward, adaptive off | 2486.74 | 56 | 406 | 0.5 | 6.0e-5 | 135 |
-| forward, legacy (adaptive off, monotone penalty) | 2486.72 | 53 | 373 | 1.2 | 7.7e-5 | 121 |
-| central, default | 2486.80 | 67 | 818 | 2.6 | 4.2e-5 | 197 |
-| central, adaptive off | 2486.74 | 57 | 664 | 2.2 | 6.0e-5 | 135 |
-| central, legacy | 2486.72 | 53 | 598 | 2.0 | 7.7e-5 | 121 |
-| raami, forward / central, default | 2486.80 | 67 | 507 / 818 | 2.9 / 4.2 | 4.2e-5 | 197 |
+| run | mass [kg] | iterations | analyses* | distinct | time [s] | max viol | max abs dA vs thesis [mm^2] |
+|---|---|---|---|---|---|---|---|
+| thesis | 2487.01 | - | 3900 | - | - | <= 1e-4 | - |
+| forward, default (adaptive on, Powell) | 2486.80 | 67 | 507 (old 507) | 507 | 1.0 | 4.2e-5 | 197 |
+| forward, adaptive off | 2486.74 | 56 | 406 (old 406) | 406 | 0.5 | 6.0e-5 | 135 |
+| forward, legacy (adaptive off, monotone penalty) | 2486.72 | 53 | 373 (old 373) | 373 | 1.2 | 7.7e-5 | 121 |
+| central, default | 2486.80 | 67 | 818 (old 818) | 818 | 2.6 | 4.2e-5 | 197 |
+| central, adaptive off | 2486.74 | 57 | 664 (old 664) | 664 | 2.2 | 6.0e-5 | 135 |
+| central, legacy | 2486.72 | 53 | 598 (old 598) | 598 | 2.0 | 7.7e-5 | 121 |
+| raami, forward / central, default | 2486.80 | 67 | 507 / 818 | 507 / 818 | 2.9 / 4.2 | 4.2e-5 | 197 |
 
-\* distinct designs analysed (cache). Times are wall clock on a shared machine and noisy
+\* `OptimizationResult.n_evals`: every FE analysis the solver requested, **numerical gradient
+included**, no credit for memoisation or caches (definition in `docs/optimization-architecture.md`,
+*Counting analyses*). "old" = the number printed before the definition was made explicit (distinct
+designs analysed by the model's own cache): for SLP the two coincide because SLP never asks for
+the same design twice (the base point of a gradient is evaluated once and shared, the accepted
+trial point is not re-evaluated), so `n_evals == n_distinct`. Verified at the FE boundary by a
+test that counts the real `analyse` calls. Times are wall clock on a shared machine and noisy
 (single runs of the same case varied 0.5-2.5 s, and twice a run took 20 s while other processes
 were busy; a profile of the slow case showed the time in the FEM callbacks, not the LP).
 
@@ -67,11 +73,26 @@ sits 5.7e-5 inside the limit). The variable values differ by up to 1 %.
 
 ### Why the analysis count differs (3900 vs 373-818)
 
-The thesis does not say how analyses were counted. Here a real FEM analysis is counted once per
-distinct design (the 36 constraint rows share it, forward differences need 10 per iteration), and
-the runs stop after 53-67 iterations on the step tolerance. 3900 analyses = 355 iterations of a
-forward-difference loop, or 186 of a central one. Not determinable from the
-text; the iteration counts of Fig. 5.2 (convergence in 30-60 iterations) agree with these runs.
+The thesis does not say how analyses were counted. The count here is the total number of FE
+analyses the solver requests, the numerical gradient included (the user requirement: "the number
+of FE analysis using SLP must contain the numerical gradient calculation"); the 36 constraint
+rows of a design share one analysis. For forward differences the total is
+`(n + 1) + trials + n (linearizations - 1)` with n = 10: legacy 11 + 52 trial points + 31 x 10 =
+373 (53 iterations, 32 linearizations, the other iterations were rejected steps), default
+11 + 66 + 43 x 10 = 507 (67 iterations). The gradient is thus 75-85 % of the total; central
+differences cost 17 per later linearization (20, but the four bars at their lower bound are
+differenced one-sidedly) and give 598 / 818. An earlier version of these tables printed 373-818
+as well, so the gradient was already included; what the definition now rules out is any credit
+for memoisation (it changes the GA and VNS counts, not the SLP ones).
+
+The remaining factor 4.8-10 to the thesis's 3900 is **not explained** by counting: 3900 analyses
+would be about 350 forward-difference linearizations (or 190 central ones), against 30-45 here
+and convergence in 30-60 iterations in the thesis's own Fig. 5.2, i.e. about 65 analyses per
+iteration in the thesis against 7.6-11 here. Possible but unverified reasons: the thesis solver
+analysed more points per iteration (for example a line search or one analysis per constraint
+row and gradient), counted differently (the text gives no definition) or ran more iterations
+than the figure suggests. The thesis solver is not available, so the number is reported as it is
+and not adjusted.
 
 ## Solver variants (thesis behaviour vs the current solver)
 
@@ -96,13 +117,13 @@ optimum would be a cheaper design at the lower bound area, not 2487.01 kg.
 
 ## Thesis-faithful SLP (forward gradient, m = 0.1, <= 100 iterations, from 12835.5)
 
-| run | mass [kg] | iters | analyses | max viol | stop |
-|---|---|---|---|---|---|
-| thesis | 2487.01 | - | 3900 | <= 1e-4 | - |
-| legacy (monotone, fixed limits) | 2486.72 | 53 | 373 | 7.7e-5 | step < tol |
-| default | 2486.80 | 67 | 507 | 4.2e-5 | step < tol |
-| legacy, forced to 100 (`x_tol=0`) | 2486.72 | 59 | 380 | 7.7e-5 | move limits exhausted |
-| default, forced to 100 | 2486.80 | 75 | 516 | 4.2e-5 | move limits exhausted |
+| run | mass [kg] | iters | analyses (`n_evals`) | distinct | max viol | stop |
+|---|---|---|---|---|---|---|
+| thesis | 2487.01 | - | 3900 | - | <= 1e-4 | - |
+| legacy (monotone, fixed limits) | 2486.72 | 53 | 373 (old 373) | 373 | 7.7e-5 | step < tol |
+| default | 2486.80 | 67 | 507 (old 507) | 507 | 4.2e-5 | step < tol |
+| legacy, forced to 100 (`x_tol=0`) | 2486.72 | 59 | 380 (old 380) | 380 | 7.7e-5 | move limits exhausted |
+| default, forced to 100 | 2486.80 | 75 | 516 (old 516) | 516 | 4.2e-5 | move limits exhausted |
 
 Per-bar difference to the thesis SLP areas [%], A1..A10: legacy -0.23, 0, +0.81, +1.08, 0, 0,
 +0.45, -0.73, -0.37, 0; default -0.34, 0, +1.32, +0.53, 0, 0, -0.12, -0.93, +0.08, 0. Bars
@@ -127,7 +148,8 @@ forward gradient. "Optimum" = feasible and within 0.5 % of 2487.01 kg. Times are
 | legacy | 0.2 | 100 % | 0 % | 0 % | 56 | 386 | 1.3 |
 
 A 100-start run (earlier, same code) gave the same picture: default 100 % at all three limits;
-legacy 34 % / 66 % / 96 % at m = 0.05 / 0.1 / 0.2. Plot: `ten_bar_thesis_convergence.png`
+legacy 34 % / 66 % / 96 % at m = 0.05 / 0.1 / 0.2. The analyses medians of this 20-start table
+(584, 506, 492 / 951, 522, 386) were reproduced exactly with `n_evals`. Plot: `ten_bar_thesis_convergence.png`
 (mass and violation per run; left default, right legacy; x = ended infeasible) and
 `ten_bar_thesis_multistart_summary.png`.
 
@@ -155,6 +177,10 @@ below); also the exploratory `legacy-relative` (limits relative to the current v
 `legacy-fixed-beta` (`update_beta=False`, identical to legacy in every cell). Full table with
 iterations, analyses, times and stop reasons: `12-thesis-ten-bar-multistart.md` (generated).
 Runtime: 6000 SLP runs in 1139 s wall clock with 18 workers (median 1.5-3.9 s per run).
+Analyses counts: the study was **re-run in full** (N = 100, 6000 runs, 2361 s with 12 workers on a
+loaded machine) with `n_evals` as the analysis count (gradient included, no cache credit); all 75
+cell medians are identical to the earlier table and in every run `n_evals == n_distinct`, so the
+numbers did not change (the earlier column already contained the gradient evaluations).
 "Opt" = feasible and within 0.5 % of 2487.01 kg; "inf" = infeasible at the end (max violation
 > 1e-4); the rest is feasible but not at the optimum (creeping at the iteration limit).
 Entries are opt % / inf % at m = 0.05, 0.1, 0.2.
@@ -201,27 +227,36 @@ variant and m) and `ten_bar_multistart_convergence.png` (mass history per run, u
 ## Two-phase SLP + VNS (thesis: 2489.95 kg, 6130 +- 560 analyses), 10 seeds
 
 Continuous SLP (100 iterations max) -> nearest catalogue values (2511.17 kg, feasible) -> VNS on
-the 42-value catalogue, started at the rounded point. One model object counts distinct designs
-over both phases ("total" includes the SLP phase: 373 legacy, 507 default).
+the 42-value catalogue, started at the rounded point. "Total" is the sum of the `n_evals` of both
+phases (every requested analysis, SLP gradient included: 373 legacy, 507 default); the earlier
+version of this table counted distinct designs over both phases, which gave the VNS a credit for
+every design it revisited (old column).
 
-| second phase | found 2489.95 | worst [kg] | total analyses, default SLP (mean +- sd) | time [s], default |
-|---|---|---|---|---|
-| DiscreteVNS, 50 shakes | 8/10 | 2490.39 | 1444 +- 77 | 1.9 |
-| DiscreteVNS, 200 shakes | 10/10 | 2489.95 | 3354 +- 162 | 5.1 |
-| **DiscreteVNS, 100 shakes, neighbourhood <= 4** | **10/10** | 2489.95 | **1528 +- 141** | 2.3 |
-| DiscreteVNS, 100, <= 4, step 2 | 8/10 | 2490.39 | 2350 +- 150 | 3.4 |
-| VNS(GA 100), step 1, 50 it | 4/10 | 2497.57 | 5461 +- 1045 | 8.3 |
-| VNS(GA 100), step 1, 10 it | 10/10 | 2489.95 | 10152 +- 654 | 17.6 |
+| second phase | found 2489.95 | worst [kg] | total analyses, default SLP (mean +- sd) | old (distinct) | time [s], default |
+|---|---|---|---|---|---|
+| DiscreteVNS, 50 shakes | 8/10 | 2490.39 | 2014 +- 89 | 1444 +- 77 | 1.8 |
+| DiscreteVNS, 200 shakes | 10/10 | 2489.95 | 6680 +- 155 | 3354 +- 162 | 4.2 |
+| **DiscreteVNS, 100 shakes, neighbourhood <= 4** | **10/10** | 2489.95 | **3072 +- 113** | 1528 +- 141 | 1.9 |
+| DiscreteVNS, 100, <= 4, step 2 | 8/10 | 2490.39 | 3633 +- 113 | 2350 +- 150 | 4.4 |
+| VNS(GA 100), step 1, 50 it | 2/10 | 2496.48 | 5012 +- 759 | 4958* | 7.5 |
+| VNS(GA 100), step 1, 10 it | 9/10 | 2490.39 | 9957 +- 546 | - | 13.6 |
 
-The legacy SLP start gives the same masses and about 134 fewer analyses. Result: the thesis
-optimum 2489.95 kg (identical areas) is reproduced reliably, 10/10 seeds, by the basic
-`discrete-vns` with `step_length=1, max_neighbourhood=4` with about 1530 analyses in total,
-fewer than the thesis's 6130 +- 560 (analysis counting conventions may differ, see above). The
-GA-based VNS needs 5400-10000. No solver flaw was found; the tuning is only settings
+\* the previous table said 4/10, 2497.57 and 5461 for this row, and 10/10 and 10152 for the 10-it
+row; both were stale (made before the GA was rewritten). Re-running the code at the commit before
+this change gives the 2/10, 2496.48, 4958 shown here.
+
+The legacy SLP start gives the same masses and 134 fewer analyses (e.g. 2938 +- 113 for the
+recommended setting). Result: the thesis optimum 2489.95 kg (identical areas) is reproduced
+reliably, 10/10 seeds, by the basic `discrete-vns` with `step_length=1, max_neighbourhood=4`
+with about 3070 analyses in total (373-507 of them SLP, the gradients), half of the thesis's
+6130 +- 560. The old figure 1530 undercounted: the VNS asks for every neighbour again when it
+revisits a design, and those requests were free. The GA-based VNS needs 5000-10000. No solver
+flaw was found; the tuning is only settings
 (test `test_discrete_vns_from_the_rounded_slp_point_reaches_the_thesis_discrete_optimum`). No
 core `TwoPhase` helper was added: the pipeline is 3 lines in the example (`two_phase`).
 Other discrete runs: MISLP from x0 2614.81 kg (78 analyses), MISLP from the rounded SLP
-2511.17 (no move, 12), GA from x0 2647.94 (3833, 300 it).
+2511.17 (no move, 12), GA from x0 2557.70 (6890 requested analyses, 300 it; the earlier
+2647.94 / 3833 predates the GA rewrite).
 ## Changes in the code
 
 - `ten_bar.py`: `TenBarConfig` (`IMPERIAL` default, `THESIS_SI`), generic displacement
@@ -230,23 +265,33 @@ Other discrete runs: MISLP from x0 2614.81 kg (78 analyses), MISLP from the roun
 - THESIS_AS_PRINTED preset (documentation of Fig. 5.1 as printed).
 - SLP option `penalty_update` (`"powell"` default, `"monotone"` legacy). No other solver
   change; no flaw found in the solver by this study.
+- Analysis counting (this revision): `OptimizationResult.n_evals` = analyses requested incl. the
+  numerical gradient, no cache credit; `n_distinct` = different designs; the examples report
+  these instead of `TenBarModel.n_analyses`. See `docs/optimization-architecture.md`.
 
 ## Genetic algorithm with replaceable operators, 10 seeds
 
 `GA` was made modular (selection, crossover, mutation by name or callable; Deb rules or static
 penalty; elitism, mu + lambda, restarts; `docs/optimization-architecture.md`). Benchmark:
 `examples/ten_bar_ga.py`, the 10-bar truss on the 42-value catalogue, **random starts** (no
-starting design), seeds 0-9, `n_analyses` = distinct designs analysed (FEM analyses, repeated
-designs are cached), "found" = feasible mass within 0.01 kg of the thesis 2489.95 kg, "to find" =
-mean analyses used until then (generation granularity, over the successful runs). Time is the
+starting design), seeds 0-9. **Analyses = `n_evals`**, the analyses requested (every offspring
+counts, repeated designs too, no cache credit; the table below was first made with the count of
+*distinct* designs, which is what `max_evals` then limited). Rows marked R were re-run with the
+new definition (`max_evals` now limits requested analyses, so a 6000 budget is 6000 requests,
+about 5000 distinct designs for the default GA); the other rows are the earlier runs with a budget
+of 6000 *distinct* designs (about 7000 requests for the default GA), kept because the operator
+differences are within the seed noise anyway and a full re-run of the 36 settings was not
+repeated; their "analyses" column is distinct designs. "found" = feasible mass within 0.01 kg of
+the thesis 2489.95 kg, "to find" = mean analyses used until then (generation granularity, over
+the successful runs). Time is the
 mean wall time per run on a shared, loaded machine (about 10 s per 6000 analyses unloaded, 20-30 s
 when other jobs ran; read it as a rough number, rows are not timing-comparable).
 
 | setting (changes to the default only) | mean [kg] | best | worst | found | analyses | to find |
 |---|---|---|---|---|---|---|
-| previous GA (pop 20, elite 1, neighbour move), budget 6000 | 2587.3 | 2492.9 | 2700.6 | 0/10 | 6007 | - |
-| **new default, patience 30, <= 100 generations** | 2548.9 | 2506.4 | 2607.6 | 0/10 | 2496 | - |
-| **new default, budget 6000** (pop 30, elite 3, tournament 3, mixed, gaussian, rate 0.2) | 2499.1 | 2489.95 | 2516.5 | 4/10 | 6010 | 3716 |
+| R previous GA (pop 20, elite 1, neighbour move), budget 6000 | 2596.7 | 2498.7 | 2743.5 | 0/10 | 6005 (5621 distinct) | - |
+| R **new default, patience 30, <= 100 generations** | 2548.9 | 2506.4 | 2607.6 | 0/10 | 2730 (2496 distinct) | - |
+| R **new default, budget 6000** (pop 30, elite 3, tournament 3, mixed, gaussian, rate 0.2) | 2499.1 | 2489.95 | 2516.5 | 4/10 | 6024 (5017 distinct) | 4276 |
 | tournament 2 / 5 | 2512.2 / 2509.9 | 2490.4 / 2489.95 | 2557.9 / 2578.0 | 0 / 3 | 6015 / 6007 | - / 4264 |
 | rank / roulette / truncation | 2521.6 / 2503.1 / 2517.0 | 2493.9 / 2489.95 / 2490.4 | 2555 / 2548 / 2597 | 0 / 2 / 0 | 6010 | - / 4608 / - |
 | crossover one_point / two_point / uniform / blend | 2503.3 / 2496.1 / 2504.2 / 2516.8 | 2489.95 / 2489.95 / 2489.95 / 2496.0 | 2553 / 2516 / 2527 / 2542 | 4 / 1 / 3 / 0 | 6008-6013 | 4570 / 3115 / 5543 / - |
@@ -260,22 +305,22 @@ when other jobs ran; read it as a rough number, rows are not timing-comparable).
 | mu + lambda replacement | 2502.5 | 2489.95 | 2540.4 | 2/10 | 6010 | 3209 |
 | restart after 15 stagnant generations | 2508.7 | 2489.95 | 2551.9 | 3/10 | 6009 | 4444 |
 | pop 20 / 50 / 100 | 2506.4 / 2516.5 / 2548.3 | 2489.95 / 2490.4 / 2498.6 | 2553 / 2683 / 2722 | 2 / 0 / 0 | 6004-6043 | 5110 / - / - |
-| **default, budget 15000** | 2491.3 | 2489.95 | 2500.2 | 8/10 | 15004 | 6345 |
+| R **default, budget 15000** | 2493.0 | 2489.95 | 2504.2 | 7/10 | 15015 (10591 distinct) | 6734 |
 | default + restart after 15, budget 15000 | 2491.4 | 2489.95 | 2500.2 | 8/10 | 15012 | 8526 |
-| **default, budget 30000** | 2489.95 | 2489.95 | 2489.95 | **10/10** | 30008 | 8273 |
+| R **default, budget 30000** | 2489.95 | 2489.95 | 2489.95 | **10/10** | 30000 (18775 distinct) | 11367 |
 | default + restart after 15, budget 30000 | 2489.95 | 2489.95 | 2489.95 | 10/10 | 30014 | 10749 |
 
 Findings (differences of a few tenths of a kg or of one hit in ten are within the seed noise of
 10 runs, so no single operator is ranked here):
 
 - The thesis optimum 2489.95 kg is reached, but **not reliably at a thesis-like budget**: 4/10
-  seeds at 6000 analyses (thesis: 6130 +- 560), 8/10 at 15000, 10/10 at 30000 (the successful
-  runs need 6000-11000 analyses on average, the unsuccessful ones sit a few 0.1 kg above). The
-  two-phase SLP + `discrete-vns` pipeline above needs about 1500 analyses for 10/10; the GA is
-  the slower, derivative-free alternative that needs no start design.
+  seeds at 6000 requested analyses (thesis: 6130 +- 560), 7/10 at 15000, 10/10 at 30000 (the
+  successful runs need 4000-11000 analyses on average, the unsuccessful ones sit a few 0.1 kg
+  above). The two-phase SLP + `discrete-vns` pipeline above needs about 3100 analyses for 10/10;
+  the GA is the slower, derivative-free alternative that needs no start design.
 - Compared with the previous GA at the same 6000 analyses the new defaults lower the mean from
-  2587 to 2499 kg and the worst run from 2701 to 2516 kg; the earlier single run from the
-  uniform start (pop 100, 300 generations) gave 2647.9 kg. Most of it comes from elitism with 3
+  2597 to 2499 kg and the worst run from 2744 to 2516 kg; the earlier single run from the
+  uniform start (pop 100, 300 generations, 2558 kg, 6890 requests) is in line. Most of it comes from elitism with 3
   designs plus the Gaussian step mutation; neighbour-position mutation alone (+/- 1 position)
   and uniform reset are clearly worse here (2570 kg means).
 - Selection scheme, crossover type and crossover rate matter little (means 2496-2522 kg, all
@@ -286,5 +331,5 @@ Findings (differences of a few tenths of a kg or of one hit in ten are within th
   noise-level evidence of an advantage). Default stays Deb.
 - Larger populations do not help at a fixed budget (pop 100: 2548 kg); restarts and mu + lambda
   did not change the hit rates measurably. The default stops at `patience=30` generations
-  (about 2500 analyses, mean 2549 kg); for the thesis optimum raise `max_evals` and
+  (about 2700 requested analyses, mean 2549 kg); for the thesis optimum raise `max_evals` and
   `patience`, e.g. `GA(max_evals=30000, patience=10**6)`.

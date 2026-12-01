@@ -62,6 +62,7 @@ class SequentialLinear(OptSolver):
         self.beta = float(self.options.beta)
         self.C = float(self.options.C)
         self.gradient: GradientProvider = resolve_gradient(self.options.gradient)
+        self.n_trial_evals = self.n_linearizations = 0
 
     # ---------------------------------------------------------------- subproblem
     def _step(self, data: LinearizedStep, space: VariableSpace):
@@ -89,10 +90,12 @@ class SequentialLinear(OptSolver):
 
         def evaluate(p):
             f, g = provider.evaluate(fs, p) if hasattr(provider, "evaluate") else fs.evaluate(p)
+            self.n_trial_evals += 1
             c, _, is_eq = normalize(senses, g)
             viol = np.where(is_eq, np.abs(c), np.maximum(c, 0.0))
-            return f, c, viol
+            return f, c, viol, g
 
+        self.n_trial_evals = self.n_linearizations = 0
         lin = self._linearize(problem, fs, senses, x)
         c, jac, is_eq = normalize(senses, lin.g, lin.jac_g)
         viol = np.where(is_eq, np.abs(c), np.maximum(c, 0.0))
@@ -142,7 +145,7 @@ class SequentialLinear(OptSolver):
                         and viol.max(initial=0.0) <= tol:
                     converged = True
                     break
-                f_new, c_new, viol_new = evaluate(trial)
+                f_new, c_new, viol_new, g_new = evaluate(trial)
                 merit, merit_new = f + rho * viol.sum(), f_new + rho * viol_new.sum()
                 lin_c = c + jac @ step
                 lin_viol = np.where(is_eq, np.abs(lin_c), np.maximum(lin_c, 0.0)).sum()
@@ -170,7 +173,7 @@ class SequentialLinear(OptSolver):
                     var_scale = np.maximum(var_scale, MIN_VAR_SCALE)
                     last_step = step
                 x, f, viol = trial, f_new, viol_new
-                lin = self._linearize(problem, fs, senses, x)
+                lin = self._linearize(problem, fs, senses, x, known=(f_new, g_new))
                 c, jac, is_eq = normalize(senses, lin.g, lin.jac_g)
                 self.X = x.copy()
                 self.record(x, f, bool(viol.max(initial=0.0) <= tol))
@@ -202,16 +205,27 @@ class SequentialLinear(OptSolver):
         self.message = self.message or "converged"
         return self.best_f, self.best_x
 
-    def _linearize(self, problem, fs, senses, x: np.ndarray) -> Linearization:
-        """Linearisation at ``x``; with ``only_potential`` differentiates the near-active
-        constraints only (the other rows stay zero, which keeps them trivially satisfied)."""
+    def _linearize(self, problem, fs, senses, x: np.ndarray,
+                   known: tuple[float, np.ndarray] | None = None) -> Linearization:
+        """Linearisation at ``x`` (``known = (f, g)`` when the trial evaluation is at hand, so
+        that ``x`` is not evaluated again); with ``only_potential`` differentiates the
+        near-active constraints only (the other rows stay zero, which keeps them trivially
+        satisfied).
+
+        Cost with numerical gradients (n variables): ``n`` evaluations (forward) or ``2 n``
+        (central) with ``known``, one more without; ``n_linearizations`` and ``n_trial_evals``
+        count the linearisations and the trial/merit evaluations of the run, so that
+        ``n_evals = n_trial_evals + (n + 1) + (n_linearizations - 1) * n`` (forward).
+        """
         provider = self.gradient
+        self.n_linearizations += 1
         if not getattr(self.options, "only_potential", False):
-            return provider.linearize(fs, x)
-        f, g = provider.evaluate(fs, x)
+            return provider.linearize(fs, x, known=known)
+        f, g = known if known is not None else provider.evaluate(fs, x)
         c, _, is_eq = normalize(senses, g)
         idx = [j for j in range(len(c)) if is_eq[j] or c[j] > -POT_ACT_TOL]
-        lin = provider.linearize(function_set(problem, idx), x)
+        lin = provider.linearize(function_set(problem, idx), x,
+                                 known=(f, np.asarray(g, dtype=float)[idx]))
         jac = np.zeros((len(c), len(x)))
         jac[idx] = lin.jac_g
         return Linearization(lin.f, np.asarray(g, dtype=float), lin.grad_f, jac)

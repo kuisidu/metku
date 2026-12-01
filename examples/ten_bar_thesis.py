@@ -91,7 +91,7 @@ def reference_check():
 def continuous_table(backends):
     print(f"\nSLP from x0 = {THESIS_X0} (thesis: 2487.01 kg, 3900 analyses), m = 0.1")
     print(f"{'backend':9}{'gradient':9}{'variant':13}{'mass kg':>9}{'iters':>6}{'analyses':>9}"
-          f"{'time s':>8}{'feas':>6}{'max viol':>10}  max|dA| vs thesis")
+          f"{'distinct':>9}{'time s':>8}{'feas':>6}{'max viol':>10}  max|dA| vs thesis")
     x0 = np.full(10, THESIS_X0)
     best = None
     for backend in backends:
@@ -102,7 +102,7 @@ def continuous_table(backends):
                 model, res, _, secs = run_slp(x0, backend, gradient, variant=variant)
                 dev = np.max(np.abs(res.x - THESIS_SLP_AREAS))
                 print(f"{backend:9}{gradient:9}{variant:13}{res.f:9.2f}{res.n_iter:6d}"
-                      f"{model.n_analyses:9d}{secs:8.1f}{str(res.feasible):>6}"
+                      f"{res.n_evals:9d}{res.n_distinct:9d}{secs:8.1f}{str(res.feasible):>6}"
                       f"{res.max_violation:10.1e}  {dev:7.0f}")
                 if backend == "framefem" and gradient == "forward" and variant == "default":
                     best = res
@@ -115,15 +115,15 @@ def faithful_table():
     print("\nthesis-faithful SLP (<= 100 iterations, forward gradient); per-bar % difference "
           "of A to the thesis SLP column")
     ref = np.array(THESIS_SLP_AREAS)
-    print(f"{'run':24}{'mass kg':>9}{'iters':>6}{'analyses':>9}{'time s':>7}{'max viol':>10}  "
-          "stop reason / dA [%] for A1..A10")
+    print(f"{'run':24}{'mass kg':>9}{'iters':>6}{'analyses':>9}{'distinct':>9}{'time s':>7}"
+          f"{'max viol':>10}  stop reason / dA [%] for A1..A10")
     x0 = np.full(10, THESIS_X0)
     for variant in ("legacy", "default"):
         for label, options in (("", {}), (" forced", dict(x_tol=0.0))):
             model, res, _, secs = run_slp(x0, variant=variant, maxiter=100, **options)
             diff = (res.x / ref - 1) * 100
-            print(f"{variant + label:24}{res.f:9.2f}{res.n_iter:6d}{model.n_analyses:9d}"
-                  f"{secs:7.1f}{res.max_violation:10.1e}  {res.message}")
+            print(f"{variant + label:24}{res.f:9.2f}{res.n_iter:6d}{res.n_evals:9d}"
+                  f"{res.n_distinct:9d}{secs:7.1f}{res.max_violation:10.1e}  {res.message}")
             print(f"{'':24}A = {np.round(res.x, 2).tolist()}")
             print(f"{'':24}dA% = {np.round(diff, 2).tolist()}")
     print(f"{'thesis':24}{THESIS_SLP_MASS:9.2f}{'-':>6}{3900:9d}")
@@ -135,7 +135,7 @@ def _start_job(args):
     model, res, rows, secs = run_slp(x0, m=m, maxiter=100, variant=variant)
     f, v = np.array(rows).T
     return dict(variant=variant, m=m, f=f, v=v, mass=res.f, n_iter=res.n_iter,
-                feasible=res.feasible, viol=res.max_violation, analyses=model.n_analyses,
+                feasible=res.feasible, viol=res.max_violation, analyses=res.n_evals,
                 secs=secs)
 
 
@@ -245,8 +245,8 @@ VNS_SETTINGS = {
 def two_phase(args):
     """SLP (thesis parameters) -> nearest catalogue values (5.3) -> VNS on the catalogue.
 
-    One model object serves both phases, so ``n_analyses`` counts the distinct designs analysed
-    in total."""
+    ``analyses`` is the total of both phases (``n_evals`` of the SLP and of the VNS result: every
+    requested analysis, numerical-gradient evaluations included)."""
     variant, setting, seed = args
     name, options, maxiter = VNS_SETTINGS[setting]
     model = TenBarModel.create("framefem", THESIS_SI)
@@ -254,13 +254,13 @@ def two_phase(args):
     cont = get_solver("slp", gradient="forward", move_limits=(0.1, 0.1), **THESIS,
                       **VARIANTS[variant]).solve(model.problem(THESIS_X0),
                                                  x0=np.full(10, THESIS_X0), maxiter=100, seed=0)
-    slp_analyses = model.n_analyses
+    slp_analyses = cont.n_evals
     start = nearest(cont.x)
     res = get_solver(name, **options).solve(model.problem(THESIS_X0, THESIS_CATALOG), x0=start,
                                             seed=seed, maxiter=maxiter)
     return dict(variant=variant, setting=setting, seed=seed, slp_mass=cont.f,
                 start_mass=model.weight(start), mass=res.f, feasible=res.feasible,
-                slp_analyses=slp_analyses, analyses=model.n_analyses,
+                slp_analyses=slp_analyses, analyses=slp_analyses + res.n_evals,
                 secs=time.perf_counter() - t0,
                 dev=float(np.max(np.abs(res.x - THESIS_DISCRETE_AREAS))))
 
@@ -292,7 +292,7 @@ def discrete_runs(continuous):
 
     def report(name, res, model, secs):
         dev = np.max(np.abs(res.x - THESIS_DISCRETE_AREAS))
-        print(f"{name:28}{res.f:9.2f}{model.n_analyses:9d}{secs:8.1f}{str(res.feasible):>6}"
+        print(f"{name:28}{res.f:9.2f}{res.n_evals:9d}{secs:8.1f}{str(res.feasible):>6}"
               f"  {dev:7.1f}")
 
     def solve(name, solver, start, seed=0, **kw):

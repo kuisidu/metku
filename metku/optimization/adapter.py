@@ -51,6 +51,7 @@ def function_set(problem, indices: Sequence[int] | None = None) -> FunctionSet:
         constraint_gradients=grads if any(g is not None for g in grads) else None,
         fixed_step=np.array([1.0 if isinstance(v, IntegerVariable) else np.nan
                              for v in variables]),
+        on_hit=getattr(problem.obj, "credit_hit", None),
     )
 
 
@@ -92,6 +93,11 @@ class DesignEvaluator:
     Designs are ranked feasibility first (Deb's rule): feasible ones by objective, infeasible
     ones by total violation. With a ``penalty(violations) -> float`` the rank is
     ``f + penalty`` instead and feasibility is only informational.
+
+    The memo saves time only: every call counts as one evaluation request (``n_requests``,
+    reported in ``OptimizationResult.n_evals``), also when the design was seen before. A solver
+    that already holds the evaluation of a design (an elite, a surviving parent) keeps it
+    itself and does not call again.
     """
 
     def __init__(self, problem, penalty=None) -> None:
@@ -99,6 +105,7 @@ class DesignEvaluator:
         self.senses = constraint_senses(problem)
         self.tol = problem.con_tol
         self.penalty = penalty
+        self.n_requests = 0
         self._cache: dict[bytes, Evaluation] = {}
 
     @property
@@ -107,9 +114,12 @@ class DesignEvaluator:
         return len(self._cache)
 
     def __call__(self, x: np.ndarray) -> Evaluation:
+        self.n_requests += 1
         key = np.asarray(x, dtype=float).tobytes()
         hit = self._cache.get(key)
         if hit is not None:
+            if self.fs.on_hit is not None:
+                self.fs.on_hit(x)
             return hit
         f, g = self.fs.evaluate(np.asarray(x, dtype=float))
         viol = violations(self.senses, g) if len(g) else np.zeros(0)
