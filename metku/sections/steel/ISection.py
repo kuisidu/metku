@@ -11,6 +11,7 @@ Hot-rolled I- and H-section
 """
 import math
 
+from metku.sections.drawing import OutlinePart, i_polygon
 from metku.sections.steel.steel_section import SteelSection
 from metku.sections.steel.catalogue import profile
 
@@ -369,133 +370,10 @@ class ISection(SteelSection):
 
     
 
-    def draw(self,axes=None,origin=[0,0],theta=0):
-        """ Draw the profile 
-            input:
-                axes .. matplotlib.axes.Axes object. If this is given,
-                        the profile will be drawn to that Axes
-                theta .. rotation (optional)
-        """
-        
-        if axes is None:
-            fig, ax = plt.subplots(1)
-        else:
-            ax = axes
-        
-        if theta != 0:
-            phi = np.radians(theta)
-            c, s = np.cos(phi), np.sin(phi)
-            R = np.array(((c,-s), (s, c)))
-        
-        lw = 1.5
-        
-        h = self.h
-        b = self.b
-        tf = self.tf
-        tw = self.tw
-        r = self.r
-        hw = self.hw
-                
-        xdata = [-0.5*tw-r,-0.5*b,-0.5*b,0.5*b,0.5*b,0.5*tw+r]
-        ydata = [-0.5*h+tf, -0.5*h+tf, -0.5*h,-0.5*h,-0.5*h+tf,-0.5*h+tf]
-        
-        if origin[0] != 0:
-            xdata = [x+origin[0] for x in xdata]
-        
-        if origin[1] != 0:
-            ydata = [y+origin[1] for y in ydata]
-        
-        if theta != 0:
-            xrot = [R.dot(np.array([x,y])) for x, y in zip(xdata,ydata)]
-            xdata = [x[0] for x in xrot]
-            ydata = [x[1] for x in xrot]
-        
-        bflange = mlines.Line2D(xdata,ydata,linewidth=lw,color='k')
-                
-        ax.add_line(bflange)
-        
-        # Bottom chamfers
-        if theta != 0:
-            x0 = tuple(R.dot(np.array([0.5*tw+r,-0.5*self.hw])))
-        else:
-            x0 = (0.5*tw+r+origin[0],-0.5*self.hw+origin[1])
-                
-        x1 = (-(0.5*tw+r)+origin[0],x0[1])        
-        
-        
-        br_corner = patches.Arc(x0,2*r,2*r,0,180+theta,270+theta,linewidth=lw,zorder=4,color='k')
-        bl_corner = patches.Arc(x1,2*r,2*r,0,270+theta,360+theta,linewidth=lw,zorder=4,color='k')
-        
-        ax.add_patch(br_corner)
-        ax.add_patch(bl_corner)
-        
-    
-        #ax.plot(0.5*tw+r,-0.5*self.hw,'bo')
-        
-        top_x_data = xdata
-        top_y_data = [0.5*h-tf, 0.5*h-tf, 0.5*h,0.5*h,0.5*h-tf,0.5*h-tf]        
-        
-        if origin[1] != 0:
-            top_y_data = [y+origin[1] for y in top_y_data]
-        
-        tflange =  mlines.Line2D(top_x_data,top_y_data,linewidth=lw,color='k')
-        ax.add_line(tflange)
-        
-        
-        
-        # Top chamfers
-        tr_corner = patches.Arc((0.5*tw+r+origin[0],0.5*hw+origin[1]),2*r,2*r,0,90,180,zorder=4,color='k',linewidth=lw)
-        tl_corner = patches.Arc((-0.5*tw-r+origin[0],0.5*hw+origin[1]),2*r,2*r,0,0,90,zorder=4,color='k',linewidth=lw)
-        
-        ax.add_patch(tr_corner)
-        ax.add_patch(tl_corner)
-        
-        # Draw web
-        xweb_l = [-0.5*tw+origin[0],-0.5*tw+origin[0]]
-        yweb = [-0.5*hw+origin[1],0.5*hw+origin[1]]
-        
-        if theta != 0:
-            web_rot = [R.dot(np.array([x,y])) for x, y in zip(xweb_l,yweb)]
-            xweb_l = [x[0] for x in web_rot]
-            yweb_l = [x[1] for x in web_rot]
-        else:
-            yweb_l = yweb
-        
-        lweb = mlines.Line2D(xweb_l,yweb_l,linewidth=lw,color='k')
-        ax.add_line(lweb)
-        
-        xweb_r = [0.5*tw+origin[0],0.5*tw+origin[0]]
-        
-        rweb = mlines.Line2D(xweb_r,yweb,linewidth=lw,color='k')
-        ax.add_line(rweb)
-        
-        """
-        verts = [(0,0),
-                 (1,0),
-                 (0,1)]
-        
-        codes = [mpath.Path.]
-        
-        Iprof_path = mpath.Path(verts,codes)
-        
-        
-        Iprof = patches.PathPatch(Iprof_path,facecolor="none",lw=1.5)
-        ax.add_patch(Iprof)
-        """
-        
-        #ax.add_patch(bot_flange)
-        #ax.add_patch(web)
-        #ax.add_patch(top_flange)
-        #ax.set_xlim(-0.5*b, 0.5*b)
-        #ax.set_ylim(-0.5*h, 0.5*h)
-        
-        if axes is  None:
-            ax.set_xlim(-b, b)
-            ax.set_ylim(-h, h)
-        
-            ax.set_aspect('equal')
-        
-        return ax
+    def outline(self):
+        """ Outline of the rolled I section (flanges, web and root radius) """
+        return [OutlinePart([i_polygon(self.h, self.b, self.tf, self.b, self.tf, self.tw, self.r)],
+                            label=repr(self))]
             
 
 class IPE(ISection):

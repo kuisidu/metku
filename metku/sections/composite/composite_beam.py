@@ -16,6 +16,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 
+from metku.sections.drawing import OutlinePart, SectionDrawing, draw_parts, rectangle
+
     
 
 class ConcreteSlab:
@@ -48,22 +50,15 @@ class ConcreteSlab:
         """ Weight of the slab """
         return (self.material.density+1)*self.hc*1e-3
         
-    def draw(self,axes=None,y0=0,width=100):
+    def outline(self, y0=0, width=100):
+        """ Slab as an OutlinePart list, bottom at ``y0`` """
+        return [OutlinePart([rectangle(-0.5*width, y0, 0.5*width, y0+self.hc)], kind="concrete",
+                            label="slab")]
+
+    def draw(self, axes=None, y0=0, width=100):
         """ Draw slab """
-        if axes is None:
-            fig, ax = plt.subplots(1)
-        else:
-            ax = axes
-        
-        
-        
-        slab = patches.Rectangle((-0.5*width, y0), width=width,
-                                       height=self.hc, hatch='\\')
-        
-        ax.add_patch(slab)
-        
-        
-    
+        return draw_parts(self.outline(y0, width), axes)
+
 class CompositeSlab:
     """ Simple composite slab with rectangular cross-section
         
@@ -95,25 +90,18 @@ class CompositeSlab:
         """ Weight of the concrete """
         return (self.material.density+1)*self.h*1e-3
     
-    def draw(self,axes=None,y0=0,width=100):
-        """ Draw slab """
-        if axes is None:
-            fig, ax = plt.subplots(1)
-        else:
-            ax = axes
-        
-        
-        
-        slab_steel = patches.Rectangle((-0.5*width, y0), width=width,
-                                       height=self.ha, fill=False)
-        
-        slab_concrete = patches.Rectangle((-0.5*width, y0+self.ha), width=width,
-                                       height=self.hc, hatch='\\')
-        ax.add_patch(slab_steel)
-        ax.add_patch(slab_concrete)
-        
+    def outline(self, y0=0, width=100):
+        """ Steel deck and concrete as OutlinePart list, bottom at ``y0`` """
+        return [OutlinePart([rectangle(-0.5*width, y0, 0.5*width, y0+self.ha)], label="deck"),
+                OutlinePart([rectangle(-0.5*width, y0+self.ha, 0.5*width, y0+self.ha+self.hc)],
+                            kind="concrete", label="concrete")]
 
-class CompositeIBeam:
+    def draw(self, axes=None, y0=0, width=100):
+        """ Draw slab """
+        return draw_parts(self.outline(y0, width), axes)
+
+
+class CompositeIBeam(SectionDrawing):
     """ Class for composite beams with an I section as
         steel part and a slab (composite or concrete) on top
     """
@@ -422,80 +410,12 @@ class CompositeIBeam:
         
         return self.steel.shear_force_resistance()
     
-    def draw(self):
-        """ Draw the profile             
-        """
-        
-        fig, ax = plt.subplots(1)
+    def outline(self):
+        """ Steel section plus slab (effective width beff) on top of it """
+        return (self.steel.outline()
+                + self.slab.outline(y0=0.5*self.steel.h, width=self.beff))
 
-        beff = self.beff
+    def centroid_offset(self):
+        """ Elastic centroid relative to the mid-depth of the steel section """
+        return 0.5*self.steel.h + self.slab.h - self.centroid()
 
-        self.steel.draw(axes=ax)        
-                    
-        
-        
-        self.slab.draw(axes=ax,y0=0.5*self.steel.h,width=beff)    
-            
-        yel = 0.5*self.steel.h + self.slab.h-self.centroid()
-        ypl = 0.5*self.steel.h + self.slab.h-self.plastic_neutral_axis()      
-        
-                        
-        plt.plot(0.0, yel, 'or')
-        plt.plot(0.0, ypl, 'db')
-    
-        """
-        tflange =  mlines.Line2D(top_x_data,top_y_data,linewidth=lw)
-        ax.add_line(tflange)
-        
-        
-        # Top chamfers
-        tr_corner = patches.Arc((0.5*tw+r,0.5*hw),2*r,2*r,0,90,180)
-        tl_corner = patches.Arc((-0.5*tw-r,0.5*hw),2*r,2*r,0,0,90)
-        
-        ax.add_patch(tr_corner)
-        ax.add_patch(tl_corner)
-        
-        # Draw web
-        xweb_l = [-0.5*tw,-0.5*tw]
-        yweb = [-0.5*hw,0.5*hw]
-        
-        if theta is not 0:
-            web_rot = [R.dot(np.array([x,y])) for x, y in zip(xweb_l,yweb)]
-            xweb_l = [x[0] for x in web_rot]
-            yweb_l = [x[1] for x in web_rot]
-        else:
-            yweb_l = yweb
-        
-        lweb = mlines.Line2D(xweb_l,yweb_l,linewidth=lw)
-        ax.add_line(lweb)
-        
-        xweb_r = [0.5*tw,0.5*tw]
-        
-        rweb = mlines.Line2D(xweb_r,yweb,linewidth=lw)
-        ax.add_line(rweb)
-        """
-        
-        """
-        verts = [(0,0),
-                 (1,0),
-                 (0,1)]
-        
-        codes = [mpath.Path.]
-        
-        Iprof_path = mpath.Path(verts,codes)
-        
-        
-        Iprof = patches.PathPatch(Iprof_path,facecolor="none",lw=1.5)
-        ax.add_patch(Iprof)
-        """
-        
-        #ax.add_patch(bot_flange)
-        #ax.add_patch(web)
-        #ax.add_patch(top_flange)
-        #ax.set_xlim(-0.5*b, 0.5*b)
-        #ax.set_ylim(-0.5*h, 0.5*h)
-         
-        ax.set_xlim(-0.5*beff, 0.5*beff)
-        ax.set_ylim(-0.5*self.steel.h, 0.5*self.steel.h+self.slab.h)
-        
-        ax.set_aspect('equal')

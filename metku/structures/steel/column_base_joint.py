@@ -880,7 +880,7 @@ class ColumnBase:
         fig, ax = plt.subplots(1,2)
         ymax = 150
         
-        self.column.draw(axes=ax[1])
+        self.column.draw(ax=ax[1])
         
         # Side view:
         # Origin is located at the bottom of the steel profile center line

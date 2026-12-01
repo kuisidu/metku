@@ -19,9 +19,10 @@ import matplotlib.patches as patches
 
 
 from metku.sections.design_codes import get_design_code
+from metku.sections.drawing import OutlinePart, SectionDrawing, circle
     
 
-class ConcreteFilledTube:
+class ConcreteFilledTube(SectionDrawing):
     """ Class for composite columns that are concrete filled tubes
     """
     
@@ -616,23 +617,11 @@ class ConcreteFilledTube:
         
         
     
-    def draw(self):
-        """ Draw the profile             
-        """
-        
-        fig, ax = plt.subplots(1)
-
-        self.steel.draw(axes=ax)        
-                    
-        # Draw rebar
-        r = self.rebar.r        
-        
-        xy = np.array((self.rebar_pos))
-        
-        dxy = np.array([[1,1],[-1,1],[-1,-1],[1,-1]])
-        
-        for xyloc in dxy:
-            ax.add_patch(patches.Circle(tuple(xyloc*xy),r))
-        
-        
-        ax.set_aspect('equal')
+    def outline(self):
+        """ Steel tube plus the four corner rebars """
+        parts = self.steel.outline()
+        if self.rebar is not None:
+            x, y = self.rebar_pos
+            parts += [OutlinePart([circle(sx*x, sy*y, self.rebar.r, 16)], kind="rebar", label="rebar")
+                      for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+        return parts

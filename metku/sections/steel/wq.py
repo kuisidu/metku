@@ -10,6 +10,7 @@ WQ sections (welded box beam)
 @author: kmela
 """
 
+from metku.sections.drawing import OutlinePart, rectangle
 from metku.sections.steel.steel_section import SteelSection
 
 import matplotlib.pyplot as plt
@@ -296,53 +297,20 @@ class WQSection(SteelSection):
                     self.Aw*(self.bt+self.tw)
         return Wpl
     
-    def draw(self,axes=None,origin=[0,0],plot_centroid=False,
-             plot_plastic_centroid=False):
-        """ Draw the profile 
-            input:
-                axes .. matplotlib.axes.Axes object. If this is given,
-                        the profile will be drawn to that Axes
-                theta .. rotation (optional)
-        """
-        
-        if axes is None:
-            fig, ax = plt.subplots(1)
-        else:
-            ax = axes
-        
-        # create section parts
-        bot_flange = patches.Rectangle((0,0),width=self.bb,height=self.tb,\
-                                       fill=False, hatch='\\')
-        web1 = patches.Rectangle((self.lip,self.tb),width=self.tw,height=self.h,\
-                                 fill=False, hatch='\\')
-        web2 = patches.Rectangle((self.bb-self.lip-self.tw,self.tb),\
-                                 width=self.tw,height=self.h,\
-                                 fill=False, hatch='\\')
-        top_flange = patches.Rectangle((self.lip+self.tw,self.hw+self.tb),\
-                                       width=self.bt,height=self.tt,\
-                                       fill=False, hatch='\\')
-        ax.add_patch(bot_flange)
-        ax.add_patch(web1)
-        ax.add_patch(web2)
-        ax.add_patch(top_flange)
-        ax.set_xlim((0,self.bb))
-        ax.set_ylim((0,self.tb+self.h))
-        
-        if plot_centroid:
-            zel = self.elastic_neutral_axis()
-            ax.plot(0.5*self.bb,zel,'or')
-        
-        if plot_plastic_centroid:
-            dpl = self.plastic_neutral_axis()        
-        
-            ax.plot(0.5*self.bb,self.tb+self.hw-dpl,'db')
-        
-        plt.show()
-        # bottom flange coordinates
-        #bf_xy = [[0,0],[self.bb,0.0],[self.bb,self.tb],[0,self.tb]]
-        
-        return ax
-        
+    def outline(self):
+        """ Outline of the WQ section: bottom flange, two webs and the top flange between them """
+        h_tot = self.h + self.tb
+        y0 = -0.5 * h_tot
+        xw = 0.5 * (self.bt + self.tw)
+        parts = [rectangle(-0.5 * self.bb, y0, 0.5 * self.bb, y0 + self.tb),
+                 rectangle(-xw - 0.5 * self.tw, y0 + self.tb, -xw + 0.5 * self.tw, y0 + h_tot),
+                 rectangle(xw - 0.5 * self.tw, y0 + self.tb, xw + 0.5 * self.tw, y0 + h_tot),
+                 rectangle(-0.5 * self.bt, y0 + h_tot - self.tt, 0.5 * self.bt, y0 + h_tot)]
+        return [OutlinePart([ring], label=repr(self)) for ring in parts]
+
+    def centroid_offset(self):
+        """ Elastic centroid relative to mid-depth """
+        return self.elastic_neutral_axis() - 0.5 * (self.h + self.tb)
 
 if __name__ == '__main__':
     p = WQSection(390, 10, [200,400], [20,25])

@@ -18,6 +18,7 @@ import matplotlib.patches as patches
 import matplotlib.lines as mlines
 
 
+from metku.sections.drawing import OutlinePart, rounded_rectangle
 from metku.sections.steel.steel_section import SteelSection
 
 
@@ -246,87 +247,13 @@ class RHS(SteelSection):
 
         return MNRd
     
-    def draw(self,axes=None,theta=0):
-        """ Draw the profile 
-            input:
-                axes .. matplotlib.axes.Axes object. If this is given,
-                        the profile will be drawn to that Axes
-                theta .. rotation (optional)
-        """
-        
-        if axes is None:
-            fig, ax = plt.subplots(1)
-        else:
-            ax = axes
-        
-        if theta != 0:
-            phi = np.radians(theta)
-            c, s = np.cos(phi), np.sin(phi)
-            R = np.array(((c,-s), (s, c)))
-        
-        lw = 1.5
-        col = 'b'
-        
-        h = self.H
-        b = self.B
-        t = self.T
-        r = self.R
-        
-        # Draw webs
-        y_web = [-0.5*h+r,0.5*h-r]                            
-        ax.vlines([-0.5*b,-0.5*b+t,0.5*b-t,0.5*b],y_web[0],y_web[1],colors='b',linewidth=lw)
-        
-        # Draw flanges
-        x_flange = [-0.5*b+r,0.5*b-r]
-        y_top = [0.5*h,0.5*h-t]
-        y_bottom = [-0.5*h,-0.5*h+t]
-        y_flanges = y_top + y_bottom
-        
-        ax.hlines(y_flanges,x_flange[0],x_flange[1],colors='b',linewidth=lw)
-        
-        # Draw corners
-        # Upper left corner
-        x_up_left = (-0.5*b+r,0.5*h-r)
-        
-        up_left_corner_in = patches.Arc(x_up_left,2*(r-t),2*(r-t),0,90,180,color=col,linewidth=lw)
-        up_left_corner_out = patches.Arc(x_up_left,2*r,2*r,0,90,180,color=col,linewidth=lw)
-        
-        ax.add_patch(up_left_corner_in)
-        ax.add_patch(up_left_corner_out)
-        
-        x_bot_left = (-0.5*b+r,-0.5*h+r)
-        
-        bot_left_corner_in = patches.Arc(x_bot_left,2*(r-t),2*(r-t),0,180,270,color=col,linewidth=lw)
-        bot_left_corner_out = patches.Arc(x_bot_left,2*r,2*r,0,180,270,color=col,linewidth=lw)
-        
-        ax.add_patch(bot_left_corner_in)
-        ax.add_patch(bot_left_corner_out)
-                            
-        # Upper left corner
-        x_up_right = (0.5*b-r,0.5*h-r)
-        
-        up_right_corner_in = patches.Arc(x_up_right,2*(r-t),2*(r-t),0,0,90,color=col,linewidth=lw)
-        up_right_corner_out = patches.Arc(x_up_right,2*r,2*r,0,0,90,color=col,linewidth=lw)
-        
-        ax.add_patch(up_right_corner_in)
-        ax.add_patch(up_right_corner_out)
-        
-        
-        x_bot_right = (0.5*b-r,-0.5*h+r)
-        
-        bot_right_corner_in = patches.Arc(x_bot_right,2*(r-t),2*(r-t),0,270,360,color=col,linewidth=lw)
-        bot_right_corner_out = patches.Arc(x_bot_right,2*r,2*r,0,270,360,color=col,linewidth=lw)
-        
-        ax.add_patch(bot_right_corner_in)
-        ax.add_patch(bot_right_corner_out)
-        
-        
-        a = 0.1
-        
-        ax.set_xlim(-(0.5+a)*b, (0.5+a)*b)
-        ax.set_ylim(-(0.5+a)*h, (0.5+a)*h)
-        
-        ax.set_aspect('equal')
+    def outline(self):
+        """ Outline of the hollow section: outer ring with corner radius R and inner ring R - T """
+        t, r = self.T, self.R
+        rings = [rounded_rectangle(self.B, self.H, r)]
+        if 2 * t < min(self.B, self.H):
+            rings.append(rounded_rectangle(self.B - 2 * t, self.H - 2 * t, max(r - t, 0.0)))
+        return [OutlinePart(rings, label=repr(self))]
     
     def abaqus(self,filename,matname='Steel',setname='Set-1',open_type='w'):
         """ Writes section data for exporting to abaqus """

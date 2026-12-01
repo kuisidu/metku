@@ -1011,7 +1011,7 @@ class EndPlateJoint:
         ax_front.add_patch(plate_front)
         
         # Draw beam profile
-        self.beam.draw(axes=ax_front,origin=[x_offset,self.ebottom+0.5*h_b])
+        self.beam.draw(ax=ax_front,origin=[x_offset,self.ebottom+0.5*h_b])
         
         # Draw bolt rows
         for row in self.bolt_rows:

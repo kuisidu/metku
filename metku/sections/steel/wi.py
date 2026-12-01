@@ -15,6 +15,7 @@ import matplotlib.patches as patches
 import matplotlib.pyplot as plt
 import numpy as np
 
+from metku.sections.drawing import OutlinePart, i_polygon
 from metku.sections.steel.steel_section import SteelSection
 
 
@@ -921,37 +922,14 @@ class WISection(SteelSection):
     
         return FRd
 
-    def draw(self, name=""):
-        """ Draw the profile """
-        fig, ax = plt.subplots(1)
+    def outline(self):
+        """ Outline of the welded I section (no root radius) """
+        return [OutlinePart([i_polygon(self.h, self.bt, self.tt, self.bb, self.tb, self.tw)],
+                            label=repr(self))]
 
-        # create section parts
-        bot_flange = patches.Rectangle((-0.5 * self.bb, 0), width=self.bb,
-                                       height=self.tb, fill=False, hatch='\\')
-        web = patches.Rectangle((-0.5 * self.tw, self.tb), width=self.tw,
-                                height=self.hw, fill=False, hatch='\\')
-
-        top_flange = patches.Rectangle((-0.5 * self.bt, self.h - self.tt),
-                                       width=self.bt, height=self.tt,
-                                       fill=False, hatch='\\')
-        ax.add_patch(bot_flange)
-        ax.add_patch(web)
-        ax.add_patch(top_flange)
-        ax.set_xlim(-0.5 * max(self.b), 0.5 * max(self.b))
-        ax.set_ylim(0, self.h)
-
-        zel = self.elastic_neutral_axis()
-        dpl = self.plastic_neutral_axis()
-
-        plt.plot(0.0, zel, 'or')
-        plt.plot(0.0, dpl, 'db')
-
-        ax.set_aspect('equal')
-
-        plt.show()
-        # figure_file_name = "sample"
-
-        # plt.savefig('testi' + 'plot.png')
+    def centroid_offset(self):
+        """ Elastic centroid relative to mid-depth """
+        return self.elastic_neutral_axis() - 0.5 * self.h
 
     def draw_eff(self, psi: float = -1):
         """ Draw effective cross-section """

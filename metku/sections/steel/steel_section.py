@@ -24,6 +24,7 @@ import numpy as np
 
 from metku.common.edition import EurocodeGen
 from metku.sections.design_codes import SteelSectionCode, get_design_code
+from metku.sections.drawing import SectionDrawing
 from metku.materials.steel_data import Steel
 
 
@@ -34,7 +35,7 @@ warnings.simplefilter("once", UserWarning)
 INFEASIBLE = 999
 
 
-class SteelSection(metaclass=ABCMeta):
+class SteelSection(SectionDrawing, metaclass=ABCMeta):
     code_edition = EurocodeGen.GEN1
     """ Base class for cross-sections (first generation Eurocodes, EN 1993-1-1:2005+AC:2006)
     

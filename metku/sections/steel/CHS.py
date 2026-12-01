@@ -14,6 +14,7 @@ import math
 
 import numpy as np
 
+from metku.sections.drawing import OutlinePart, circle
 from metku.sections.steel.steel_section import SteelSection
 
 import warnings
@@ -82,6 +83,14 @@ class CHS(SteelSection):
     def torsion_modulus(self):
         """ Torsion modulus Wt = It / (D/2) """
         return self.torsion_constant()/(0.5*self.D)
+
+    def outline(self):
+        """ Outline of the tube: outer and inner circle """
+        r, t = 0.5*self.D, self.T
+        rings = [circle(0.0, 0.0, r)]
+        if t < r:
+            rings.append(circle(0.0, 0.0, r - t))
+        return [OutlinePart(rings, label=repr(self))]
 
     def web_class_bend(self, verb=False):
         r = self.D/self.T

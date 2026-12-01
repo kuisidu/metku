@@ -14,6 +14,7 @@ from scipy import integrate
 
 from metku.common.edition import EurocodeGen
 from metku.sections.design_codes import FireProtectionLike as FireProtection, get_design_code
+from metku.sections.drawing import OutlinePart, SectionDrawing, centred_rectangle
 from metku.materials.timber_data import Timber, T
 
 import matplotlib.pyplot as plt
@@ -28,10 +29,14 @@ else:
     list_out = list[float]
 
 
-class TimberSection:
+class TimberSection(SectionDrawing):
     """Timber cross-section (first generation Eurocodes, EN 1995-1-1/-1-2 gen1 modules)."""
 
     code_edition = EurocodeGen.GEN1
+
+    def outline(self):
+        """Rectangle B x H (the residual section when a fire duration ``R`` is set)."""
+        return [OutlinePart([centred_rectangle(self.B, self.H)], kind="timber", label=repr(self.material))]
 
     def __init__(self, B: (int, float), H: (int, float), material: T=T.GL30c,
                  fire_protection_right: FireProtection = None, fire_protection_left: FireProtection = None,
