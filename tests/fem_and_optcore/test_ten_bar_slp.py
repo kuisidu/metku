@@ -12,7 +12,8 @@ warnings.filterwarnings("ignore")
 
 from metku.optimization.solvers import get_solver
 from metku.optimization_problems.ten_bar import (A_MAX, A_MIN, PUBLISHED_AREAS, PUBLISHED_WEIGHT,
-                                                 THESIS_CATALOG, THESIS_DISCRETE_AREAS,
+                                                 THESIS_AS_PRINTED, THESIS_CATALOG,
+                                                 THESIS_DISCRETE_AREAS,
                                                  THESIS_DISCRETE_MASS, THESIS_SI, THESIS_SLP_AREAS,
                                                  THESIS_SLP_MASS, THESIS_X0, TenBarModel)
 
@@ -109,3 +110,36 @@ def test_thesis_config_raami_adapter_agrees_with_framefem():
     raami = TenBarModel.create("raami", THESIS_SI).response(areas)
     assert raami[0] == pytest.approx(fem[0], rel=1e-8)
     assert raami[1] == pytest.approx(fem[1], rel=1e-8, abs=1e-10)
+
+
+def test_figure_values_as_printed_do_not_reproduce_the_thesis_tables():
+    """Fig. 5.1 prints F = 44.537 kN and rho = 2720 kg/m^3. At the thesis areas these give
+    1.7 % lower masses (rho) and a displacement limit that is 90 % slack (F), while the thesis
+    masses and the active u_y2 limit need 444.82 kN and 2768 kg/m^3 (THESIS_SI)."""
+    printed = TenBarModel.create("framefem", THESIS_AS_PRINTED)
+    used = TenBarModel.create("framefem", THESIS_SI)
+    for areas, mass in ((THESIS_SLP_AREAS, THESIS_SLP_MASS),
+                        (THESIS_DISCRETE_AREAS, THESIS_DISCRETE_MASS)):
+        assert printed.weight(areas) == pytest.approx(mass * 2720 / 2768, rel=1e-5)
+        assert printed.max_violation(areas) == 0.0
+        assert printed.constraint_values(areas).max() == pytest.approx(-0.9, abs=1e-3)
+        assert printed.active_constraints(areas) == []
+        # the displacements scale with F, the stresses too
+        assert np.abs(printed.response(areas)[1]).max() == pytest.approx(
+            np.abs(used.response(areas)[1]).max() * 44.537 / 444.82, rel=1e-8)
+
+
+def test_discrete_vns_from_the_rounded_slp_point_reaches_the_thesis_discrete_optimum(seed=0):
+    """Thesis two-phase scheme: the SLP optimum rounded to the catalogue (2511.17 kg) is one
+    catalogue step (A4) from the 2489.95 kg optimum, which the basic VNS finds in about 1000
+    analyses."""
+    catalog = np.array(THESIS_CATALOG)
+    start = catalog[np.argmin(np.abs(catalog[None] - np.array(THESIS_SLP_AREAS)[:, None]), axis=1)]
+    model = TenBarModel.create("framefem", THESIS_SI)
+    assert model.weight(start) == pytest.approx(2511.17, abs=0.01)
+    res = get_solver("discrete-vns", step_length=1, max_neighbourhood=4).solve(
+        model.problem(THESIS_X0, THESIS_CATALOG), x0=start, seed=seed, maxiter=100)
+    assert res.feasible
+    assert res.f == pytest.approx(THESIS_DISCRETE_MASS, abs=0.01)
+    assert res.x == pytest.approx(THESIS_DISCRETE_AREAS)
+    assert model.n_analyses < 2500

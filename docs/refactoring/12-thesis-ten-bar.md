@@ -1,7 +1,7 @@
-# The thesis 10-bar truss (Huusko, Sec. 5.1) with the new optimization core
+﻿# The thesis 10-bar truss (Huusko, Sec. 5.1) with the new optimization core
 
 Reproduce: `python examples/ten_bar_thesis.py [--no-raami] [--no-discrete]` (run with the repo on
-`PYTHONPATH`; about 3 min with the discrete part). Model: `metku.optimization_problems.ten_bar`
+`PYTHONPATH`; about 8 min with 4 workers incl. the multi-start and two-phase studies; `--workers`, `--starts`, `--no-*` options). Model: `metku.optimization_problems.ten_bar`
 (`TenBarConfig`, preset `THESIS_SI`, `THESIS_CATALOG`, thesis reference areas). Tests:
 `tests/fem_and_optcore/test_ten_bar_slp.py` (thesis section). Plot (move-limit study, Fig. 5.2):
 `ten_bar_thesis_convergence.png` in the session `files/` folder.
@@ -80,58 +80,95 @@ The current SLP has a Powell penalty update and per-variable adaptive move limit
 only-increasing penalty; `adaptive_limits=False` the fixed limits. The thesis solver itself is not
 available, so these variants are the closest reproduction.
 
-## Move-limit study (Fig. 5.2): m in {0.05, 0.1, 0.2}, 5 seeded random starts, 100 iterations
+## Literal Fig. 5.1 values (F = 44.537 kN, rho = 2720) against the thesis tables
 
-Starts: `numpy.random.default_rng(0).uniform(1044.9, 21607.5, (5, 10))`, forward gradient,
-framefem. Plot: top row mass, bottom row maximum violation (dotted: 2487.01 kg and 1e-4); left the
-default solver, right the legacy variant.
+The PDF (Fig. 5.1, p. 27) prints exactly these numbers, so the thesis tables were evidently made
+with the imperial data (100 kip, 0.1 lb/in^3). `THESIS_AS_PRINTED` keeps the literal values; at the thesis
+areas it gives (test `test_figure_values_as_printed_do_not_reproduce_the_thesis_tables`):
 
-| variant | m | final mass [kg] over the 5 starts | iterations | feasible |
+| areas | mass [kg] literal | mass [kg] reproduced (F = 444.82 kN, 2768) | thesis | max g literal | max g reproduced |
+|---|---|---|---|---|---|
+| thesis SLP | 2443.89 | 2487.01 | 2487.01 | -0.900 (no constraint active) | -5.7e-5 (uy2) |
+| discrete optimum | 2446.77 | 2489.95 | 2489.95 | -0.900 | -3.2e-4 (uy2) |
+
+No constraint is violated under the literal spec, but all are 90 % slack, so the printed
+optimum would be a cheaper design at the lower bound area, not 2487.01 kg.
+
+## Thesis-faithful SLP (forward gradient, m = 0.1, <= 100 iterations, from 12835.5)
+
+| run | mass [kg] | iters | analyses | max viol | stop |
+|---|---|---|---|---|---|
+| thesis | 2487.01 | - | 3900 | <= 1e-4 | - |
+| legacy (monotone, fixed limits) | 2486.72 | 53 | 373 | 7.7e-5 | step < tol |
+| default | 2486.80 | 67 | 507 | 4.2e-5 | step < tol |
+| legacy, forced to 100 (`x_tol=0`) | 2486.72 | 59 | 380 | 7.7e-5 | move limits exhausted |
+| default, forced to 100 | 2486.80 | 75 | 516 | 4.2e-5 | move limits exhausted |
+
+Per-bar difference to the thesis SLP areas [%], A1..A10: legacy -0.23, 0, +0.81, +1.08, 0, 0,
++0.45, -0.73, -0.37, 0; default -0.34, 0, +1.32, +0.53, 0, 0, -0.12, -0.93, +0.08, 0. Bars
+2, 5, 6, 10 at the lower bound as in the thesis. Neither variant uses the full 100 iterations
+(the limits shrink to zero first). The thesis mass 2487.01 is 5.7e-5 inside the limit, the runs
+end up to 8e-5 outside it (acceptance tolerance), hence 0.01 % lower mass.
+
+## Multi-start study (Fig. 5.2): m in {0.05, 0.1, 0.2}, 20 seeded random starts, 100 iterations
+
+Fig. 5.2 (p. 28) shows about 100 runs per limit from random starts, start masses roughly
+400-5000 kg; the draw is not specified. Here: `default_rng(0).uniform(1044.9, 21607.5, (N, 10))`,
+forward gradient. "Optimum" = feasible and within 0.5 % of 2487.01 kg. Times are medians per run
+(4 worker processes on a shared machine, so noisy).
+
+| variant | m | optimum | infeasible at end | feasible but still creeping at 100 | iters (median) | analyses (median) | time [s] |
+|---|---|---|---|---|---|---|---|
+| default | 0.05 | 100 % | 0 % | 0 % | 70 | 584 | 1.9 |
+| default | 0.1 | 100 % | 0 % | 0 % | 66 | 506 | 1.7 |
+| default | 0.2 | 100 % | 0 % | 0 % | 67 | 492 | 1.8 |
+| legacy | 0.05 | 30 % | 0 % | 70 % | 100 | 951 | 3.2 |
+| legacy | 0.1 | 85 % | 0 % | 15 % | 66 | 522 | 1.8 |
+| legacy | 0.2 | 100 % | 0 % | 0 % | 56 | 386 | 1.3 |
+
+A 100-start run (earlier, same code) gave the same picture: default 100 % at all three limits;
+legacy 34 % / 66 % / 96 % at m = 0.05 / 0.1 / 0.2. Plot: `ten_bar_thesis_convergence.png`
+(mass and violation per run; left default, right legacy; x = ended infeasible) and
+`ten_bar_thesis_multistart_summary.png`.
+
+Compared with Fig. 5.2: "almost always reaches the optimum" holds for the default solver (and
+for the legacy one at m = 0.2); about 25 % infeasible stuck runs at m = 0.2 are **not reproduced**
+(0 of 20 and 0 of 100 here). The thesis runs there stop at iteration 37-57 at masses 1000-1700 kg,
+below the optimum, so the thesis solver converged to a different (infeasible) KKT-like point
+that this LP / filter does not produce; the thesis solver is not available, so the cause is not
+determined. The legacy variant's creeping at small m (monotone penalty rejects steps and the
+limits collapse) is not seen in the thesis either, which converges within 40 iterations for
+m = 0.05, so the default solver is the closer match there.
+
+## Two-phase SLP + VNS (thesis: 2489.95 kg, 6130 +- 560 analyses), 10 seeds
+
+Continuous SLP (100 iterations max) -> nearest catalogue values (2511.17 kg, feasible) -> VNS on
+the 42-value catalogue, started at the rounded point. One model object counts distinct designs
+over both phases ("total" includes the SLP phase: 373 legacy, 507 default).
+
+| second phase | found 2489.95 | worst [kg] | total analyses, default SLP (mean +- sd) | time [s], default |
 |---|---|---|---|---|
-| default | 0.05 | 2486.71-2486.85 | 58-85 | 5/5 |
-| default | 0.1 | 2486.73-2486.83 | 63-75 | 5/5 |
-| default | 0.2 | 2486.72-2486.84 | 59-82 | 5/5 |
-| legacy | 0.05 | 3043, 2486.76, 2771, 2486.87, 2909 | 60-100 (4 hit the limit, 3 of them far from the optimum and still creeping) | 5/5 |
-| legacy | 0.1 | 2486.73-2486.85 | 55-90 | 5/5 |
-| legacy | 0.2 | 2486.72-2486.79 (4), 2498.25 (1, hit the limit) | 52-100 | 5/5 |
+| DiscreteVNS, 50 shakes | 8/10 | 2490.39 | 1444 +- 77 | 1.9 |
+| DiscreteVNS, 200 shakes | 10/10 | 2489.95 | 3354 +- 162 | 5.1 |
+| **DiscreteVNS, 100 shakes, neighbourhood <= 4** | **10/10** | 2489.95 | **1528 +- 141** | 2.3 |
+| DiscreteVNS, 100, <= 4, step 2 | 8/10 | 2490.39 | 2350 +- 150 | 3.4 |
+| VNS(GA 100), step 1, 50 it | 4/10 | 2497.57 | 5461 +- 1045 | 8.3 |
+| VNS(GA 100), step 1, 10 it | 10/10 | 2489.95 | 10152 +- 654 | 17.6 |
 
-Findings: the default solver converges from every random start for all three limits; the
-violation limit 1e-4 is reached after 15-45 iterations and the mass after 30-60. Thesis Fig. 5.2
-has m = 0.05 converging smoothly and m = 0.2 sticking in an infeasible local minimum in 25 % of
-the cases (crosses). Neither is reproduced as such: the legacy variant creeps for m = 0.05 (the
-inflated monotone penalty rejects steps and the limits collapse, the flaw fixed in document 11),
-so the thesis solver evidently was not plain monotone-penalty SLP either; and no run here
-stuck at an infeasible point for m = 0.2 (the sample is 5 starts, not the thesis's ~100, so a
-25 % rate cannot be excluded: 0 of 5 has about a 24 % chance at that rate). The early mass
-overshoot for the small limit (mass rising to 4700 kg) is the thesis's "reaches feasibility as
-quickly as possible".
-
-## Discrete runs (catalogue Table A.1, seeded, framefem)
-
-Two-stage procedure of the thesis: SLP optimum -> nearest catalogue value per bar (5.3) ->
-VNS with GA (pop 100, crossover 0.8, mutation 0.05) or MISLP. The rounded SLP point weighs 2511.17 kg
-(feasible).
-
-| method | mass [kg] | analyses | time [s] |
-|---|---|---|---|
-| thesis (SLP + VNS) | 2489.95 | 6130 +- 560 | - |
-| MISLP from x0 | 2614.81 | 78 | 0.6 |
-| MISLP from the rounded SLP | 2511.17 (no move) | 12 | 0.2 |
-| VNS(GA 100), step 1, seeds 0 / 1 / 2 | 2490.39 / 2497.57 / 2496.48 | 3941 / 4212 / 3971 | 18-19 |
-| VNS(GA 100), step 2, max_expansion 20, seeds 0 / 1 / 2 | 2493.33 / **2489.95** / 2490.39 | 7481 / 7985 / 7625 | 34-35 |
-| GA (pop 100) from x0, 300 iterations | 2647.94 | 3833 | 20 |
-
-The thesis optimum (the DLM / GA literature optimum) is found by one of six VNS runs
-(2489.95 kg, `max|dA|` = 0). The other VNS runs end 0.02-0.3 % above it (one at 0.3 %, 2497.57),
-feasible; the default neighbourhood (step 1, 10 enlargements) is too small, doubling it costs
-about twice the analyses. MISLP alone does not leave the rounded point (it stops after 12 analyses), and direct MISLP / GA stall far above. The thesis VNS found it from
-every start with 6130 +- 560 analyses; here 7500-8000 for the successful setting, so that result
-is not reproduced reliably. Not investigated further (VNS tuning is outside this task).
-
+The legacy SLP start gives the same masses and about 134 fewer analyses. Result: the thesis
+optimum 2489.95 kg (identical areas) is reproduced reliably, 10/10 seeds, by the basic
+`discrete-vns` with `step_length=1, max_neighbourhood=4` with about 1530 analyses in total,
+fewer than the thesis's 6130 +- 560 (analysis counting conventions may differ, see above). The
+GA-based VNS needs 5400-10000. No solver flaw was found; the tuning is only settings
+(test `test_discrete_vns_from_the_rounded_slp_point_reaches_the_thesis_discrete_optimum`). No
+core `TwoPhase` helper was added: the pipeline is 3 lines in the example (`two_phase`).
+Other discrete runs: MISLP from x0 2614.81 kg (78 analyses), MISLP from the rounded SLP
+2511.17 (no move, 12), GA from x0 2647.94 (3833, 300 it).
 ## Changes in the code
 
 - `ten_bar.py`: `TenBarConfig` (`IMPERIAL` default, `THESIS_SI`), generic displacement
   components, normalised constraints, optional catalogue (`problem(catalog=...)`); framefem and
   raami backends take the config. `TenBarModel.weight` is now an instance method.
+- THESIS_AS_PRINTED preset (documentation of Fig. 5.1 as printed).
 - SLP option `penalty_update` (`"powell"` default, `"monotone"` legacy). No other solver
   change; no flaw found in the solver by this study.

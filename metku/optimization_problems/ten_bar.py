@@ -84,6 +84,10 @@ IMPERIAL = TenBarConfig("imperial", 360.0, 1e4, 0.1, 100.0, 25.0, 2.0, 0.1, 40.0
 # docs/refactoring/12-thesis-ten-bar.md.
 THESIS_SI = TenBarConfig("thesis_si", 9144.0, 68950.0, 2768e-9, 444.82e3, 172.23, 50.8, 1044.9,
                          21607.5, normalized=True, dofs=("ux", "uy"))
+# Fig. 5.1 literally (F = 44.537 kN, rho = 2720 kg/m^3): kept for documentation only, it does not
+# reproduce the thesis tables (masses 1.7 % low, largest constraint value -0.90, i.e. 90 % slack).
+THESIS_AS_PRINTED = TenBarConfig("thesis_as_printed", 9144.0, 68950.0, 2720e-9, 44.537e3, 172.23,
+                                 50.8, 1044.9, 21607.5, normalized=True, dofs=("ux", "uy"))
 THESIS_CATALOG = (1044.9, 1161.0, 1283.55, 1373.85, 1535.1, 1689.9, 1696.35, 1857.6, 1889.85,
                   1993.05, 2018.85, 2180.1, 2238.15, 2289.75, 2341.35, 2476.8, 2496.15, 2502.6,
                   2696.1, 2721.9, 2896.05, 2960.55, 3096.0, 3205.65, 3302.4, 3702.3, 4656.9,
