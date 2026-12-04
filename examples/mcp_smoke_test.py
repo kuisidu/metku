@@ -119,7 +119,6 @@ async def run(params: StdioServerParameters, out: Path) -> list:
             sections_ok,
         )
 
-
         def props(x):
             assert _close(x.structuredContent["A_mm2"], 5381, 2e-3), x.structuredContent["A_mm2"]
             return f"A={x.structuredContent['A_mm2']:.0f} mm2; " + r.save_png(x, "ipe300.png")
@@ -170,7 +169,11 @@ async def run(params: StdioServerParameters, out: Path) -> list:
         )
 
         def fem3d(x):
-            return tip(x, "uy", -P * L**3 / (3 * E * IZ)) + "; " + tip(x, "uz", -P * L**3 / (3 * E * IY))
+            return (
+                tip(x, "uy", -P * L**3 / (3 * E * IZ))
+                + "; "
+                + tip(x, "uz", -P * L**3 / (3 * E * IY))
+            )
 
         await r.check(
             "FEM 3D cantilever vs PL^3/3EI (both axes)",
@@ -209,7 +212,12 @@ async def run(params: StdioServerParameters, out: Path) -> list:
             (
                 "error: gen2 not implemented",
                 "check_section",
-                {"request": {"section": {"type": "catalogue", "name": "HEA 200"}, "code_edition": "gen2"}},
+                {
+                    "request": {
+                        "section": {"type": "catalogue", "name": "HEA 200"},
+                        "code_edition": "gen2",
+                    }
+                },
                 "not implemented",
             ),
             (
@@ -221,7 +229,11 @@ async def run(params: StdioServerParameters, out: Path) -> list:
         ):
             t1 = time.perf_counter()
             res = await asyncio.wait_for(session.call_tool(tool, args), 60)
-            ok = res.isError and text in res.content[0].text and "Traceback" not in res.content[0].text
+            ok = (
+                res.isError
+                and text in res.content[0].text
+                and "Traceback" not in res.content[0].text
+            )
             r.rows.append((label, tool, "PASS" if ok else "FAIL", time.perf_counter() - t1, ""))
         return r.rows
 
