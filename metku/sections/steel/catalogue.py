@@ -1300,7 +1300,7 @@ def make_ipe(key,material="S355"):
     import re
     
     # Find height of the profile from 'key'
-    h = int(re.findall('\d+',key)[0])
+    h = int(re.findall(r'\d+',key)[0])
     
     return IPE(h,fy=yield_strength(material),catalogue=True)
 
@@ -1310,7 +1310,7 @@ def make_hea(key,material="S355"):
     import re
     
     # Find height of the profile from 'key'
-    h = int(re.findall('\d+',key)[0])
+    h = int(re.findall(r'\d+',key)[0])
             
     return HEA(h,fy=yield_strength(material),catalogue=True)
 
@@ -1320,7 +1320,7 @@ def make_heb(key,material="S355"):
     import re
     
     # Find height of the profile from 'key'
-    h = int(re.findall('\d+',key)[0])
+    h = int(re.findall(r'\d+',key)[0])
             
     return HEB(h,fy=yield_strength(material),catalogue=True)
 
@@ -1331,7 +1331,7 @@ def make_rhs(key,material="S355"):
     import re
     
     # Find height of the profile from 'key'
-    p = [float(a) for a in re.findall('(\d+\.?\d)+',key)]
+    p = [float(a) for a in re.findall(r'(\d+\.?\d)+',key)]
     
     return RHS(p[0],p[1],p[2],fy=yield_strength(material))    
 
@@ -1339,7 +1339,7 @@ def make_section(key,material="S355"):
     """ Makes a steel section out of key """
     import re
             
-    prof_name = re.findall('(\S+)',key)
+    prof_name = re.findall(r'(\S+)',key)
     
     #print(prof_name)
     
