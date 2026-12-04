@@ -122,7 +122,7 @@ New findings (not fixed here, owners proposed):
 | L1 | **Resolved (18-lint-baseline.md).** `ruff check .` failed (629 errors) while CI treats it as blocking. Decide: fix, or per-file-ignore / baseline legacy folders until WP-22 | WP-1 / WP-22 |
 | L2 | **Resolved (18-lint-baseline.md).** `mypy` failed (6284 errors); CI step blocking. Decide: restrict `files` to typed modules or baseline | WP-22 |
 | L3 | 78 undefined-name errors (F821) in legacy code are real latent NameErrors, e.g. `cost_calculation.py` | WP-16 / owning WP; first as failing tests |
-| L4 | `test_imports.py`: two stale xfails now XPASS | WP-0 follow-up |
+| L4 | `test_imports.py`: two stale xfails now XPASS | Fixed: both modules moved to the OK list |
 | L5 | Stale installed `metku` in user site-packages shadows the checkout outside the repo (environment, not code); `pip uninstall metku` then `pip install -e .` | developer machine |
 | L6 | OpenSees cross-check cannot run on Windows with the installed `openseespy` (DLL load); WP-7/WP-8 cross-check unverified locally | CI (Linux) or a working install |
 

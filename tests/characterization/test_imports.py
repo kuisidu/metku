@@ -1,8 +1,4 @@
-"""Import smoke tests; each module is imported in a fresh interpreter.
-
-Modules that currently fail on a cold import are xfail(strict=False) with the observed reason,
-so that fixing the coupling turns them into XPASS.
-"""
+"""Import smoke tests; each module is imported in a fresh interpreter."""
 
 import os
 import subprocess
@@ -11,8 +7,6 @@ import sys
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-
-CIRC_STEEL = "circular import: materials.steel_data <-> eurocodes.gen1.en1993 (cold import of steel_data first)"
 
 OK = [
     "metku.materials",
@@ -50,16 +44,11 @@ OK = [
     "metku.settings.units",
     "metku.cost.cost_calculation",
     "metku.eurocodes.gen1.en1995.fire_protection",
+    "metku.materials.steel_data",
+    "metku.eurocodes.gen1.en1992.en1992_1_1",
 ]
 
-XFAIL = {
-    "metku.materials.steel_data": CIRC_STEEL,
-    "metku.eurocodes.gen1.en1992.en1992_1_1": CIRC_STEEL,
-}
-
-PARAMS = [pytest.param(m, id=m) for m in OK] + [
-    pytest.param(m, id=m, marks=pytest.mark.xfail(reason=r, strict=False)) for m, r in XFAIL.items()
-]
+PARAMS = [pytest.param(m, id=m) for m in OK]
 
 
 @pytest.mark.parametrize("module", PARAMS)
